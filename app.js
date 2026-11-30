@@ -217,7 +217,7 @@
   function bandLink(post, cls, inner) { return '<a class="' + cls + '" href="' + Club.postUrl(post) + '" target="_blank" rel="noopener">' + inner + '</a>'; }
   function viewHome() {
     var t = todayKST(), h = L.homeSummary(work, t, ui.me || null), out = '';
-    var wk = L.signupOpenWeeks(L.signupWeeks(t), sg.rows, t)[0], my = 0, myWait = 0;   // 이번 주가 끝났으면 다음 주
+    var wk = sgShownWeeks(t)[0], my = 0, myWait = 0;   // 이번 주가 끝났으면 다음 주
     if (!sg.at && !sg.busy) loadSignups();
     var days = []; for (var d = wk.from; d <= wk.to; d = addDay(d)) days.push(d);
     out += '<section class="card hm-join"><div class="hm-head"><h2>운동 참가 <span class="small muted num">' + md(wk.from) + '–' + md(wk.to) + '</span></h2></div>' +
@@ -1272,6 +1272,12 @@
   // ---------- 운동 참가 신청 (2026-11-26): 요일 카드에서 신청·대기·취소, 게스트, 명단. 돼장은 그날 정원·메모·쉬는 날과 명단 넣기·빼기 ----------
   var SG_ERR = { closed_day: '신청할 수 없는 날이에요(지난 날·쉬는 날·아직 안 열린 날).', already: '이미 신청했어요.', not_signed: '신청한 기록이 없어요. 화면을 새로 볼게요.', not_yours: '내가 데려온 게스트만 취소할 수 있어요.',
     bad_name: '게스트 이름은 20자까지예요.', bad_gender: '성별을 골라 주세요.', too_many_guests: '게스트는 하루 3명까지 데려올 수 있어요.', bad_cap: '정원은 1~99명으로 적어 주세요.', bad_player: '회원 명단에 없는 사람이에요.', network: '인터넷 연결을 확인해 주세요.' };
+  // 참가 탭·홈에 보이는 주 수 (2026-11-30 김형준: 다음 주 탭 잠시 숨김, 신청 데이터는 그대로 — 다시 열려면 2)
+  // 주말에는 다가오는 주가 첫 주라 그 주는 보임. 명단(loadSignups)은 두 주 다 불러와서 내 정보 '다가오는 운동'엔 다음 주 신청도 보임
+  var SG_SHOW_WEEKS = 1;
+  function sgShownWeeks(t) {
+    return L.signupOpenWeeks(L.signupWeeks(t).slice(0, SG_SHOW_WEEKS), sg.rows, t);
+  }
   function loadSignups() {
     var ws = L.signupWeeks(todayKST());
     sg.busy = true;
@@ -1329,11 +1335,11 @@
       '<p class="small muted">셔틀콕 안내는 공지를 확인해 주세요.</p></form>';
   }
   function viewSignup() {
-    var t = todayKST(), ws = L.signupOpenWeeks(L.signupWeeks(t), sg.rows, t), wk = ws[ui.sgWeek] || ws[0], P = pm(), adm = ui.admin;   // 끝난 주는 탭에서 뺌
+    var t = todayKST(), ws = sgShownWeeks(t), wk = ws[ui.sgWeek] || ws[0], P = pm(), adm = ui.admin;   // 끝난 주는 탭에서 뺌
     if (!sg.at && !sg.busy) loadSignups();
-    var out = '<div class="seg sg-weeks" role="group" aria-label="주">' + ws.map(function (w, i) {
+    var out = ws.length > 1 ? '<div class="seg sg-weeks" role="group" aria-label="주">' + ws.map(function (w, i) {
       return '<button data-act="sg-week" data-v="' + i + '" aria-pressed="' + (ui.sgWeek === i) + '"><b>' + w.label + '</b><small class="num">' + md(w.from) + '–' + md(w.to) + '</small></button>';
-    }).join('') + '</div>';
+    }).join('') + '</div>' : '';
     if (sg.err) out += '<div class="banner warn"><span>' + esc(sg.err) + '</span><button class="btn sm" data-act="sg-reload">다시 불러오기</button></div>';
     for (var d = wk.from; d <= wk.to; d = addDay(d)) out += sgCard(d, sg.rows[d], P, adm, t);
     // 팝업은 카드 밖에: 지난 날·쉬는 날 카드(흐리게)는 opacity 때문에 팝업이 다음 카드 아래로 깔림 (2026-11-27 뒤로 가기 E2E에서 발견)
