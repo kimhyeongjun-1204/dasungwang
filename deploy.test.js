@@ -822,7 +822,8 @@ test('로그인: 토큰 없는 기기는 예전에 고른 이름으로 바로 �
 test('참가 4가지 (2026-11-27 15:55): 끝난 주는 탭에서 빼기 · 명단 이름 옆 (급수) 없음 · 오른쪽 순서 번호 없음(대기만) · 꽉 차면 대기 신청 버튼', () => {
   const card = appSrc.match(/function sgCard\([^)]*\) \{[\s\S]*?\n  \}\n/)[0], pl = appSrc.match(/function sgListModal\([^)]*\) \{[\s\S]*?\n  \}\n/)[0];
   const vs = appSrc.match(/function viewSignup\(\) \{[\s\S]*?\n  \}\n/)[0], vh = appSrc.match(/function viewHome\(\) \{[\s\S]*?\n  \}\n/)[0];
-  assert.ok(/L\.signupOpenWeeks\(/.test(vs) && /L\.signupOpenWeeks\(/.test(vh), '참가 탭·홈 둘 다 끝난 주 빼기');
+  const sw = appSrc.match(/function sgShownWeeks\(t\) \{[\s\S]*?\n  \}\n/)[0];   // 2026-11-30: 보이는 주 계산을 sgShownWeeks로 모음
+  assert.ok(/L\.signupOpenWeeks\(/.test(sw) && /sgShownWeeks\(t\)/.test(vs) && /sgShownWeeks\(t\)/.test(vh), '참가 탭·홈 둘 다 끝난 주 빼기');
   assert.ok(!/esc\(p\.grade\)/.test(pl), '이름 옆 (급수) 없음');
   assert.ok(!/e\.status === 'in' \? e\.no/.test(pl) && /e\.status === 'in' \? '' : '<span class="sgm-no num">대기 ' \+ e\.no/.test(pl), '신청 순서 번호 없음, 대기만');
   const cb = appSrc.match(/function clubBar\([^)]*\) \{[\s\S]*?\n  \}\n/)[0];
@@ -851,6 +852,17 @@ test('내 정보 맨 아래: 비밀번호 바꾸기 + 로그아웃(한 번 더 �
   const f = appSrc.match(/function memberLeave\(\) \{[\s\S]*?\n  \}\n/);
   assert.ok(f, 'memberLeave 없음');
   assert.ok(/LS\.del\(MKEY\)/.test(f[0]) && /member\.ok = false/.test(f[0]) && /dropAdmin\(\)/.test(f[0]) && /step: 'group'/.test(f[0]), '토큰·관리 열쇠 지우고 조 고르기부터');
+});
+test('참가 탭·홈: 다음 주 탭 잠시 숨김(보이는 주는 SG_SHOW_WEEKS개), 명단은 두 주 다 불러옴 (2026-11-30 김형준 "다음주 참가신청탭은 숨겨놔 신청 데이터는 그대로")', () => {
+  assert.ok(/var SG_SHOW_WEEKS = 1;/.test(appSrc), '보이는 주 1개');
+  const f = appSrc.match(/function sgShownWeeks\(t\) \{[\s\S]*?\n  \}\n/);
+  assert.ok(f && /L\.signupWeeks\(t\)\.slice\(0, SG_SHOW_WEEKS\)/.test(f[0]) && /L\.signupOpenWeeks\(/.test(f[0]), 'sgShownWeeks');
+  const v = appSrc.match(/function viewSignup\(\) \{[\s\S]*?\n  \}\n/)[0], home = appSrc.match(/function viewHome\(\) \{[\s\S]*?\n  \}\n/)[0];
+  assert.ok(/sgShownWeeks\(t\)/.test(v) && !/L\.signupWeeks\(/.test(v), '참가 탭은 보이는 주만');
+  assert.ok(/sgShownWeeks\(t\)\[0\]/.test(home) && !/L\.signupWeeks\(/.test(home), '홈도 보이는 주만');
+  assert.ok(/ws\.length > 1 \?/.test(v), '주가 하나면 주 고르기 버튼 없음');
+  const ld = appSrc.match(/function loadSignups\(\) \{[\s\S]*?\n  \}\n/)[0];
+  assert.ok(/ws\[1\]\.to/.test(ld), '명단은 다음 주까지 불러옴(내 정보 다가오는 운동)');
 });
 test('이달의 출석왕: 기록 탭에 달별 순위(얼굴·이름·횟수, 내 줄 강조), 내 정보에 내 출석·순위 (2026-11-27 김형준)', () => {
   const vr = appSrc.match(/function viewRecords\(\) \{[\s\S]*?\n  \}\n/)[0], vm = appSrc.match(/function viewMy\(\) \{[\s\S]*?\n  \}\n/)[0];
