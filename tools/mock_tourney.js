@@ -117,21 +117,21 @@ function create(ctx) {
     t_live: () => S.live.filter(l => { const t = tour(l.tournament_id); return t && t.status !== 'draft'; }),
   };
 
-  // 가짜 대회: 활성 회원 앞에서부터 시드마다 8명(4팀). 1시드는 리그→4강, 3시드는 2바퀴, 나머지 1바퀴
+  // 가짜 대회: 활성 회원 앞에서부터 시드마다 10명(5팀), 모두 풀리그 1바퀴(12/18 돼장 방식: 40명, 플레이오프 없음)
   function seed(mode) {
     if (!mode) return;
     const ps = ctx.players().filter(p => p.active !== false);
-    const G = [['1', '랍스터', 'league_po'], ['2', '소갈비', 'league'], ['3', '양갈비', 'league2'], ['4', '닭갈비', 'league']];
+    const G = [['1', '랍스터', 'league'], ['2', '소갈비', 'league'], ['3', '양갈비', 'league'], ['4', '닭갈비', 'league']];
     const setup = { groups: [], entrants: [], teams: [], matches: [] };
     let k = 0;
     G.forEach(([id, name, format], gi) => {
       setup.groups.push({ id, name: id + '시드 ' + name, format, target: 21, poTarget: 21, handicap: 3, court: gi < 3 ? gi + 1 : 3 });
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 5; i++) {
         const e = [];
         for (let j = 0; j < 2; j++) {
           const p = ps[k % Math.max(ps.length, 1)]; k++;
           const eid = 'e' + k;
-          setup.entrants.push(p ? { id: eid, player_id: p.id, guest: null, arrive: id === '4' && i === 3 && j === 0 ? 40 : null } : { id: eid, player_id: null, guest: '게스트' + k, arrive: null });
+          setup.entrants.push(p ? { id: eid, player_id: p.id, guest: null, arrive: id === '4' && i === 4 && j === 0 ? 40 : null } : { id: eid, player_id: null, guest: '게스트' + k, arrive: null });
           e.push(eid);
         }
         setup.teams.push({ id: id + 't' + (i + 1), group: id, e, name: null });
