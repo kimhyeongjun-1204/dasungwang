@@ -170,7 +170,7 @@ var TApp = (function () {
     if (v === 'ref') return call('ref');   // 심판 점수판은 화면 전체
     var t = cur(), esc = ctx.esc;
     // 12/1 김형준: 머리는 포스터 그림 그대로(연하게) — 제목·리본·깃발·전구가 그림 안에 있음. 대회 이름은 화면 읽기용으로만
-    var head = t ? '<header class="tq-head art"><h1 class="tq-sr">' + esc(t.name) + '</h1><div class="tq-art" aria-hidden="true"><span class="tq-pig"></span></div>' +
+    var head = t ? '<header class="tq-head art"><h1 class="tq-sr">' + esc(t.name) + '</h1><div class="tq-art" aria-hidden="true"></div>' +
         '<span class="tq-when">' + esc(ctx.md(t.date)) + (t.venue ? ' · ' + esc(t.venue) : '') + '</span></header>'
       : '<header class="tq-head"><span class="tq-flags" aria-hidden="true"></span><span class="tq-lights" aria-hidden="true"></span><span class="tq-ribbon">' + LABEL + '</span>' +
         '<h1 class="tq-title">' + (st.loading ? '불러오는 중…' : '열린 대회가 없어요') + '</h1></header>';
@@ -181,7 +181,7 @@ var TApp = (function () {
       : !t && v !== 'admin' ? '<section class="card empty"><b>' + (st.loading ? '불러오는 중…' : '공개된 대회가 아직 없어요.') + '</b></section>'
       : call(v);
     // 아래 포스터 돼지들: 대회 홈에만(대진·순위·진행은 장식 없이)
-    var foot = t && v === 'home' ? '<div class="tq-foot" aria-hidden="true"><span>라뚱 송년의 밤, 함께해요!</span></div>' : '';
+    var foot = t && v === 'home' ? '<div class="tq-foot" aria-hidden="true"></div>' : '';
     return '<div class="tq">' + head + nav + body + foot + '</div>';
   }
   // 홈 맨 위 대회 카드 (화면 파일이 homeCard를 등록하면 그것, 아니면 기본)
