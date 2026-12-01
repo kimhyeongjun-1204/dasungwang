@@ -35,6 +35,8 @@ jobs:
         run: node tview.test.js
       - name: 뚱뚱배 관리 화면 테스트
         run: node tadmin.test.js
+      - name: 뚱뚱배 경기 날 화면 테스트
+        run: node tlive.test.js
       - name: 웹 푸시 암호화 테스트 (RFC 8291·8292)
         run: node --experimental-strip-types push.test.mjs
       - name: 빌드

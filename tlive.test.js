@@ -496,4 +496,12 @@ test('전자 점수판: #board/1은 그 코트 점수만(누르는 것 없음), 
   location.hash = '';
 });
 
+test('refModel auto: 심판 없을 때 자동으로 맡는 건 참가 회원만, 돼장·도우미는 버튼으로(보기만 열어도 심판 되는 것 막기, 12/1)', () => {
+  const f = need('refModel'), m = { target: 21, start_a: 0, start_b: 0 }, L = { status: 'playing', score_a: 3, score_b: 2, referee: null, version: 4 };
+  assert.strictEqual(f(m, L, { me: 'p3', entrant: true }).auto, true, '참가 회원은 열면 자동');
+  assert.strictEqual(f(m, L, { me: 'p1', staff: true }).auto, false, '도우미는 자동 X');
+  assert.strictEqual(f(m, L, { me: 'p1', staff: true, entrant: true }).auto, false, '참가하는 돼장도 자동 X');
+  assert.strictEqual(f(m, L, { me: 'p1', staff: true }).mode, 'claim', '맡을 수는 있음');
+  assert.strictEqual(f(m, Object.assign({}, L, { referee: 'p3' }), { me: 'p3', entrant: true }).auto, false, '이미 심판 있음');
+});
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });

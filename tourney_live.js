@@ -95,7 +95,8 @@ var TLive = (function () {
     var mode = L.referee ? (o.me && L.referee === o.me ? 'mine' : 'view') : (o.staff || o.entrant) ? 'claim' : 'view';
     var mine = mode === 'mine', ended = Math.max(d.score_a, d.score_b) >= t, key = d.score_a + ':' + d.score_b;
     return {
-      mode: mode, referee: L.referee || null, a: d.score_a, b: d.score_b, target: t, ended: ended, key: key,
+      // auto: 열자마자 심판 맡기 — 참가 회원만. 돼장·도우미는 보기만 열어도 심판이 되면 안 되니 버튼으로(12/1)
+      mode: mode, auto: mode === 'claim' && !o.staff, referee: L.referee || null, a: d.score_a, b: d.score_b, target: t, ended: ended, key: key,
       lead: d.score_a >= t ? 'a' : d.score_b >= t ? 'b' : null,
       plus: { a: mine && !ended, b: mine && !ended },
       minus: { a: mine && d.score_a > (m.start_a || 0), b: mine && d.score_b > (m.start_b || 0) },
@@ -436,7 +437,7 @@ var TLive = (function () {
         '<div class="tl-dn-sc"><span class="s-a' + (r.winner === 'a' ? ' win' : '') + '">' + nm('a') + '</span><b class="num">' + r.a + ' : ' + r.b + '</b><span class="s-b' + (r.winner === 'b' ? ' win' : '') + '">' + nm('b') + '</span></div>' +
         '<p><b>' + nm(r.winner) + '</b> 이겼어요. 순위에 바로 반영돼요.</p>' + close + '</div>';
     }
-    if (r.mode === 'claim' && !A.claimed[m.id]) {   // 처음 열면 내가 심판 (한 번만)
+    if (r.auto && !A.claimed[m.id]) {   // 처음 열면 내가 심판 (참가 회원, 한 번만)
       A.claimed[m.id] = true;
       setTimeout(function () { TApp.action('claim', m.id).catch(noop); }, 0);
     }
@@ -456,7 +457,7 @@ var TLive = (function () {
       '<button class="btn" data-act="t-l-ask-no" data-v="ref">취소</button>' +
       (r.lead ? '<button class="btn tl-gold" data-act="t-l-fin" data-m="' + esc(m.id) + '"' + (r.canFinish ? '' : ' disabled') + '>' + (r.pending ? '보내는 중…' : '경기 끝내기') + '</button>' : '') + '</div></div>' : '';
     var who = mine ? '내가 심판 · 한쪽이 ' + r.target + '점이 되면 끝낼지 물어봐요'
-      : r.mode === 'claim' ? '심판으로 들어가는 중…'
+      : r.mode === 'claim' ? (r.auto ? '심판으로 들어가는 중…' : '심판이 아직 없어요 · 맡으려면 오른쪽 버튼')
       : r.referee ? '심판: ' + esc(playerName(pm, r.referee)) + ' · 보기만 해요' : '심판이 아직 없어요 · 보기만 해요';
     return '<div class="tl-ref ' + r.mode + '"' + (L ? ' data-court="' + L.court + '"' : '') + '>' +
       '<div class="tl-halves">' + halves + '</div>' +
@@ -464,6 +465,7 @@ var TLive = (function () {
       '<div class="tl-rbar">' + close + '<button class="tl-tb" data-act="t-l-swap" aria-pressed="' + A.swap + '">⇄ 코트 바꾸기</button>' +
       '<span class="tl-who">' + (L ? L.court + '코트 · ' : '') + info + ' · ' + who + '</span>' +
       (TApp.isStaff() && !mine && r.referee && r.referee !== me ? '<button class="tl-tb" data-act="t-l-claim" data-m="' + esc(m.id) + '">내가 이어서 맡기</button>' : '') +
+      (r.mode === 'claim' && !r.auto ? '<button class="tl-tb" data-act="t-l-claim" data-m="' + esc(m.id) + '">내가 심판 맡기</button>' : '') +
       '<button class="tl-tb tl-fin" data-act="t-l-fin-ask" data-m="' + esc(m.id) + '"' + (mine ? '' : ' disabled') + '>경기 끝내기</button></div></div>';
   });
   TApp.act('t-l-pt', function (el, ev, ctx, st) {
