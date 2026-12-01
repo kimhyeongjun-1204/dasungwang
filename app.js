@@ -226,7 +226,7 @@
       '<div class="hm-days" style="grid-template-columns:repeat(' + days.length + ',minmax(0,1fr))">' + days.map(function (x) {
         var row = sg.rows[x], sd = row ? L.signupDay(row, ui.me) : null, mine = sd && sd.mine;
         if (mine) { if (mine.status === 'in') my++; else myWait++; }
-        var em = x < t ? '지남' : row && row.closed ? '쉬는 날' : mine ? (mine.status === 'in' ? '신청함' : '대기 ' + mine.no) : !row ? '…' : sd.full ? '꽉 참' : sd.left + '자리';
+        var em = x < t ? '지남' : row && row.closed ? L.closedLabel(row) : mine ? (mine.status === 'in' ? '신청함' : '대기 ' + mine.no) : !row ? '…' : sd.full ? '꽉 참' : sd.left + '자리';
         return '<span class="hm-day' + (x === t ? ' today' : x < t ? ' past' : '') + (mine ? ' mine-' + mine.status : '') + '"><b>' + dowOf(x) + '</b><small class="num">' + md(x) + '</small><em>' + em + '</em></span>';
       }).join('') + '</div>' +
       '<button class="btn primary hm-band" data-act="tab" data-v="signup">' + (my || myWait ? '내 신청 ' + my + '일' + (myWait ? ' · 대기 ' + myWait + '일' : '') + ' · 신청하러 가기 ›' : '참가 신청하러 가기 ›') + '</button></section>';
@@ -1354,11 +1354,11 @@
     var head = '<div class="sg-head"><b class="sg-dow">' + dowOf(d) + '</b><span class="num muted">' + md(d) + '</span>';
     if (!row) return '<section class="card sg-day">' + head + '</div><p class="muted small">불러오는 중…</p></section>';
     var sd = L.signupDay(row, ui.me), mine = sd.mine, past = d < t;
-    var chip = row.closed ? '<span class="chip sg-off">쉬는 날</span>' : mine ? (mine.status === 'in' ? '<span class="chip sg-in">신청함</span>' : '<span class="chip sg-wait">대기 ' + mine.no + '번' + (mine.ahead ? ' · 앞에 ' + mine.ahead + '명' : '') + '</span>') :
+    var chip = row.closed ? '<span class="chip sg-off">' + L.closedLabel(row) + '</span>' : mine ? (mine.status === 'in' ? '<span class="chip sg-in">신청함</span>' : '<span class="chip sg-wait">대기 ' + mine.no + '번' + (mine.ahead ? ' · 앞에 ' + mine.ahead + '명' : '') + '</span>') :
       past ? '<span class="chip">지난 날</span>' : sd.full ? '<span class="chip sg-full">꽉 참' + (sd.waitCount ? ' · 대기 ' + sd.waitCount + '명' : '') + '</span>' : '<span class="chip sg-left">' + sd.left + '자리 남음</span>';
     var out = '<section class="card sg-day' + (mine ? ' sg-mine' : '') + (row.closed || past ? ' sg-dim' : '') + '">' + head + chip + '</div>';
     // 밴드 참가신청서처럼: 체크 동그라미로 신청 · 오른쪽 "15/22 ›" 누르면 참가자 창 (2026-11-27)
-    var hint = mine ? (mine.status === 'in' ? '신청했어요' : '대기 ' + mine.no + '번이에요') : !row.open ? (row.closed ? '쉬는 날이에요' : '신청이 끝났어요') : '';
+    var hint = mine ? (mine.status === 'in' ? '신청했어요' : '대기 ' + mine.no + '번이에요') : !row.open ? (row.closed ? (L.closedLabel(row) === '신청 마감' ? '신청이 마감됐어요' : '쉬는 날이에요') : '신청이 끝났어요') : '';
     // 꽉 찬 날(수요일처럼)은 체크 대신 '대기 신청하기' 버튼 (2026-11-27 15:55)
     var waitCta = sd.full && row.open && !mine;
     out += '<div class="sg-row">' + (waitCta ? '<button class="btn sg-waitcta" data-act="sg-apply" data-v="' + d + '">대기 신청하기</button>' : row.open || mine ? '<button class="sg-check' + (mine && mine.status !== 'in' ? ' wait' : '') + '" role="checkbox" aria-checked="' + !!mine + '" data-act="' + (mine ? 'sg-cancel' : 'sg-apply') + '" data-v="' + d + '"' + (row.open ? '' : ' disabled') +
@@ -1374,7 +1374,7 @@
       return '<span class="chip">' + esc(g.guest || '게스트') + '(' + (g.gender === 'F' ? '여' : '남') + ') · ' + (g.status === 'in' ? '신청 완료' : '대기 ' + g.no) + (row.open ? ' <button class="linkbtn" data-act="sg-guest-rm" data-id="' + g.id + '" aria-label="' + esc(g.guest || '게스트') + ' 취소">✕</button>' : '') + '</span>';
     }).join('') + '</div>';
     if (adm && ui.sgDay === d) out += '<form class="sg-dform" data-d="' + d + '"><div class="row"><label class="f" for="sg-cap">이날 정원<input id="sg-cap" class="num" type="number" inputmode="numeric" min="1" max="99" value="' + row.cap + '"></label>' +
-      '<label class="f sg-chk" for="sg-closed"><input id="sg-closed" type="checkbox"' + (row.closed ? ' checked' : '') + '> 쉬는 날</label></div>' +
+      '<label class="f sg-chk" for="sg-closed"><input id="sg-closed" type="checkbox"' + (row.closed ? ' checked' : '') + '> 신청 막기 <span class="muted">(쉬는 날·마감)</span></label></div>' +
       '<label class="f" for="sg-memo">메모 (예: 랜덤빵 제공)<input id="sg-memo" maxlength="200" value="' + esc(row.memo || '') + '"></label>' +
       '<div class="row"><button class="btn primary" type="submit" data-act="sg-day-save">저장</button><button class="btn" type="button" data-act="sg-day-edit" data-v="' + d + '">닫기</button></div>' +
       '<p class="small muted">정원을 늘리면 대기 1번부터 자동으로 들어가고 알림이 가요. 기본 정원은 관리 › 설정에서 바꿔요.</p></form>';

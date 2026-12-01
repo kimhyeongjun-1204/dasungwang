@@ -1096,6 +1096,11 @@ var Logic = (function () {
     return out.length ? out : ws;
   }
   // 하루 명단(signups_list 한 줄) → 신청 완료·대기 수, 남은 자리, 내 상태, 내가 데려온 게스트
+  // 돼장이 막아 둔 날(workout_day.closed) 문구: 이미 신청자가 있으면 '신청 마감'(밴드에서 다 찬 수요일 등), 없으면 '쉬는 날' (2026-12-02)
+  function closedLabel(row) {
+    if (!row || !row.closed) return null;
+    return (row.entries || []).some(function (e) { return e.status === 'in'; }) ? '신청 마감' : '쉬는 날';
+  }
   function signupDay(row, pid) {
     var es = row.entries || [], inC = 0, waitC = 0, mine = null, guests = [];
     es.forEach(function (e) {
@@ -1117,7 +1122,7 @@ var Logic = (function () {
   return {
     homeSummary: homeSummary,
     bandTime: bandTime,
-    signupWeeks: signupWeeks, signupDay: signupDay,
+    signupWeeks: signupWeeks, signupDay: signupDay, closedLabel: closedLabel,
     GRADES: GRADES, gradeGroup: gradeGroup, SG_TABS: SG_TABS, sgFilter: sgFilter, backStep: backStep, signupOpenWeeks: signupOpenWeeks, monthGrid: monthGrid, myDays: myDays, myDsw: myDsw, attendRank: attendRank, loginGroups: loginGroups, memberEdit: memberEdit, pinError: pinError,
     startTab: startTab,
     LIVE: LIVE, typicalMinutes: typicalMinutes, courtEta: courtEta, courtSlots: courtSlots, courtLabel: courtLabel, setExtraCourt: setExtraCourt, liveBoard: liveBoard, shortNames: shortNames, startMatch: startMatch, finishMatch: finishMatch, cancelMatch: cancelMatch, myLive: myLive,

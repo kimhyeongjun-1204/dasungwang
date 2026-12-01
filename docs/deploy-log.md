@@ -2009,3 +2009,9 @@ $ node logic.test.js; node deploy.test.js   (테스트 먼저 FAIL 2건 확인 �
 - 실행 뒤 SQL로 확인: Realtime 등록 t_live·tournaments, t_live replica identity f, played_court 칸 있음, 함수 5개(admin_tournament_save·admin_tournament_status·avail_attending·t_action·t_setup_ok), 익명 t_setup_ok 실행 권한 false, 익명 t_score_log 읽기 false
 - 공개 API로 확인: tournaments 200 [] · t_live 200 [] · t_score_log 401 · admin_tournament_save(가짜 토큰) unauthorized · t_action(가짜 토큰) unauthorized
 - ※ SQL 편집기가 예전 저장 쿼리(11/30 밴드 신청 반영 SQL)로 열려서 그 칸에 덮어써짐. 원본은 scratchpad band_1130b.sql에 있음(실명 포함이라 저장소엔 안 넣음)
+
+## 112. 막아 둔 날 문구: 신청자가 있으면 '신청 마감' (2026-12-02)
+- 김형준 12/2 07:08 "오늘 수요일 참가신청 막아둬, 밴드에서 다 신청완료" → 기존 '쉬는 날'(workout_day.closed)로 막으면 회원 화면에 '쉬는 날'로 보여 운동이 없는 줄 알 수 있음
+- logic.js closedLabel(row): 막아 둔 날 중 신청(in)이 있으면 '신청 마감', 없으면 '쉬는 날'. app.js 세 곳(홈 주 카드·참가 탭 칩·안내 문구)이 이 함수를 씀. 돼장 체크칸 이름 '쉬는 날' → '신청 막기 (쉬는 날·마감)'. 서버는 그대로(closed면 이미 closed_day로 신청 거부)
+- 테스트 먼저 FAIL 2 → 통과: logic 161 · deploy 89 · tapp 18 · tview 33 · tlive 38 · tadmin 39 · tourney 39. 역검증: 'in만 셈' 조건 빼기 → FAIL 1
+- 가짜 서버(가짜 이름, 오늘=12/2): 12/2 신청 1명 있는 상태에서 돼장이 막기 → 참가 탭 '수 12/2 신청 마감 · 신청했어요 1/24', 다른 회원 신청 → closed_day 거부. 신청 0명이면 '쉬는 날'. 페이지 오류 0

@@ -1288,4 +1288,17 @@ test('loginGroups: 이름 고르기에서 남·여 탭으로 나누게 성별도
   assert.deepStrictEqual(g[0].members, [{ id: 'b', name: '가', gender: 'M' }, { id: 'a', name: '나', gender: 'F' }, { id: 'c', name: '다', gender: null }]);
 });
 
+test('closedLabel: 막아 둔 날 중 신청자가 있으면 "신청 마감"(밴드에서 다 찬 수요일 등), 없으면 "쉬는 날" (12/2)', () => {
+  assert.strictEqual(L.closedLabel({ closed: true, entries: [{ status: 'in' }] }), '신청 마감');
+  assert.strictEqual(L.closedLabel({ closed: true, entries: [{ status: 'wait' }] }), '쉬는 날', '대기만 있으면 쉬는 날');
+  assert.strictEqual(L.closedLabel({ closed: true, entries: [] }), '쉬는 날');
+  assert.strictEqual(L.closedLabel({ closed: false, entries: [{ status: 'in' }] }), null, '안 막은 날은 null');
+});
+test('app.js: 막아 둔 날 문구 세 곳(주 카드·날 카드 칩·안내)이 closedLabel을 씀, 돼장 체크칸은 "신청 막기"', () => {
+  const app = require('fs').readFileSync(require('path').join(__dirname, 'app.js'), 'utf8');
+  assert.ok(!/'쉬는 날'/.test(app.replace(/\/\/.*$/gm, '')), "'쉬는 날'을 직접 쓰는 곳이 남음");
+  assert.ok((app.match(/L\.closedLabel\(row\)/g) || []).length >= 3);
+  assert.ok(/> 신청 막기 <span class="muted">\(쉬는 날·마감\)<\/span><\/label>/.test(app));
+});
+
 console.log(`\n${passed} passed`);
