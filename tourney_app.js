@@ -33,7 +33,7 @@ var TApp = (function () {
   function liveMap(rows) {
     var m = {};
     (rows || []).forEach(function (r) {
-      m[r.match_id] = { status: r.status, court: r.court, score_a: r.score_a, score_b: r.score_b, referee: r.referee || null, version: r.version,
+      m[r.match_id] = { status: r.status, court: r.court, played_court: r.played_court == null ? null : r.played_court, score_a: r.score_a, score_b: r.score_b, referee: r.referee || null, version: r.version,
         started_at: r.started_at ? Date.parse(r.started_at) : null, finished_at: r.finished_at ? Date.parse(r.finished_at) : null };
     });
     return m;

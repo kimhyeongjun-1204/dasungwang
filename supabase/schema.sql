@@ -1161,6 +1161,7 @@ create table if not exists public.t_live (
   match_id text not null,
   status text not null check (status in ('playing', 'done')),
   court int,
+  played_court int,              -- 처음 넣은 코트. 끝나도 남김(심판 = 그 코트 직전 경기 이긴 팀)
   score_a int not null default 0,
   score_b int not null default 0,
   referee text,
@@ -1186,6 +1187,7 @@ alter table public.t_live enable row level security;
 alter table public.t_score_log enable row level security;
 -- 코트에서 빼기(DELETE)도 tournament_id 필터 Realtime으로 가게 (Supabase: replica identity full이 아니면 DELETE는 필터 못 함)
 alter table public.t_live replica identity full;
+alter table public.t_live add column if not exists played_court int;
 revoke all on public.tournaments, public.t_live, public.t_score_log from anon, authenticated;
 grant select on public.tournaments, public.t_live to anon, authenticated;
 drop policy if exists tournaments_read on public.tournaments;
@@ -1313,7 +1315,7 @@ begin
                 where x.tournament_id = p_tid and x.status = 'playing' and om->>'id' = x.match_id and tm->>'id' in (om->>'a', om->>'b') and e = any(ents)) then
       raise exception 'player_busy';
     end if;
-    insert into public.t_live (tournament_id, match_id, status, court, score_a, score_b) values (p_tid, p_match, 'playing', p_court, sa0, sb0) returning * into l;
+    insert into public.t_live (tournament_id, match_id, status, court, played_court, score_a, score_b) values (p_tid, p_match, 'playing', p_court, p_court, sa0, sb0) returning * into l;
     if t.status = 'published' then update public.tournaments set status = 'live' where id = p_tid; end if;
   elsif p_action = 'cancel' then
     if not mgr then raise exception 'unauthorized'; end if;

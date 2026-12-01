@@ -80,25 +80,25 @@ var TLive = (function () {
     });
     return { board: board, cards: cards };
   }
-  // 이 경기 심판 맡을 팀(12/1 김형준: 심판은 직전 경기 이긴 두 사람) — 같은 시드에서 가장 최근 끝난 경기의 이긴 팀.
-  // 이 경기에 나오는 팀·지금 다른 코트에서 뛰는 팀은 건너뛰고 그다음 최근 경기로. 같은 시드에 없으면 다른 시드, 그래도 없으면 null
-  function refTeam(setup, live, m) {
+  // 이 경기 심판 맡을 팀(12/1 김형준: 심판은 '그 코트' 직전 경기 이긴 두 사람 — 가장 최근에 끝난 다른 코트 경기가 아님)
+  // court: 그 경기가 들어갈(또는 들어간) 코트. 안 주면 시드 기본 코트. 그 코트에서 끝난 경기를 최근순으로 보며
+  // 이 경기에 나오는 팀·지금 다른 코트에서 뛰는 팀은 건너뜀. 그 코트에 후보가 없으면 null
+  function refTeam(setup, live, m, court) {
     if (!m) return null;
+    if (court == null) court = homeCourt(setup, m.group);
+    if (court == null) return null;
     var playing = {};
     (setup.matches || []).forEach(function (x) { var L = live[x.id]; if (L && L.status === 'playing') { playing[x.a] = 1; playing[x.b] = 1; } });
-    var done = (setup.matches || []).filter(function (x) { var L = live[x.id]; return L && L.status === 'done'; })
+    var done = (setup.matches || []).filter(function (x) { var L = live[x.id]; return L && L.status === 'done' && L.played_court === court; })
       .sort(function (x, y) { return (live[y.id].finished_at || 0) - (live[x.id].finished_at || 0); });
-    function pick(list) {
-      for (var i = 0; i < list.length; i++) {
-        var L = live[list[i].id], w = L.score_a > L.score_b ? list[i].a : list[i].b;
-        if (w !== m.a && w !== m.b && !playing[w]) return w;
-      }
-      return null;
+    for (var i = 0; i < done.length; i++) {
+      var L = live[done[i].id], w = L.score_a > L.score_b ? done[i].a : done[i].b;
+      if (w !== m.a && w !== m.b && !playing[w]) return w;
     }
-    return pick(done.filter(function (x) { return x.group === m.group; })) || pick(done.filter(function (x) { return x.group !== m.group; }));
+    return null;
   }
-  function refHint(ctx, s, live, m) {
-    var w = refTeam(s, live, m);
+  function refHint(ctx, s, live, m, court) {
+    var w = refTeam(s, live, m, court);
     return w ? '<span class="tl-refhint small">심판 ' + ctx.esc(teamName(s, ctx.pm(), w)) + '</span>' : '';
   }
   // 심판 점수판: 서버 점수 위에 아직 반영 안 된 누름을 applyPoint로 얹음
@@ -211,7 +211,7 @@ var TLive = (function () {
       if (!c.m) {
         var sg = c.suggest;
         return '<div class="tl-court free"><div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b><span class="small muted">비어 있음</span></div>' +
-          (sg ? '<div class="tl-sug">' + (gFace(ctx, s, sg.group) || dot(s, sg.group)) + '<span class="tl-sug-t"><b>추천</b> ' + esc(gOf(s, sg.group).name) + ' ' + stageLabel(sg) + '<br>' + vs(ctx, s, sg) + ' ' + refHint(ctx, s, st.live, sg) + '</span>' +
+          (sg ? '<div class="tl-sug">' + (gFace(ctx, s, sg.group) || dot(s, sg.group)) + '<span class="tl-sug-t"><b>추천</b> ' + esc(gOf(s, sg.group).name) + ' ' + stageLabel(sg) + '<br>' + vs(ctx, s, sg) + ' ' + refHint(ctx, s, st.live, sg, c.no) + '</span>' +
             '<button class="tl-put" data-act="t-l-start" data-m="' + esc(sg.id) + '" data-c="' + c.no + '">' + c.no + '코트에 넣기</button></div>'
             : '<p class="small muted">바로 넣을 경기가 없어요.</p>') + '</div>';
       }
@@ -221,7 +221,7 @@ var TLive = (function () {
         '<div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b>' + (gFace(ctx, s, m.group) || dot(s, m.group)) + '<span class="tl-stage">' + stageLabel(m) + '</span>' +
         '<span class="tl-eta num">' + (c.min == null ? '' : c.min + '분째') + (c.long ? ' · 오래 걸림' : '') + '</span></div>' +
         '<div class="tl-tms"><span class="tl-t">' + vs(ctx, s, m) + '</span><b class="tl-csc num">' + L.score_a + ':' + L.score_b + '</b></div>' +
-        '<p class="tl-cref small muted">' + (L.referee ? '심판 ' + esc(playerName(pm, L.referee)) : (refHint(ctx, s, st.live, m) || '심판 아직 없음')) + '</p>' +
+        '<p class="tl-cref small muted">' + (L.referee ? '심판 ' + esc(playerName(pm, L.referee)) : (refHint(ctx, s, st.live, m, c.no) || '심판 아직 없음')) + '</p>' +
         (ask === 'cancel' ? '<div class="tl-confirm" role="alert"><span>정말 코트에서 뺄까요? 점수도 지워져요.</span><span class="row"><button class="btn sm" data-act="t-l-ask-no">취소</button><button class="btn sm danger" data-act="t-l-cancel" data-m="' + esc(m.id) + '">빼기</button></span></div>'
           : ask === 'fin' && c.canFinish ? '<div class="tl-confirm" role="alert"><span><b>' + esc(teamName(s, pm, win)) + '</b> 승리 <b class="num">' + L.score_a + ':' + L.score_b + '</b>로 끝낼까요?</span><span class="row"><button class="btn sm" data-act="t-l-ask-no">취소</button><button class="btn sm tl-gold" data-act="t-l-fin" data-m="' + esc(m.id) + '">끝내기</button></span></div>'
           : '<div class="tl-links"><button class="tl-lnk" data-act="t-l-ref" data-m="' + esc(m.id) + '">점수판 열기</button>' +

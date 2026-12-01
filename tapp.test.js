@@ -57,8 +57,8 @@ test('pick: 오늘 이후 가장 가까운 대회, 없으면 가장 최근 대�
 });
 test('liveMap·awayMap: 줄 → 경기 id·선수 id 표, 시각은 ms', () => {
   const T = need();
-  const m = T.liveMap([{ match_id: 'm1', status: 'done', court: null, score_a: 21, score_b: 3, referee: 'p3', version: 9, started_at: '2026-12-18T10:00:00Z', finished_at: '2026-12-18T10:20:00Z' }]);
-  assert.deepStrictEqual(m.m1, { status: 'done', court: null, score_a: 21, score_b: 3, referee: 'p3', version: 9, started_at: Date.parse('2026-12-18T10:00:00Z'), finished_at: Date.parse('2026-12-18T10:20:00Z') });
+  const m = T.liveMap([{ match_id: 'm1', status: 'done', court: null, played_court: 2, score_a: 21, score_b: 3, referee: 'p3', version: 9, started_at: '2026-12-18T10:00:00Z', finished_at: '2026-12-18T10:20:00Z' }]);
+  assert.deepStrictEqual(m.m1, { status: 'done', court: null, played_court: 2, score_a: 21, score_b: 3, referee: 'p3', version: 9, started_at: Date.parse('2026-12-18T10:00:00Z'), finished_at: Date.parse('2026-12-18T10:20:00Z') });
   assert.deepStrictEqual(T.awayMap([{ player_id: 'p1', status: 'late', until: null }]), { p1: { status: 'late', until: null } });
 });
 test('load: 대회 고르고 그 대회 진행 상태·그날 자리 비움을 읽고 구독', async () => {

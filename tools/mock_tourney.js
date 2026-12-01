@@ -73,7 +73,7 @@ function create(ctx) {
         const mine = new Set([...ents(m.a), ...ents(m.b)]);
         const busy = playing.some(x => { const om = t.setup.matches.find(y => y.id === x.match_id); return om && [...ents(om.a), ...ents(om.b)].some(e => mine.has(e)); });
         if (busy) return ctx.fail(res, 'player_busy');
-        l = { tournament_id: t.id, match_id: m.id, status: 'playing', court: a.p_court, score_a: sa0, score_b: sb0, referee: null, version: 1, started_at: iso(), finished_at: null, updated_at: iso() };
+        l = { tournament_id: t.id, match_id: m.id, status: 'playing', court: a.p_court, played_court: a.p_court, score_a: sa0, score_b: sb0, referee: null, version: 1, started_at: iso(), finished_at: null, updated_at: iso() };
         S.live.push(l); if (t.status === 'published') t.status = 'live';
         return ok();
       }
@@ -152,11 +152,11 @@ function create(ctx) {
     const done = [['1-', 21, 17], ['2-', 15, 21], ['3-', 21, 19], ['4-', 21, 12]];
     done.forEach(([g, a, b], i) => {
       const m = t.setup.matches.filter(x => x.id.startsWith(g)).sort((x, y) => x.no - y.no)[0];
-      if (m) S.live.push({ tournament_id: t.id, match_id: m.id, status: 'done', court: null, score_a: a, score_b: b, referee: null, version: 30, started_at: at(40 + i), finished_at: at(20 + i), updated_at: at(20 + i) });
+      if (m) S.live.push({ tournament_id: t.id, match_id: m.id, status: 'done', court: null, played_court: Math.min(i + 1, 3), score_a: a, score_b: b, referee: null, version: 30, started_at: at(40 + i), finished_at: at(20 + i), updated_at: at(20 + i) });
     });
     [['1', 1, 14, 11], ['2', 2, 9, 12]].forEach(([g, court, a, b]) => {
       const m = t.setup.matches.filter(x => x.group === g).sort((x, y) => x.no - y.no)[1];
-      if (m) S.live.push({ tournament_id: t.id, match_id: m.id, status: 'playing', court, score_a: a, score_b: b, referee: null, version: a + b + 1, started_at: at(8), finished_at: null, updated_at: at(1) });
+      if (m) S.live.push({ tournament_id: t.id, match_id: m.id, status: 'playing', court, played_court: court, score_a: a, score_b: b, referee: null, version: a + b + 1, started_at: at(8), finished_at: null, updated_at: at(1) });
     });
     t.status = 'live';
   }

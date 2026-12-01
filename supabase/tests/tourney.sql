@@ -69,7 +69,7 @@ select pg_temp.eq('회원은 코트에 못 넣음', $q$select pg_temp.act('p1', 
 select pg_temp.eq('로그인 안 한 토큰', $q$select pg_temp.act('bad', 'm1', 'start', 1)$q$, 'ERR unauthorized');
 select pg_temp.eq('없는 코트', $q$select pg_temp.act('op', 'm1', 'start', 9)$q$, 'ERR bad_court');
 select pg_temp.eq('없는 경기', $q$select pg_temp.act('op', 'zz', 'start', 1)$q$, 'ERR no_match');
-select pg_temp.eq('도우미가 1코트에 m1 → 시작 점수로', $q$select pg_temp.act('op', 'm1', 'start', 1)$q$, '{"court": 1, "status": "playing", "referee": null, "score_a": 0, "score_b": 0, "version": 1, "match_id": "m1", "tournament_id": "t1"}');
+select pg_temp.eq('도우미가 1코트에 m1 → 시작 점수로', $q$select pg_temp.act('op', 'm1', 'start', 1)$q$, '{"court": 1, "status": "playing", "referee": null, "score_a": 0, "score_b": 0, "version": 1, "match_id": "m1", "played_court": 1, "tournament_id": "t1"}');
 select pg_temp.eq('같은 경기 두 번 시작 X', $q$select pg_temp.act('op', 'm1', 'start', 2)$q$, 'ERR already_started');
 select pg_temp.eq('같은 선수가 다른 코트 X (m3에 A·B)', $q$select pg_temp.act('op', 'm3', 'start', 2)$q$, 'ERR player_busy');
 select pg_temp.eq('쓰는 코트에 또 X', $q$select pg_temp.act('adm', 'm2', 'start', 1)$q$, 'ERR court_busy');
@@ -91,7 +91,8 @@ update public.t_live set score_a = 20, score_b = 20 where tournament_id = 't1' a
 select pg_temp.eq('20:20에서 +1 → 21 (듀스 없음)', $q$select pg_temp.act('p3', 'm1', 'point', null, 'b', 1, null, null, 5)::jsonb->>'score_b'$q$, '21');
 select pg_temp.eq('21점이 된 뒤엔 더 안 올라감', $q$select pg_temp.act('p3', 'm1', 'point', null, 'a', 1, null, null, 6)::jsonb->>'score_a'$q$, '20');
 select pg_temp.eq('끝내기 전 21점 아닌 점수는 거부(m2 3:0)', $q$select pg_temp.act('adm', 'm2', 'finish')$q$, 'ERR bad_score');
-select pg_temp.eq('심판이 끝내기 → done, 코트 비움', $q$select (pg_temp.act('p3', 'm1', 'finish')::jsonb - 'version')::text$q$, '{"court": null, "status": "done", "referee": "p3", "score_a": 20, "score_b": 21, "match_id": "m1", "tournament_id": "t1"}');
+select pg_temp.eq('심판이 끝내기 → done, 코트 비움', $q$select (pg_temp.act('p3', 'm1', 'finish')::jsonb - 'version')::text$q$, '{"court": null, "status": "done", "referee": "p3", "score_a": 20, "score_b": 21, "match_id": "m1", "played_court": 1, "tournament_id": "t1"}');
+-- 12/1 김형준: 심판은 '그 코트 직전 경기' 이긴 팀 → 끝난 경기도 어느 코트였는지 남김(played_court)
 select pg_temp.eq('끝난 경기엔 점수 못 누름', $q$select pg_temp.act('p3', 'm1', 'point', null, 'a', 1, null, null, 8)$q$, 'ERR not_playing');
 select pg_temp.eq('이제 m3 시작 가능(선수 비었음)', $q$select pg_temp.act('op', 'm3', 'start', 1)::jsonb->>'status'$q$, 'playing');
 
