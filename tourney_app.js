@@ -169,7 +169,7 @@ var TApp = (function () {
     var v = curView();
     if (v === 'ref') return call('ref');   // 심판 점수판은 화면 전체
     var t = cur(), esc = ctx.esc;
-    // 12/1 김형준: 머리는 포스터 그림 그대로(연하게) — 제목·리본·깃발·전구가 그림 안에 있음. 대회 이름은 화면 읽기용으로만
+    // 12/1 김형준: 머리는 디자인 그림 그대로(연하게) — 제목·리본·깃발·전구가 그림 안에 있음. 대회 이름은 화면 읽기용으로만
     var head = t ? '<header class="tq-head art"><h1 class="tq-sr">' + esc(t.name) + '</h1><div class="tq-art" aria-hidden="true"></div>' +
         '<span class="tq-when">' + esc(ctx.md(t.date)) + (t.venue ? ' · ' + esc(t.venue) : '') + '</span></header>'
       : '<header class="tq-head"><span class="tq-flags" aria-hidden="true"></span><span class="tq-lights" aria-hidden="true"></span><span class="tq-ribbon">' + LABEL + '</span>' +
