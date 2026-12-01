@@ -1919,3 +1919,17 @@ $ node logic.test.js; node deploy.test.js   (테스트 먼저 FAIL 2건 확인 �
 - 역검증: logic 3개·app 1개·가짜 서버 1개·SQL 5개 모두 FAIL. 처음엔 2개(모르는 키 검사, 가짜 서버가 weekQuota를 실제로 쓰는지)와 SQL 1개(공개 전 주 predQuota 무시)가 살아남아 테스트를 보강한 뒤 다시 돌려 FAIL 확인. SQL 역검증 첫 시도는 postgres가 작업 폴더 파일을 못 읽어 전부 같은 15 FAIL이 나온 가짜 결과라 /tmp 사본으로 다시 돌림
 - 운영 SQL: supabase/migrations_2026-12-01_pred_quota_week.sql (SHA-256 c63e84d8…41e9). 이 변경 전 schema.sql로 만든 로컬 DB에 두 번 적용해도 오류 없고 pred_quota 12 ok. predQuota가 있는 주가 없으면 지금과 동작이 같아서 앱 배포 전에 먼저 넣어도 됨
 - 가짜 서버 Playwright 360px(가짜 데이터, 가짜 오늘 주): 공개 중 카드는 −/+ 비활성 → 공개 취소 후 A −1(합 3/4, '기본 수로 적용' 안내) → B +1(합 4/4, '이번 주만 바꾼 수') → 공개·저장 → 저장된 주 predQuota {"A":0,"B":3,"C":1}. 서버 검사: 바꾸기 전 A1·B2·C1 통과·B3·C1 bad_quota → 바꾼 뒤 A1·B2·C1 bad_quota·B3·C1 통과. 다른 회원 고르기 화면 '소갈비·양갈비 3 · 돼지갈비·닭갈비 1', 페이지 오류 0
+- 배포 확인(2026-12-01, 김형준 "진행"): 운영 SQL 먼저 실행(SHA-256 c63e84d8…41e9, 공개 API로 확인) → #47 squash 머지(d880fdc) → GitHub Pages success
+
+## 104. 뚱뚱배 바닥: 대진·순위·진행 판정 함수 + 대회 서버(표 3개·RPC 3개) (2026-12-01)
+- 요청(김형준 12/1): 뚱뚱배 기능 구현. 바닥(데이터·서버·순수 함수)은 직접, 화면은 하위 에이전트가 나눠서, 리뷰는 따로
+- 순수 함수(tourney.js, 화면·서버 없이 Node로 테스트): groupMatches(조마다 리그 1·2바퀴, 늦게 오는 사람 도착 시각을 보고 순서 번호) · applyPoint(±1, 핸디 시작 점수 밑 X, 목표 점수에서 멈춤, 듀스 없음) · finalScoreError · standings(승 → 득실 → 2팀이면 승자승 → 다득점 → 돼장 추첨) · buildPlayoff(리그 끝나면 4강 1-4·2-3, 순위 높은 팀 핸디, 4강 끝나면 결승·3·4위전) · tBoard(다승왕 진행 화면 틀: 코트 칸 / 바로 가능(번호순) / 지금 못 함(다른 코트에서 뛰는 중·늦음·자리 비움) / 빈 코트 추천, 방금 끝낸 팀은 기본 경고만)
+- 서버(schema.sql 끝 '뚱뚱배 대회'): tournaments(대회 한 줄, setup jsonb에 조·참가자·팀·경기, 초안은 RLS로 숨김) · t_live(코트에 들어간 경기, 경기마다 version) · t_score_log(끝내기·빼기·고치기를 누가, 밖에서 못 읽음)
+  - admin_tournament_save(돼장만, rev로 동시 저장 막음, 진행 중·끝난 경기를 빼거나 팀을 바꾸면 match_in_play) · admin_tournament_status(draft·published·live·done)
+  - t_action 한 함수: start·cancel·edit는 돼장·도우미 / claim은 대회 참가 회원(먼저 맡은 한 명) / point(version이 맞아야, 두 기기 동시 누름 막음)·finish는 그 심판 또는 돼장·도우미. 점수 규칙은 tourney.js와 같게
+  - t_live·tournaments Realtime 등록(심판 점수판·빔 화면이 새로고침 없이)
+- remote.js: tournaments·tLive·tSave·tStatus·tAction·watchTourney, 오류 코드 15개. 가짜 서버: tools/mock_tourney.js(같은 규칙, 점수는 tourney.js 그대로) — MOCK_TOURNEY=1 가짜 대회(1~4시드 랍스터·소갈비·양갈비·닭갈비, 공개), MOCK_TOURNEY=live 끝난 경기 4개 + 코트 1·2 진행 중
+- 테스트 먼저 FAIL 확인 → tourney 36(새 19) · logic 159 · deploy 89(새 2) passed. SQL tourney 56 ok(새 파일, 처음엔 'admin_tournament_save 없음'으로 실패), members 43 · signups 49 · roles 27 · pred_quota 12 ok, push·live_action 출력이 바꾸기 전 schema와 같음
+- 역검증: tourney.js 17개 모두 FAIL(처음엔 다득점 순서·조 순서 2개가 살아남아 테스트 보강). SQL 41개 모두 FAIL(처음엔 핸디 쪽 −1 바닥, 목표 점수 넘는 고침, 초안 대회 진행 상태 정책 3개가 살아남아 테스트 3줄 추가). remote.js 5개 모두 FAIL(인자 이름·순서, 구독 필터, 대회 필터, 오류 코드)
+- 만들면서 잡은 것: t_action에서 `mgr := role in (...)`이 회원 토큰이면 NULL이 돼 `if not mgr`가 안 걸려 회원이 코트에 넣을 수 있었음 → coalesce(…, false). SQL 테스트가 바로 잡음(커밋 전)
+- 운영 SQL: supabase/migrations_2026-12-01b_tourney.sql (SHA-256 9de0df19…baae). 이 변경 전 schema.sql로 만든 로컬 DB에 두 번 적용해도 오류 없고 tourney 56 ok. 새 표·함수만 만들어서 앱 배포와 순서 상관없음. 아직 운영에 안 넣음(김형준 "진행" 뒤)

@@ -12,7 +12,9 @@ var Remote = (function () {
     'pin_exists', 'wrong_pin',
     // 운동 신청 (schema.sql signup_*)
     'closed_day', 'already', 'not_signed', 'not_yours', 'bad_name', 'bad_gender', 'too_many_guests', 'bad_cap', 'bad_day',
-    'is_admin', 'no_op_pin', 'same_as_admin', 'same_as_operator', 'no_week', 'no_match', 'bad_court', 'court_busy', 'player_busy', 'already_done', 'not_on_court', 'bad_action'];
+    'is_admin', 'no_op_pin', 'same_as_admin', 'same_as_operator', 'no_week', 'no_match', 'bad_court', 'court_busy', 'player_busy', 'already_done', 'not_on_court', 'bad_action',
+    // 뚱뚱배 대회 (schema.sql admin_tournament_save / admin_tournament_status / t_action)
+    'bad_input', 'conflict', 'bad_setup', 'match_in_play', 'no_tournament', 'not_open', 'already_started', 'not_entrant', 'claimed', 'not_referee', 'stale', 'bad_delta', 'not_playing', 'not_done', 'bad_score'];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   // 서버로 보내는 state: PIN 해시와 서버가 관리하는 rev/savedAt은 뺀다
@@ -125,6 +127,34 @@ var Remote = (function () {
       adminListPredictions: function (token, d) { return rpc('admin_list_predictions', { token: token, week_date: d }); },
       adminUpsertPrediction: function (token, d, pid, mode, picks) { return rpc('admin_upsert_prediction', { token: token, week_date: d, player_id: pid, mode: mode, picks: picks }); },
       adminDeletePrediction: function (token, d, pid) { return rpc('admin_delete_prediction', { token: token, week_date: d, player_id: pid }); },
+      // ---- 뚱뚱배 대회 (schema.sql tournaments / t_live / admin_tournament_save / admin_tournament_status / t_action) ----
+      // 초안은 DB가 숨김. 진행 상태(t_live)는 공개된 대회만
+      tournaments: function () { return call(client.from('tournaments').select('id,name,date,venue,courts,status,setup,rev,updated_at').order('date', { ascending: false })); },
+      tLive: function (tid) { return call(client.from('t_live').select('match_id,status,court,score_a,score_b,referee,version,started_at,finished_at,updated_at').eq('tournament_id', tid)); },
+      // 돼장만. 새 대회는 expectedRev 0 → 1, 그다음부터 rev+1 (옛 rev면 conflict, 진행 중·끝난 경기를 빼거나 팀을 바꾸면 match_in_play)
+      tSave: function (token, t, expectedRev) { return rpc('admin_tournament_save', { token: token, p_id: t.id, p_name: t.name, p_date: t.date, p_venue: t.venue || null, p_courts: t.courts, p_setup: t.setup, p_expected_rev: expectedRev }); },
+      tStatus: function (token, tid, status) { return rpc('admin_tournament_status', { token: token, p_id: tid, p_status: status }); },
+      // 경기 진행 한 함수: start(court)·cancel·edit(a,b)는 돼장·도우미 / claim·point(side, delta, version)·finish는 심판(참가 회원) 또는 돼장·도우미
+      // 토큰은 관리 열쇠 또는 회원 로그인 토큰. 결과는 그 경기 진행 줄(cancel은 null)
+      tAction: function (token, tid, matchId, action, o) {
+        o = o || {};
+        return rpc('t_action', { token: token, p_tid: tid, p_match: matchId, p_action: action, p_court: o.court == null ? null : o.court, p_side: o.side || null,
+          p_delta: o.delta == null ? null : o.delta, p_a: o.a == null ? null : o.a, p_b: o.b == null ? null : o.b, p_version: o.version == null ? null : o.version });
+      },
+      // 그 대회 진행 상태·대회 줄이 바뀌면 onChange(table). live(): 구독 중인지(아니면 앱이 주기적으로 다시 읽음)
+      watchTourney: function (tid, onChange) {
+        var live = false, ch = null;
+        if (opts.realtime !== false && client.channel) {
+          ch = client.channel('tourney-' + tid)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 't_live', filter: 'tournament_id=eq.' + tid }, function () { onChange('t_live'); })
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'tournaments', filter: 'id=eq.' + tid }, function () { onChange('tournaments'); });
+          ch.subscribe(function (status) { live = status === 'SUBSCRIBED'; });
+        }
+        return {
+          live: function () { return live; },
+          stop: function () { live = false; if (ch && client.removeChannel) { try { client.removeChannel(ch); } catch (e) { } } ch = null; },
+        };
+      },
       // ---- 경기 진행 ----
       // 웹 푸시: 이 기기를 내 이름으로 구독 / 해제 (기기 주소는 DB에서 아무도 못 읽음)
       pushSubscribe: function (pid, sub) { var k = (sub && sub.keys) || {}; return rpc('push_subscribe', { p_player: pid, p_endpoint: sub && sub.endpoint, p_p256dh: k.p256dh, p_auth: k.auth }); },

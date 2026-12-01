@@ -926,4 +926,46 @@ test('service worker: index.html network-first, supabase는 캐시 안 함', () 
   return responded.then(() => assert.ok(cached.some(u => u.includes('github.io')), 'network 응답을 캐시에 안 넣음'));
 });
 
+// ---- 뚱뚱배 대회 (2026-12-01) ----
+// schema.sql 함수 인자 이름을 읽어 remote.js가 보내는 키와 같은지 확인 (이름이 어긋나면 Supabase가 함수를 못 찾음)
+function sqlParams(sql, fn) {
+  const m = new RegExp('create or replace function public\\.' + fn + '\\(([^)]*)\\)').exec(sql);
+  if (!m) throw new Error(fn + ' 함수 없음');
+  return m[1].split(',').map(x => x.trim().split(/\s+/)[0]).filter(Boolean);
+}
+test('api 뚱뚱배: 대회·진행 읽기, 저장·상태·경기 진행 RPC 인자가 schema.sql과 같음, 오류 코드', async () => {
+  const sql = fs.readFileSync(path.join(__dirname, 'supabase', 'schema.sql'), 'utf8');
+  const ok = () => ({ data: 1, error: null });
+  const c = tableClient({ tournaments: [{ id: 't1' }], t_live: [{ match_id: 'm1' }] }, { admin_tournament_save: ok, admin_tournament_status: ok, t_action: ok });
+  const a = need().api(c);
+  assert.deepStrictEqual(await a.tournaments(), [{ id: 't1' }]);
+  assert.deepStrictEqual(await a.tLive('t1'), [{ match_id: 'm1' }]);
+  assert.ok(c.calls[1].includes('tournament_id=t1'), '그 대회 진행 상태만');
+  const t = { id: 't1', name: '송년', date: '2026-12-18', venue: '풍덕초', courts: [1, 2, 3], setup: { groups: [] } };
+  await a.tSave('tok', t, 0);
+  await a.tStatus('tok', 't1', 'published');
+  await a.tAction('tok', 't1', 'm1', 'point', { side: 'a', delta: -1, version: 4 });
+  await a.tAction('tok', 't1', 'm1', 'start', { court: 2 });
+  const rpcs = c.calls.filter(x => x[0] === 'rpc');
+  assert.deepStrictEqual(rpcs[0][2], { token: 'tok', p_id: 't1', p_name: '송년', p_date: '2026-12-18', p_venue: '풍덕초', p_courts: [1, 2, 3], p_setup: { groups: [] }, p_expected_rev: 0 });
+  assert.deepStrictEqual(rpcs[2][2], { token: 'tok', p_tid: 't1', p_match: 'm1', p_action: 'point', p_court: null, p_side: 'a', p_delta: -1, p_a: null, p_b: null, p_version: 4 });
+  assert.strictEqual(rpcs[3][2].p_court, 2);
+  rpcs.forEach(([, name, args]) => assert.deepStrictEqual(Object.keys(args), sqlParams(sql, name), name + ' 인자 이름·순서가 schema.sql과 다름'));
+  for (const m of ['conflict', 'bad_setup', 'match_in_play', 'not_open', 'already_started', 'court_busy', 'player_busy', 'not_entrant', 'claimed', 'not_referee', 'stale', 'not_playing', 'not_done', 'bad_score'])
+    assert.strictEqual(need().errorCode({ message: m }).code, m, m + ' 코드');
+  const subs = [];
+  const rt = { channel(n) { const ch = { on(ev, f, cb) { subs.push(f); return ch; }, subscribe(cb) { cb('SUBSCRIBED'); return ch; } }; return ch; }, removeChannel() { } };
+  const w = need().api(Object.assign(c, rt)).watchTourney('t1', () => { });
+  assert.ok(w.live());
+  assert.deepStrictEqual(subs.map(f => f.table + ':' + f.filter), ['t_live:tournament_id=eq.t1', 'tournaments:id=eq.t1']);
+});
+test('schema.sql 뚱뚱배: 표 3개 RLS, 익명은 읽기만(초안 숨김)·기록은 못 읽음, RPC 실행 권한, Realtime', () => {
+  const sql = fs.readFileSync(path.join(__dirname, 'supabase', 'schema.sql'), 'utf8');
+  for (const t of ['tournaments', 't_live', 't_score_log']) assert.ok(new RegExp('alter table public\\.' + t + ' enable row level security').test(sql), t + ' RLS');
+  assert.ok(/grant select on public\.tournaments, public\.t_live to anon, authenticated;/.test(sql));
+  assert.ok(!/grant[^;]*t_score_log[^;]*to anon/.test(sql), '기록은 익명 X');
+  assert.ok(/grant execute on function public\.admin_tournament_save\([^)]*\), public\.admin_tournament_status\([^)]*\),\s*public\.t_action\([^)]*\) to anon, authenticated;/.test(sql), 'RPC 실행 권한');
+  for (const t of ['t_live', 'tournaments']) assert.ok(new RegExp("tablename = '" + t + "'[\\s\\S]*?add table public\\." + t).test(sql), t + ' Realtime 등록 없음');
+});
+
 Promise.all(pending).then(() => console.log(`\n${passed} passed`));

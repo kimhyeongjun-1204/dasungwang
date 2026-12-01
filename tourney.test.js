@@ -168,4 +168,213 @@ test('초안(draft) 대회만 있으면 다승왕', () => {
   assert.strictEqual(need('defaultMode')([{ id: 't', date: '2026-12-18', status: 'draft', published_on: null }], '2026-12-18'), 'dsw');
 });
 
+// ================= 2026-12-01: 시드(조)별 대진 번호 · 경기 진행 보드 · 점수 · 순위 · 플레이오프 =================
+// 설정(setup): { groups:[{id,name,format:'league'|'league2'|'league_po',target,poTarget,handicap}],
+//   entrants:[{id, player_id|null, guest|null, arrive(시작 기준 분)|null}], teams:[{id, group, e:[엔트런트 2]}],
+//   matches:[{id, group, stage:'league'|'sf'|'final'|'third', no, a, b, start_a, start_b, target}] }
+// 진행 상태(live): { [match id]: {status:'playing'|'done', court, score_a, score_b, finished_at(ms)} }
+function mkSetup(spec) {
+  const groups = [], entrants = [], teams = [];
+  spec.forEach(g => {
+    groups.push({ id: g.id, name: g.id + '시드', format: g.format || 'league', target: 21, poTarget: g.poTarget || 21, handicap: g.handicap == null ? 3 : g.handicap });
+    for (let i = 0; i < g.n; i++) {
+      const a = g.id + i + 'x', b = g.id + i + 'y';
+      entrants.push({ id: a, player_id: 'p' + a, guest: null, arrive: (g.late && g.late[i]) || null });
+      entrants.push({ id: b, player_id: i === 0 && g.guest ? null : 'p' + b, guest: i === 0 && g.guest ? '게스트' : null, arrive: null });
+      teams.push({ id: g.id + 't' + i, group: g.id, e: [a, b] });
+    }
+  });
+  return { groups, entrants, teams, matches: [] };
+}
+
+console.log('groupMatches');
+test('시드마다 리그 대진을 만들고 번호를 1부터 매김 (4팀 1바퀴 6경기, 2바퀴 12경기)', () => {
+  const s = mkSetup([{ id: '1', n: 4 }, { id: '4', n: 4, format: 'league2' }]);
+  const ms = need('groupMatches')(s, { slotMinutes: 15, seed: 3 });
+  const g1 = ms.filter(m => m.group === '1'), g4 = ms.filter(m => m.group === '4');
+  assert.strictEqual(g1.length, 6); assert.strictEqual(g4.length, 12);
+  assert.deepStrictEqual(g1.map(m => m.no).sort((x, y) => x - y), [1, 2, 3, 4, 5, 6]);
+  assert.deepStrictEqual(g4.map(m => m.no).sort((x, y) => x - y), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.ok(ms.every(m => m.stage === 'league' && m.target === 21 && m.start_a === 0 && m.start_b === 0));
+  assert.strictEqual(new Set(ms.map(m => m.id)).size, ms.length, 'id 겹침 없음');
+  assert.strictEqual(new Set(g1.map(m => [m.a, m.b].sort().join('|'))).size, 6, '1바퀴는 쌍마다 한 번');
+});
+test('늦게 오는 사람 팀의 경기는 앞 번호에 오지 않음 (45분 도착 · 15분 경기 → 4번째부터)', () => {
+  const s = mkSetup([{ id: '1', n: 5, late: { 0: 45 } }]);
+  const ms = need('groupMatches')(s, { slotMinutes: 15, seed: 1 });
+  ms.filter(m => m.a === '1t0' || m.b === '1t0').forEach(m => assert.ok(m.no >= 4, m.id + ' 가 ' + m.no + '번째'));
+});
+test('같은 설정·같은 seed면 같은 번호 (다시 눌러도 안 바뀜)', () => {
+  const s = mkSetup([{ id: '2', n: 5 }]);
+  assert.deepStrictEqual(T.groupMatches(s, { seed: 9 }), T.groupMatches(s, { seed: 9 }));
+});
+test('리그→플레이오프 조도 처음엔 리그 경기만 (플레이오프는 리그가 끝난 뒤 buildPlayoff)', () => {
+  const s = mkSetup([{ id: '1', n: 4, format: 'league_po' }]);
+  assert.ok(need('groupMatches')(s, {}).every(m => m.stage === 'league'));
+});
+
+console.log('applyPoint / finalScoreError');
+test('한 점씩: +1·−1, 시작 점수 밑으로 안 내려감, 목표 점수에서 끝남(듀스 없음)', () => {
+  const ap = need('applyPoint'), m = { target: 21, start_a: 3, start_b: 0 };
+  assert.deepStrictEqual(ap(m, { score_a: 3, score_b: 0 }, 'b', 1), { score_a: 3, score_b: 1, ended: false });
+  assert.deepStrictEqual(ap(m, { score_a: 3, score_b: 0 }, 'a', -1), { score_a: 3, score_b: 0, ended: false }, '핸디 3점 밑으로 X');
+  assert.deepStrictEqual(ap(m, { score_a: 20, score_b: 20 }, 'a', 1), { score_a: 21, score_b: 20, ended: true }, '20:20에서도 21이면 끝');
+  assert.deepStrictEqual(ap(m, { score_a: 21, score_b: 20 }, 'b', 1), { score_a: 21, score_b: 20, ended: true }, '끝난 뒤엔 더 안 올라감');
+  assert.deepStrictEqual(ap(m, { score_a: 21, score_b: 20 }, 'a', -1), { score_a: 20, score_b: 20, ended: false }, '끝난 뒤 −1은 됨(잘못 누름)');
+  assert.throws(() => ap(m, { score_a: 3, score_b: 0 }, 'c', 1), /bad_side/);
+  assert.throws(() => ap(m, { score_a: 3, score_b: 0 }, 'a', 2), /bad_delta/);
+});
+test('최종 점수 검사: 21:19 OK / 22:20·21:21·20:18 거부 / 3:0 핸디 팀이 2점 거부 / 15점 플레이오프', () => {
+  const fe = need('finalScoreError'), z = { target: 21, start_a: 0, start_b: 0 };
+  assert.strictEqual(fe(z, 21, 19), null);
+  assert.strictEqual(fe(z, 19, 21), null);
+  [[22, 20], [21, 21], [20, 18], [21, -1], [21.5, 3]].forEach(([a, b]) => assert.ok(fe(z, a, b), a + ':' + b + ' 는 거부'));
+  assert.ok(fe({ target: 21, start_a: 3, start_b: 0 }, 2, 21), '3:0 시작 팀이 2점은 불가');
+  assert.strictEqual(fe({ target: 21, start_a: 3, start_b: 0 }, 3, 21), null);
+  assert.strictEqual(fe({ target: 15, start_a: 0, start_b: 0 }, 15, 13), null);
+});
+
+console.log('standings');
+function play(setup, results) { // results: [[a팀, b팀, a점수, b점수]]
+  const live = {};
+  results.forEach((r, i) => {
+    const id = 'r' + setup.matches.length;
+    setup.matches.push({ id, group: setup.teams.find(t => t.id === r[0]).group, stage: 'league', no: setup.matches.length + 1, a: r[0], b: r[1], start_a: 0, start_b: 0, target: 21 });
+    live[id] = { status: 'done', score_a: r[2], score_b: r[3] };
+  });
+  return live;
+}
+const LEAGUE4 = t => [[t(0), t(1), 21, 10], [t(0), t(2), 21, 11], [t(0), t(3), 21, 12], [t(1), t(2), 21, 13], [t(1), t(3), 21, 14], [t(2), t(3), 21, 15]];
+test('순위: 승 → 득실 → 2팀 같으면 승자승, 전적·득실 계산 (시안 소갈비 조 숫자)', () => {
+  const s = mkSetup([{ id: '2', n: 5 }]); const t = i => '2t' + i;
+  const live = play(s, [[t(0), t(1), 21, 18], [t(0), t(2), 16, 21], [t(0), t(3), 21, 12], [t(1), t(2), 21, 15], [t(1), t(4), 21, 17], [t(2), t(4), 19, 21], [t(3), t(4), 21, 9]]);
+  const st = need('standings')(s, live, '2');
+  assert.deepStrictEqual(st.map(r => r.team), [t(0), t(1), t(3), t(2), t(4)]);
+  assert.deepStrictEqual(st.map(r => [r.w, r.l, r.diff]), [[2, 1, 7], [2, 1, 7], [1, 1, 3], [1, 2, -3], [1, 2, -14]]);
+  assert.strictEqual(st[0].tie, 'h2h', '1위는 승자승으로 갈림 표시');
+  assert.deepStrictEqual(st.map(r => r.rank), [1, 2, 3, 4, 5]);
+});
+test('3팀이 승·득실까지 같으면 다득점, 그래도 같으면 같은 순위 + 추첨 필요 표시, 돼장 추첨 순서를 넣으면 그대로', () => {
+  const s = mkSetup([{ id: '3', n: 3 }]); const t = i => '3t' + i;
+  const live = play(s, [[t(0), t(1), 21, 19], [t(1), t(2), 21, 19], [t(2), t(0), 21, 19]]);
+  const st = T.standings(s, live, '3');
+  assert.ok(st.every(r => r.w === 1 && r.diff === 0 && r.rank === 1 && r.tie === 'lot'));
+  const st2 = T.standings(s, live, '3', { lots: [t(2), t(0), t(1)] });
+  assert.deepStrictEqual(st2.map(r => [r.team, r.rank]), [[t(2), 1], [t(0), 2], [t(1), 3]]);
+});
+test('다득점으로 갈리는 경우 (승·득실 같고 승자승 없음)', () => {
+  const s = mkSetup([{ id: '3', n: 4 }]); const t = i => '3t' + i;
+  // t0·t1 둘 다 1승 1패 득실 0, 맞대결 없음. t1 득점 40, t0 득점 38 → 팀 목록에선 t0이 앞이지만 다득점으로 t1이 위
+  const live = play(s, [[t(1), t(2), 21, 19], [t(3), t(1), 21, 19], [t(0), t(2), 21, 19], [t(3), t(0), 19, 17]]);
+  const st = T.standings(s, live, '3');
+  const i0 = st.findIndex(r => r.team === t(0)), i1 = st.findIndex(r => r.team === t(1));
+  assert.ok(i1 < i0 && st[i1].tie === 'pf', '다득점으로 t1 위');
+});
+test('진행 중·안 한 경기는 순위에 안 들어감, 경기 없는 팀도 0승 0패로 나옴', () => {
+  const s = mkSetup([{ id: '1', n: 3 }]); const t = i => '1t' + i;
+  const live = play(s, [[t(0), t(1), 21, 10]]);
+  s.matches.push({ id: 'x', group: '1', stage: 'league', no: 9, a: t(1), b: t(2), start_a: 0, start_b: 0, target: 21 });
+  live.x = { status: 'playing', score_a: 15, score_b: 2 };
+  const st = T.standings(s, live, '1');
+  const r1 = st.find(r => r.team === t(1)), r2 = st.find(r => r.team === t(2));
+  assert.deepStrictEqual([r1.w, r1.l, r1.diff], [0, 1, -11]);
+  assert.deepStrictEqual([r2.w, r2.l, r2.diff], [0, 0, 0]);
+});
+test('플레이오프 경기는 리그 순위에 안 섞임', () => {
+  const s = mkSetup([{ id: '1', n: 4, format: 'league_po' }]); const t = i => '1t' + i;
+  const live = play(s, LEAGUE4(t));
+  s.matches.push({ id: 'sfx', group: '1', stage: 'sf', no: 7, a: t(3), b: t(0), start_a: 0, start_b: 3, target: 21 });
+  live.sfx = { status: 'done', score_a: 21, score_b: 5 };
+  assert.deepStrictEqual(T.standings(s, live, '1').map(r => r.team), [t(0), t(1), t(2), t(3)]);
+});
+
+console.log('buildPlayoff');
+test('리그 끝나면 4강 1위-4위·2위-3위, 순위 높은 팀이 핸디로 시작, 목표 점수는 poTarget', () => {
+  const s = mkSetup([{ id: '1', n: 4, format: 'league_po', handicap: 3, poTarget: 15 }]); const t = i => '1t' + i;
+  const live = play(s, LEAGUE4(t));
+  const po = need('buildPlayoff')(s, live, '1');
+  assert.strictEqual(po.length, 2);
+  assert.deepStrictEqual([po[0].stage, po[0].a, po[0].b, po[0].start_a, po[0].start_b, po[0].target], ['sf', t(0), t(3), 3, 0, 15]);
+  assert.deepStrictEqual([po[1].stage, po[1].a, po[1].b, po[1].start_a, po[1].start_b], ['sf', t(1), t(2), 3, 0]);
+  assert.ok(po.every(m => m.no > 6), '번호는 리그 다음부터');
+});
+test('리그가 덜 끝났거나, 리그만 하는 조거나, 4팀 미만이면 플레이오프 없음', () => {
+  const s = mkSetup([{ id: '1', n: 4, format: 'league_po' }, { id: '2', n: 4 }, { id: '3', n: 3, format: 'league_po' }]);
+  const live = play(s, [['1t0', '1t1', 21, 10]]);
+  assert.deepStrictEqual(T.buildPlayoff(s, live, '1'), []);
+  Object.assign(live, play(s, LEAGUE4(i => '2t' + i)));
+  assert.deepStrictEqual(T.buildPlayoff(s, live, '2'), [], '리그만 하는 조');
+  Object.assign(live, play(s, [['3t0', '3t1', 21, 1], ['3t0', '3t2', 21, 2], ['3t1', '3t2', 21, 3]]));
+  assert.deepStrictEqual(T.buildPlayoff(s, live, '3'), [], '3팀');
+});
+test('순위에 추첨이 필요한 동률이 남아 있으면 플레이오프를 안 만듦(돼장이 추첨 순서를 넣으면 만듦)', () => {
+  const s = mkSetup([{ id: '1', n: 4, format: 'league_po' }]); const t = i => '1t' + i;
+  // t0·t1·t2 서로 1승씩 21:19, 모두 t3에게 이김 → 3팀 동률
+  const live = play(s, [[t(0), t(1), 21, 19], [t(1), t(2), 21, 19], [t(2), t(0), 21, 19], [t(0), t(3), 21, 10], [t(1), t(3), 21, 10], [t(2), t(3), 21, 10]]);
+  assert.deepStrictEqual(T.buildPlayoff(s, live, '1'), []);
+  assert.strictEqual(T.buildPlayoff(s, live, '1', { lots: [t(1), t(2), t(0)] }).length, 2);
+});
+test('4강 둘 다 끝나면 결승(이긴 팀끼리)·3·4위전(진 팀끼리), 핸디는 리그 순위 높은 쪽, 이미 만든 건 다시 안 만듦', () => {
+  const s = mkSetup([{ id: '1', n: 4, format: 'league_po', handicap: 3 }]); const t = i => '1t' + i;
+  const live = play(s, LEAGUE4(t));
+  const sf = T.buildPlayoff(s, live, '1'); s.matches.push(...sf);
+  assert.deepStrictEqual(T.buildPlayoff(s, live, '1'), [], '4강 진행 중엔 결승 없음');
+  live[sf[0].id] = { status: 'done', score_a: 21, score_b: 14 };   // 1위 승
+  live[sf[1].id] = { status: 'done', score_a: 19, score_b: 21 };   // 3위 승
+  const fin = T.buildPlayoff(s, live, '1');
+  const f = fin.find(m => m.stage === 'final'), th = fin.find(m => m.stage === 'third');
+  assert.deepStrictEqual([f.a, f.b, f.start_a, f.start_b], [t(0), t(2), 3, 0]);
+  assert.deepStrictEqual([th.a, th.b, th.start_a, th.start_b], [t(1), t(3), 3, 0]);
+  s.matches.push(...fin);
+  assert.deepStrictEqual(T.buildPlayoff(s, live, '1'), []);
+});
+
+console.log('tBoard');
+function boardSetup() {
+  const s = mkSetup([{ id: '1', n: 3 }, { id: '2', n: 3, guest: true }]);
+  const t = (g, i) => g + 't' + i;
+  s.matches = [
+    { id: 'a1', group: '1', no: 1, a: t(1, 0), b: t(1, 1) }, { id: 'a2', group: '1', no: 2, a: t(1, 0), b: t(1, 2) }, { id: 'a3', group: '1', no: 3, a: t(1, 1), b: t(1, 2) },
+    { id: 'b1', group: '2', no: 1, a: t(2, 0), b: t(2, 1) }, { id: 'b2', group: '2', no: 2, a: t(2, 1), b: t(2, 2) }, { id: 'b3', group: '2', no: 3, a: t(2, 0), b: t(2, 2) }
+  ].map(m => Object.assign({ stage: 'league', start_a: 0, start_b: 0, target: 21 }, m));
+  return s;
+}
+test('코트 칸 · 바로 가능은 번호 오름차순(같은 번호면 시드 순) · 코트에 있는 사람의 경기는 지금 못 함(이유: 몇 코트)', () => {
+  const s = boardSetup();
+  const b = need('tBoard')(s, { a1: { status: 'playing', court: 2, score_a: 3, score_b: 2 } }, {}, { courts: [1, 2, 3], now: 0 });
+  assert.deepStrictEqual(b.courts.map(c => [c.no, c.m ? c.m.id : null]), [[1, null], [2, 'a1'], [3, null]]);
+  assert.deepStrictEqual(b.ready.map(r => r.m.id), ['b1', 'b2', 'b3']);
+  assert.deepStrictEqual(b.blocked.map(x => x.m.id), ['a2', 'a3']);
+  assert.deepStrictEqual(b.blocked[0].why[0], { kind: 'playing', team: '1t0', court: 2 });
+  assert.deepStrictEqual(b.freeCourts, [1, 3]);
+});
+test('늦음·레슨·오늘 못 함(availability)인 회원이 있으면 지금 못 함, 게스트는 해당 없음', () => {
+  const s = boardSetup(); s.matches.reverse();   // 배열 순서가 아니라 번호·시드 순으로 정렬되는지
+  const b = T.tBoard(s, {}, { p11x: { status: 'late', until: null }, p20x: { status: 'out' } }, { courts: [1, 2, 3], now: 0 });
+  assert.deepStrictEqual(b.ready.map(r => r.m.id), ['a2', 'b2'], '번호 같으면 시드 순');
+  const why = id => b.blocked.find(x => x.m.id === id).why;
+  assert.deepStrictEqual(why('a3')[0], { kind: 'away', player: 'p11x', status: 'late', until: null });
+  assert.ok(why('b1').some(w => w.kind === 'away' && w.player === 'p20x'));
+});
+test('끝난 경기는 완료로, 방금 끝낸 팀은 restMs 안이면 경고(기본) 또는 restBlock이면 지금 못 함', () => {
+  const s = boardSetup();
+  const live = { a1: { status: 'done', score_a: 21, score_b: 15, finished_at: 1000 } };
+  const b = T.tBoard(s, live, {}, { courts: [1, 2, 3], now: 1000 + 60000, restMs: 3 * 60000 });
+  assert.deepStrictEqual(b.done.map(m => m.id), ['a1']);
+  const a2 = b.ready.find(r => r.m.id === 'a2');
+  assert.ok(a2 && a2.warn && a2.warn[0].kind === 'rest' && a2.warn[0].team === '1t0', '기본은 바로 가능 + 쉬는 중 경고');
+  const b2 = T.tBoard(s, live, {}, { courts: [1, 2, 3], now: 1000 + 60000, restMs: 3 * 60000, restBlock: true });
+  assert.ok(b2.blocked.some(x => x.m.id === 'a2' && x.why[0].kind === 'rest'));
+  const b3 = T.tBoard(s, live, {}, { courts: [1, 2, 3], now: 1000 + 5 * 60000, restMs: 3 * 60000, restBlock: true });
+  assert.ok(b3.ready.some(r => r.m.id === 'a2' && !r.warn), '쉬는 시간이 지나면 다시 바로 가능');
+});
+test('바로 가능 맨 위를 빈 코트 추천으로 (빈 코트가 없으면 추천 없음)', () => {
+  const s = boardSetup();
+  const b = T.tBoard(s, {}, {}, { courts: [1], now: 0 });
+  assert.strictEqual(b.suggest && b.suggest.m.id, 'a1');
+  assert.strictEqual(b.suggest.court, 1);
+  const full = T.tBoard(s, { b2: { status: 'playing', court: 1, score_a: 0, score_b: 0 } }, {}, { courts: [1], now: 0 });
+  assert.strictEqual(full.suggest, null);
+});
+
 console.log('\n' + passed + ' passed');
