@@ -22,3 +22,5 @@
 .tq-tabs { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
 .tq-homecard { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .my-rec { display: flex; justify-content: space-between; width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.tq-tabs button { min-height: 44px; }
+.tq-tabs button[aria-selected="true"] { background: var(--tq-plum); color: #fff; }
