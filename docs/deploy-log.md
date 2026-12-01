@@ -1908,3 +1908,14 @@ $ node logic.test.js; node deploy.test.js   (테스트 먼저 FAIL 2건 확인 �
 - 주말에는 다가오는 주가 첫 주라 그 주가 보임(토요일부터 12/7 주가 보이게 됨)
 - 테스트 먼저 FAIL 확인 → logic 157 · deploy 86 · tourney 17 passed. 기존 '끝난 주 빼기' 테스트는 계산이 sgShownWeeks로 모여서 그쪽을 보게 고침(요구사항은 같음). 역검증 4개 모두 FAIL: 보이는 주 2 / 끝난 주 빼기 없애기 / 홈만 옛 계산 / 주 버튼 항상
 - 가짜 서버 Playwright 360px(가짜 데이터, 오늘 11/30 월): 홈 '운동 참가 11/30–12/4', 참가 탭 주 버튼 0개·카드 11/30~12/4, 다음 주 가짜 신청(12/7)이 내 정보 '다가오는 운동'엔 '12/7(월) 신청함'으로 보임, 페이지 오류 0
+- 배포 확인(2026-11-30 09:5x, 김형준 "머지"): #46 squash 머지(95de1f0) → GitHub Pages success, 실제 사이트에 SG_SHOW_WEEKS = 1 들어간 것 Chrome으로 확인
+
+## 103. 승부 예측 조별 경기 수를 주마다 바꾸기 (2026-12-01)
+- 요청(돼장 → 김형준 09:33): "이번주 예측 소갈3경기 닭1경기로 바꿔줭"
+- 확인한 상황(운영 공개 API, 09:4x): 12/2 주는 아직 공개 전, 편성은 소갈비·양갈비 7경기 · 돼지갈비·닭갈비 4경기, 캐비어·랍스터 0경기. 그래서 기본(A1·B2·C1)을 채울 수 없어 지금 규칙대로면 조 상관없이 아무 4경기. 12/2 예측 제출 0건(바꿔도 어긋나는 예측 없음)
+- 바꾼 것: 주(week)에 predQuota({"B":3,"C":1} 같은)를 둘 수 있게. 맞는 모양(객체, 키 A·B·C만, 0 이상 정수, 합 4, 빠진 조 0)이면 그 수, 아니면 기본. 앱(logic.js weekQuota)·서버(schema.sql pred_quota_of·prediction_quota → pred_check)·가짜 서버 셋 다 같은 규칙
+- 관리 › 주 편성에 '승부 예측 조별 경기 수' 카드: 조마다 −/+, 합 n/4, 기본으로 되돌리기. 공개 중엔 못 바꿈(이미 낸 예측이 어긋나지 않게). 기본과 같아지면 predQuota를 지움. 고르기 화면은 0경기인 조를 안내에서 빼고 그 조 칸엔 '이번 주는 예측 없음'
+- 테스트 먼저 FAIL 확인 → logic 159 · deploy 87 · tourney 17 passed, SQL pred_quota 12 ok(새 파일) · members 43 · signups 49 · roles 27 ok, push·live_action psql 오류 0. 기존 'pred_check 조별 고정 = PREDICT.quota' 테스트는 기본값이 pred_quota_of로 옮겨서 그쪽을 보게 고침(요구사항 같음)
+- 역검증: logic 3개·app 1개·가짜 서버 1개·SQL 5개 모두 FAIL. 처음엔 2개(모르는 키 검사, 가짜 서버가 weekQuota를 실제로 쓰는지)와 SQL 1개(공개 전 주 predQuota 무시)가 살아남아 테스트를 보강한 뒤 다시 돌려 FAIL 확인. SQL 역검증 첫 시도는 postgres가 작업 폴더 파일을 못 읽어 전부 같은 15 FAIL이 나온 가짜 결과라 /tmp 사본으로 다시 돌림
+- 운영 SQL: supabase/migrations_2026-12-01_pred_quota_week.sql (SHA-256 c63e84d8…41e9). 이 변경 전 schema.sql로 만든 로컬 DB에 두 번 적용해도 오류 없고 pred_quota 12 ok. predQuota가 있는 주가 없으면 지금과 동작이 같아서 앱 배포 전에 먼저 넣어도 됨
+- 가짜 서버 Playwright 360px(가짜 데이터, 가짜 오늘 주): 공개 중 카드는 −/+ 비활성 → 공개 취소 후 A −1(합 3/4, '기본 수로 적용' 안내) → B +1(합 4/4, '이번 주만 바꾼 수') → 공개·저장 → 저장된 주 predQuota {"A":0,"B":3,"C":1}. 서버 검사: 바꾸기 전 A1·B2·C1 통과·B3·C1 bad_quota → 바꾼 뒤 A1·B2·C1 bad_quota·B3·C1 통과. 다른 회원 고르기 화면 '소갈비·양갈비 3 · 돼지갈비·닭갈비 1', 페이지 오류 0

@@ -248,8 +248,34 @@ language sql stable security definer set search_path = public as $$
                   where s.id = 1 and p->>'id' = pid and coalesce(p->>'active', 'true') <> 'false');
 $$;
 
+-- 조별 고를 경기 수 (logic.js weekQuota와 같게, 2026-12-01 돼장 "이번주 예측 소갈3경기 닭1경기로")
+-- predQuota가 객체·키는 A/B/C만·값은 0 이상 정수·합 4면 그것(빠진 조 0), 아니면 기본 A1·B2·C1
+create or replace function public.pred_quota_of(q jsonb) returns jsonb
+language plpgsql immutable set search_path = public as $$
+declare
+  d jsonb := '{"A": 1, "B": 2, "C": 1}';
+  k text;
+  v jsonb;
+  sum int := 0;
+begin
+  if q is null or jsonb_typeof(q) <> 'object' then return d; end if;
+  for k, v in select x.key, x.value from jsonb_each(q) x loop
+    if not d ? k or jsonb_typeof(v) <> 'number' or (v::text)::numeric < 0 or (v::text)::numeric <> trunc((v::text)::numeric) then return d; end if;
+    sum := sum + (v::text)::int;
+  end loop;
+  if sum <> 4 then return d; end if;
+  return jsonb_build_object('A', coalesce((q->>'A')::int, 0), 'B', coalesce((q->>'B')::int, 0), 'C', coalesce((q->>'C')::int, 0));
+end $$;
+
+-- 그 주(app_state의 공개된 주)의 조별 경기 수. 그 주가 없거나 predQuota가 없으면 기본
+create or replace function public.prediction_quota(d date) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select public.pred_quota_of((select w->'predQuota' from public.app_state s, jsonb_array_elements(s.state->'weeks') w
+                                where s.id = 1 and w->>'date' = to_char(d, 'YYYY-MM-DD') and coalesce(w->>'published', 'true') <> 'false' limit 1));
+$$;
+
 -- 검사: bad_mode / bad_player / no_week / bad_count / bad_side / dup_match / bad_match / bad_quota
--- 조별 고정(logic.js PREDICT.quota와 같게): 캐비어·랍스터(A) 1 · 소갈비·양갈비(B) 2 · 돼지갈비·닭갈비(C) 1.
+-- 조별 고정: prediction_quota(그 주 predQuota 또는 기본 캐비어·랍스터(A) 1 · 소갈비·양갈비(B) 2 · 돼지갈비·닭갈비(C) 1).
 -- 그 주에 한 조라도 경기 수가 모자라 채울 수 없으면 고정 없이 아무 4경기
 create or replace function public.pred_check(p_week date, p_player text, p_mode text, p_picks jsonb) returns void
 language plpgsql stable security definer set search_path = public as $$
@@ -257,7 +283,7 @@ declare
   ids jsonb;
   e jsonb;
   seen text[] := '{}';
-  q jsonb := '{"A": 1, "B": 2, "C": 1}';
+  q jsonb := public.prediction_quota(p_week);
   pools jsonb;
   g text;
   need int;
@@ -417,6 +443,7 @@ begin
 end $$;
 
 revoke all on function public.prediction_deadline(date), public.prediction_match_ids(date), public.prediction_match_pools(date), public.prediction_player_ok(text),
+  public.pred_quota_of(jsonb), public.prediction_quota(date),
   public.pred_check(date, text, text, jsonb), public.pred_apply(date, text, text, jsonb, boolean), public.pred_remove(date, text),
   public.submit_prediction(date, text, text, jsonb), public.admin_upsert_prediction(uuid, date, text, text, jsonb),
   public.admin_delete_prediction(uuid, date, text), public.admin_list_predictions(uuid, date), public.close_snapshot(date),
