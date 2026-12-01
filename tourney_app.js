@@ -169,7 +169,7 @@ var TApp = (function () {
     var v = curView();
     if (v === 'ref') return call('ref');   // 심판 점수판은 화면 전체
     var t = cur(), esc = ctx.esc;
-    var head = '<header class="tq-head"><span class="tq-lights" aria-hidden="true"></span><span class="tq-ribbon">' + LABEL + '</span>' +
+    var head = '<header class="tq-head"><span class="tq-flags" aria-hidden="true"></span><span class="tq-lights" aria-hidden="true"></span><span class="tq-pig" aria-hidden="true"></span><span class="tq-ribbon">' + LABEL + '</span>' +
       (t ? '<h1 class="tq-title">' + esc(t.name) + '</h1><span class="tq-sub">' + esc(ctx.md(t.date)) + (t.venue ? ' · ' + esc(t.venue) : '') + '</span>'
         : '<h1 class="tq-title">' + (st.loading ? '불러오는 중…' : '열린 대회가 없어요') + '</h1>') + '</header>';
     var nav = t || isAdmin() ? '<nav class="tabs tq-tabs" role="tablist">' + tabs().map(function (x) {
