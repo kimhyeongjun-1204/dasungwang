@@ -1,1 +1,191 @@
 /* ---- 뚱뚱배 회원 보기: 대회 홈·대진·순위·플레이오프 — tourney_view.js ---- */
+/* 정보 영역은 흰 카드(app.css .card), 포인트는 시드 색(--g = --tq-g1..4), 내 팀은 연두 */
+.tq { --tv-me: #EAF4EE; --tv-me-text: #1E5B3D; --tv-plum: #4A2342; }
+.tv-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.tv-h h2 { margin: 0; }
+.tv-h .btn.sm { min-height: 44px; }
+.tv-rt { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+.tv-rt i { width: 7px; height: 7px; border-radius: 50%; background: var(--hell); }
+.tv-sd { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--text-2); white-space: nowrap; }
+.tv-sd::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--g, var(--line)); }
+.tv-rk { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; font-weight: 900; font-size: 13px; color: var(--text-2); flex: none; }
+.tv-rk.r1 { background: var(--yellow); color: var(--navy); }
+.tv-rk.r2 { background: var(--line); color: var(--navy); }
+.tv-rk.r3 { background: #F3E3C8; color: #6B4A12; }
+.tv-df.up { color: var(--win-text); } .tv-df.down { color: var(--hell-text); }
+.chip.tv-mine { background: var(--tv-me-text); color: #fff; vertical-align: 1px; }
+
+/* 대회 홈: 내 팀 */
+.tv-me-h { display: flex; align-items: center; gap: 12px; }
+.tv-me-h .face { width: 44px; height: 44px; flex: none; }
+.tv-me-n { flex: 1; min-width: 0; display: grid; }
+.tv-me-n small { font-size: 12px; font-weight: 700; color: var(--text-2); }
+.tv-me-n b { font-size: 18px; font-weight: 900; color: var(--tv-me-text); line-height: 1.3; word-break: keep-all; }
+.tv-me-rk { display: grid; justify-items: end; }
+.tv-me-rk b { font-size: 22px; font-weight: 900; color: var(--tv-me-text); line-height: 1; }
+.tv-me-rk small { font-size: 12px; color: var(--text-2); }
+.tv-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tv-stats div { display: grid; justify-items: center; background: var(--tv-me); border-radius: 8px; padding: 8px 4px; }
+.tv-stats b { font-size: 17px; font-weight: 900; white-space: nowrap; }
+.tv-stats b.up { color: var(--win-text); } .tv-stats b.down { color: var(--hell-text); }
+.tv-stats small { font-size: 12px; color: var(--text-2); }
+.tv-guest { gap: 4px; border-left: 4px solid var(--tv-plum); }
+
+/* 대회 홈: 내 경기 */
+.tv-my { gap: 10px; }
+.tv-mm { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line-2); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; min-height: 48px; }
+.tv-mm.now { display: grid; gap: 6px; border: 2px solid #2E8B57; background: var(--tv-me); }
+.tv-mm-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tv-live { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 900; color: #fff; background: var(--tv-me-text); border-radius: 6px; padding: 2px 8px; }
+.tv-live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--yellow); }
+.tv-mm-meta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+.tv-mm .tv-mm-vs { flex: 1; min-width: 0; font-size: 14px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+.tv-mm.now .tv-mm-vs { font-size: 15px; }
+.tv-mm .tv-mm-vs .tv-mm-meta { flex-basis: 100%; }
+.tv-sc { margin-left: auto; font-weight: 700; white-space: nowrap; }
+.tv-mm.now .tv-sc { font-size: 18px; font-weight: 900; color: var(--tv-me-text); }
+.tv-tag { flex: none; min-width: 30px; font-size: 12px; font-weight: 700; }
+.tv-tag.w { color: var(--win-text); } .tv-tag.l { color: var(--hell-text); } .tv-tag.wait { color: var(--text-2); }
+
+/* 대회 홈: 지금 코트 (점수판 색 파랑·빨강, 흰 숫자) */
+.tv-cl { display: grid; gap: 8px; }
+.tv-ct { display: grid; gap: 4px; width: 100%; text-align: left; font: inherit; color: inherit; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 12px; }
+.tv-ct.off { display: flex; align-items: center; gap: 10px; background: var(--surface-2); border-style: dashed; min-height: 44px; }
+button.tv-ct { cursor: pointer; min-height: 44px; }
+button.tv-ct:hover { border-color: var(--tv-plum); }
+.tv-ct-h { display: flex; align-items: center; gap: 8px; }
+.tv-cno { font-weight: 900; color: var(--tv-plum); }
+.tv-refgo { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--tv-plum); white-space: nowrap; }
+.tv-ct-r { display: flex; align-items: center; gap: 8px; }
+.tv-ct-n { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-pa, .tv-pb { min-width: 38px; text-align: center; border-radius: 6px; color: #fff; font-size: 17px; font-weight: 900; padding: 1px 6px; }
+.tv-pa { background: var(--tq-blue); } .tv-pb { background: var(--tq-red); }
+
+/* 대회 홈: 순위 요약·시드별 1위·대회 정보 */
+.tv-mini { gap: 4px; }
+.tv-mr { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; font-size: 14px; }
+.tv-mr.me { background: var(--tv-me); }
+.tv-mr.me .tv-mr-n { color: var(--tv-me-text); }
+.tv-mr-n { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-mr .tv-df { min-width: 34px; text-align: right; font-weight: 700; }
+.tv-lead { gap: 8px; }
+.tv-lead h2 { font-size: 15px; }
+.tv-lr { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.tv-lr .face { width: 24px; height: 24px; flex: none; }
+.tv-lr-g { flex: none; font-size: 12px; font-weight: 700; color: var(--text-2); }
+.tv-lr-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-info dl { display: grid; gap: 6px; margin: 0; }
+.tv-info dl div { display: flex; gap: 12px; font-size: 14px; }
+.tv-info dt { width: 40px; flex: none; color: var(--text-2); font-weight: 700; }
+.tv-info dd { margin: 0; }
+
+/* 시드 고르기: 얼굴 아이콘 칩 */
+.tv-gs { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 6px; }
+.tv-g { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-height: 64px; padding: 6px 2px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text-2); font: inherit; line-height: 1.2; cursor: pointer; }
+.tv-g .face { width: 28px; height: 28px; margin-bottom: 2px; }
+.tv-g small { font-size: 11px; font-weight: 700; }
+.tv-g b { font-size: 12px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-g[aria-pressed="true"] { background: color-mix(in srgb, var(--g) 72%, #000); border-color: transparent; color: #fff; }
+.tv-g[aria-pressed="true"] b { font-weight: 900; }
+
+/* 대진: 시드 정보·팀·리그 표 */
+.tv-gh { display: flex; align-items: center; gap: 10px; }
+.tv-gh .face { width: 36px; height: 36px; flex: none; }
+.tv-gh h2 { color: color-mix(in srgb, var(--g) 70%, #000); }
+.tv-teams { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.tv-teams li { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 6px; }
+.tv-teams li.me { background: var(--tv-me); color: var(--tv-me-text); font-weight: 700; }
+.tv-lt { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--line); font-size: 11px; font-weight: 900; color: var(--text-2); flex: none; }
+.tv-mx { border-collapse: collapse; width: 100%; font-size: 12px; table-layout: fixed; }
+.tv-mx th, .tv-mx td { border: 1px solid var(--line-2); text-align: center; padding: 5px 1px; height: 32px; }
+.tv-mx thead th { background: var(--surface-2); color: var(--text-2); font-weight: 700; }
+.tv-mx .tv-mx-c { width: 30%; }
+.tv-mx tbody th { background: var(--surface-2); color: var(--text); font-weight: 700; text-align: left; padding-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-mx td span { display: block; line-height: 1.35; }
+.tv-mx td.self { background: var(--line-2); }
+.tv-mx td.w { background: var(--tv-me); }
+.tv-mx span.w { color: var(--tv-me-text); font-weight: 900; }
+.tv-mx span.l { color: var(--text-2); }
+.tv-mx span.todo { color: #8A93A6; font-size: 11px; }
+.tv-mx span.now { color: var(--hell-text); font-weight: 700; }
+.tv-mx tr.me th { color: var(--tv-me-text); text-decoration: underline; text-decoration-color: #2E8B57; text-underline-offset: 3px; }
+.tv-legend { display: flex; gap: 4px 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); }
+.tv-legend b { color: var(--tv-me-text); }
+
+/* 대진: 경기 순서 */
+.tv-list { gap: 0; }
+.tv-list .tv-h { margin-bottom: 6px; }
+.tv-lrow { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line-2); font-size: 14px; }
+.tv-lrow.done { color: var(--text-2); }
+.tv-no { font-weight: 700; color: var(--text-2); font-size: 13px; }
+.tv-lrow.now .tv-no { color: var(--tv-me-text); }
+.tv-lvs { min-width: 0; word-break: keep-all; }
+.tv-lvs .tv-ln { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.tv-lvs i { font-style: normal; color: var(--text-2); font-size: 12px; }
+.tv-lvs .mine { font-weight: 900; color: var(--tv-me-text); }
+.tv-lvs .w { font-weight: 700; color: var(--text); }
+.tv-ls { font-size: 12px; font-weight: 700; white-space: nowrap; text-align: right; }
+.tv-ls.wait { color: var(--text-2); font-weight: 500; }
+.tv-ls.now { color: var(--tv-me-text); }
+.tv-ls b { font-size: 13px; }
+
+/* 플레이오프 트리 (4강 → 결승, 3·4위전). 이긴 팀 굵게 */
+.tv-pocard h2 { color: color-mix(in srgb, var(--g) 70%, #000); }
+.tv-po { display: grid; grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr); align-items: center; }
+.tv-po-l, .tv-po-r { display: grid; gap: 6px; min-width: 0; }
+.tv-po-l .bm + .tv-po-cap { margin-top: 10px; }
+.tv-po-line { align-self: stretch; margin: 34px 0 22px; border: 2px solid #EBC6C9; border-left: 0; border-radius: 0 8px 8px 0; }
+.tv-po-r { padding-left: 6px; }
+.tv-po-cap { font-size: 11px; font-weight: 700; color: var(--text-2); }
+.tv-po-cap.on { color: var(--hell-text); display: flex; align-items: center; gap: 5px; }
+.tv-po-cap.on::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--hell); }
+.tv-po-3 { display: grid; gap: 6px; border-top: 1px solid var(--line-2); padding-top: 12px; }
+.bm { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 13px; }
+.bm.on { border: 2px solid var(--tq-g1); }
+.bm.ph { border-style: dashed; color: var(--text-2); }
+.bm .t { display: flex; align-items: center; gap: 6px; padding: 7px 8px; min-height: 34px; }
+.bm .t + .t { border-top: 1px solid var(--line-2); }
+.bm .t .n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bm .t .s { font-weight: 900; min-width: 20px; text-align: right; }
+.bm .t.win { background: #FBEEEF; color: #6E1B26; font-weight: 900; }
+.bm .t.lose { color: var(--text-2); }
+.bm .sd { flex: none; font-size: 11px; font-weight: 900; color: #6E1B26; background: #FBEEEF; border-radius: 4px; padding: 0 4px; }
+.bm .t.lose .sd { background: var(--surface-2); color: var(--text-2); }
+
+/* 순위 */
+.tv-tb { border-collapse: collapse; width: 100%; font-size: 14px; }
+.tv-tb th { font-size: 12px; color: var(--text-2); font-weight: 700; text-align: center; padding: 6px 2px; border-bottom: 1px solid var(--line); }
+.tv-tb th.rk { width: 40px; } .tv-tb th.tm { text-align: left; }
+.tv-tb td { text-align: center; padding: 10px 2px; border-bottom: 1px solid var(--line-2); width: 34px; }
+.tv-tb td.tm { text-align: left; font-weight: 700; width: auto; word-break: keep-all; }
+.tv-tb td.tv-df { width: 42px; }
+.tv-tb tr.me td { background: var(--tv-me); }
+.tv-tb tr.me td.tm .tv-tn { color: var(--tv-me-text); }
+.tv-notes { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 11px; font-weight: 500; color: var(--text-2); }
+.tv-tie { color: var(--navy); }
+.tv-tie::before { content: "같음 → "; color: var(--text-2); }
+.tv-tie.need { color: var(--hell-text); font-weight: 700; }
+.tv-tie.need::before { content: ""; }
+.tv-now { color: var(--tv-me-text); }
+.tv-final { gap: 8px; border: 1.5px solid #E8C773; background: linear-gradient(180deg, #FFF9E8, var(--surface) 60%); }
+.tv-final.lots { gap: 4px; border-color: #F1CACA; background: var(--hell-50); }
+.tv-fr { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.tv-fr b { flex: 1; min-width: 0; word-break: keep-all; }
+.tv-final .btn.sm { justify-self: start; min-height: 44px; }
+
+/* 클럽 홈 맨 위 카드: 포스터 느낌(밤 보라·금빛·전구·리본), .ev-card 크기 */
+.ev-card.tv-hc { position: relative; overflow: hidden; justify-items: start; gap: 6px; padding-top: 26px; color: #fff;
+  background: radial-gradient(120% 90% at 50% 0%, var(--tq-plum), var(--tq-night) 72%); box-shadow: 0 6px 18px rgb(42 22 49 / .28); }
+.tv-hc .tq-lights { top: 6px; }
+.tv-hc-top { display: flex; align-items: center; gap: 8px; }
+.tv-hc-dd { font-size: 12px; font-weight: 900; border-radius: 999px; padding: 2px 10px; background: var(--tq-gold); color: var(--tq-night); }
+.tv-hc-dd.today { background: #E8332C; color: #fff; }
+.tv-hc-rib { padding: 1px 16px; background: var(--tq-gold); color: var(--tq-plum); font-family: var(--font-tq); font-size: 14px; clip-path: polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%); }
+.tv-hc-title { font-family: var(--font-tq); font-size: 26px; line-height: 1.15; color: var(--tq-gold); text-shadow: 0 0 14px rgb(242 207 122 / .4); word-break: keep-all; }
+.tv-hc-sub { font-size: 13px; color: rgb(255 255 255 / .85); }
+.tv-hc-me { font-size: 13px; color: rgb(255 255 255 / .9); }
+.tv-hc-me b { color: var(--tq-gold); }
+.tv-hc-live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; }
+.tv-hc-live i { width: 7px; height: 7px; border-radius: 50%; background: #FF5A4E; box-shadow: 0 0 0 3px rgb(255 90 78 / .3); }
+.tv-hc .ev-act { justify-self: stretch; }
+.tv-hc .ev-act b { color: var(--tq-plum); }

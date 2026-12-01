@@ -1,0 +1,401 @@
+// 뚱뚱배 회원 보기 화면(tourney_view.js) 테스트 (node tview.test.js) — 구현 전에 작성
+// 계산(이름·내 경기·리그 표·플레이오프 트리·순위 문구·D-day)은 순수 함수로, 화면은 핵심(data-act·숨김 조건)만 확인
+const assert = require('assert');
+
+let passed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ok  ' + name); }
+  catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
+}
+global.window = global.window || {};
+global.window.scrollTo = () => { };
+global.document = global.document || { visibilityState: 'visible' };
+global.location = global.location || { hash: '' };
+global.Tourney = global.window.Tourney = require('./tourney.js');
+global.TApp = require('./tourney_app.js');
+let V = {};
+try { V = require('./tourney_view.js') || {}; } catch (e) { console.log('  (tourney_view.js 읽기 실패: ' + e.message + ')'); }
+const need = f => { assert.strictEqual(typeof V[f], 'function', f + ' 없음'); return V[f]; };
+const TA = global.TApp, TT = global.Tourney;
+
+// ---- 가짜 데이터 ----
+const NAMES = { p01: '김하나', p02: '이두리', p03: '박세찬', p04: '최네오', p05: '정다섯', p06: '한여섯', p07: '윤일곱',
+  p09: '강구', p10: '조열', p11: '서열하나', p12: '문열둘', p13: '오열셋', p14: '배열넷',
+  p15: '남십오', p16: '신십육', p17: '권십칠', p18: '황십팔', p19: '송십구', p20: '안이십', p99: '구경꾼' };
+const PM = {}; Object.keys(NAMES).forEach(id => { PM[id] = { id, name: NAMES[id], grade: '랍스터', active: true }; });
+function mkSetup() {
+  const ent = [], teams = [];
+  const add = (gid, tid, a, b) => {
+    const e = [a, b].map(p => { const id = 'e' + (ent.length + 1); ent.push(p.startsWith('g:') ? { id, player_id: null, guest: p.slice(2), arrive: null } : { id, player_id: p, guest: null, arrive: null }); return id; });
+    teams.push({ id: tid, group: gid, e, name: null });
+  };
+  add('1', '1t1', 'p01', 'p02'); add('1', '1t2', 'p03', 'p04'); add('1', '1t3', 'p05', 'p06'); add('1', '1t4', 'p07', 'g:손님');
+  add('2', '2t1', 'p09', 'p10'); add('2', '2t2', 'p11', 'p12'); add('2', '2t3', 'p13', 'p14');
+  add('3', '3t1', 'p15', 'p16'); add('3', '3t2', 'p17', 'p18'); add('3', '3t3', 'p19', 'p20');
+  const M = (id, g, no, a, b) => ({ id, group: g, stage: 'league', no, a, b, start_a: 0, start_b: 0, target: 21 });
+  return {
+    groups: [{ id: '1', name: '1시드 랍스터', format: 'league_po', target: 21, poTarget: 21, handicap: 3, court: 1 },
+      { id: '2', name: '2시드 소갈비', format: 'league2', target: 21, court: 2 },
+      { id: '3', name: '3시드 닭갈비', format: 'league', target: 21, court: 3 }],
+    entrants: ent, teams,
+    matches: [M('1-1', '1', 1, '1t1', '1t2'), M('1-2', '1', 2, '1t3', '1t4'), M('1-3', '1', 3, '1t1', '1t3'), M('1-4', '1', 4, '1t2', '1t4'), M('1-5', '1', 5, '1t1', '1t4'), M('1-6', '1', 6, '1t2', '1t3'),
+      M('2-1', '2', 1, '2t1', '2t2'), M('2-2', '2', 2, '2t2', '2t3'), M('2-3', '2', 3, '2t3', '2t1'), M('2-4', '2', 4, '2t2', '2t1'), M('2-5', '2', 5, '2t3', '2t2'), M('2-6', '2', 6, '2t1', '2t3'),
+      M('3-1', '3', 1, '3t1', '3t2'), M('3-2', '3', 2, '3t2', '3t3'), M('3-3', '3', 3, '3t3', '3t1')],
+  };
+}
+const D = (a, b) => ({ status: 'done', court: null, score_a: a, score_b: b, version: 9, finished_at: 1 });
+const P = (court, a, b) => ({ status: 'playing', court, score_a: a, score_b: b, version: 3 });
+// 진행 중: 1-1 끝(1t1 이김), 1-2 1코트 진행, 2-1 2코트 진행
+const LIVE_MID = { '1-1': D(21, 17), '1-2': P(1, 14, 11), '2-1': P(2, 9, 12) };
+// 1시드 리그 끝: 1t1 3승, 1t2 2승, 1t3 1승, 1t4 0승
+const LEAGUE1 = { '1-1': D(21, 17), '1-2': D(21, 15), '1-3': D(21, 10), '1-4': D(21, 12), '1-5': D(21, 8), '1-6': D(21, 19) };
+// 플레이오프까지: 4강 1t1>1t4, 1t3>1t2 → 결승 1t1>1t3, 3·4위전 1t4>1t2
+function poSetup() {
+  const s = mkSetup(), live = Object.assign({}, LEAGUE1);
+  const sf = TT.buildPlayoff(s, live, '1'); s.matches.push(...sf);
+  return { s, live, sf };
+}
+function poDone() {
+  const { s, live, sf } = poSetup();
+  live[sf[0].id] = D(21, 14); live[sf[1].id] = D(19, 21);
+  const fin = TT.buildPlayoff(s, live, '1'); s.matches.push(...fin);
+  const f = fin.find(m => m.stage === 'final'), t3 = fin.find(m => m.stage === 'third');
+  live[f.id] = D(21, 16); live[t3.id] = D(15, 21);
+  return { s, live, f, t3 };
+}
+const TOUR = (setup, date) => ({ id: 't1', name: '아듀 2026 뚠뚠배', date: date || '2026-12-18', venue: '풍덕초 체육관', courts: [1, 2, 3], status: 'live', setup, rev: 1 });
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function fakeCtx(o) {
+  o = o || {};
+  const calls = [];
+  const ui = Object.assign({ tab: 'ddb', admin: false, op: false, me: 'p01' }, o.ui || {});
+  return { calls, ui, remote: () => ({ tournaments: () => Promise.resolve([]), watchTourney: () => ({ live: () => true, stop() { } }), tLive: () => Promise.resolve([]), availability: () => Promise.resolve([]) }),
+    token: () => null, member: () => ({ ok: true, token: 'mtok' }), render() { calls.push('render'); }, toast() { }, adminExpired() { },
+    esc, md: d => { const p = d.split('-'); return (+p[1]) + '/' + (+p[2]); }, today: () => o.today || '2026-12-18', pm: () => PM,
+    ls: { get: () => null, set() { } }, gradeCh: { '캐비어': 'cv', '랍스터': 'lb', '소갈비': 'bf', '양갈비': 'lm', '돼지갈비': 'pk', '닭갈비': 'ck' } };
+}
+// TApp 상태를 깔고 화면 하나 그리기
+function draw(view, o) {
+  o = o || {};
+  const c = fakeCtx(o); TA.init(c);
+  TA.st.list = [TOUR(o.setup || mkSetup(), o.date)]; TA.st.tid = 't1'; TA.st.live = o.live || {}; TA.st.away = {}; TA.st.err = ''; TA.st.ref = null;
+  TA.st.view = view; TA.st.loading = false; TA.st.at = Date.parse('2026-12-18T09:21:00Z');
+  if (o.g !== undefined && V._state) V._state.g = o.g;
+  return { html: view === 'homeCard' ? TA.homeCard() : TA.page(), c };
+}
+
+// ================= 순수 함수 =================
+console.log('이름·날짜');
+test('entName·teamName: 회원은 명단 이름, 게스트는 guest, 팀 = 두 사람 "가·나"(name 있으면 그것)', () => {
+  const s = mkSetup();
+  assert.strictEqual(need('entName')(s, 'e1', PM), '김하나');
+  assert.strictEqual(V.entName(s, 'e8', PM), '손님', '게스트');
+  assert.strictEqual(need('teamName')(s, '1t1', PM), '김하나·이두리');
+  assert.strictEqual(V.teamName(s, '1t4', PM), '윤일곱·손님');
+  s.teams[0].name = '하나두리'; assert.strictEqual(V.teamName(s, '1t1', PM), '하나두리');
+  assert.strictEqual(V.teamName(s, 'nope', PM), '?');
+  const s2 = mkSetup(); assert.strictEqual(V.entName(s2, 'e1', {}), '?', '명단에 없으면 ?');
+});
+test('dateLabel: 12/18(금) / dday·ddayLabel: 며칠 남았나, 당일 D-DAY · 오늘', () => {
+  assert.strictEqual(need('dateLabel')('2026-12-18'), '12/18(금)');
+  assert.strictEqual(V.dateLabel('2026-12-01'), '12/1(화)');
+  assert.strictEqual(need('dday')('2026-12-01', '2026-12-18'), 17);
+  assert.strictEqual(V.dday('2026-12-18', '2026-12-18'), 0);
+  assert.strictEqual(V.dday('2026-12-19', '2026-12-18'), -1);
+  assert.strictEqual(V.dday('2026-11-30', '2027-01-01'), 32, '달·해 넘김');
+  assert.strictEqual(need('ddayLabel')(17), 'D-17');
+  assert.strictEqual(V.ddayLabel(1), 'D-1');
+  assert.strictEqual(V.ddayLabel(0), 'D-DAY · 오늘');
+  assert.strictEqual(V.ddayLabel(-1), '어제 끝났어요');
+});
+test('groupFace·splitGroupName·formatText: 시드 이름에서 급수 얼굴, "1시드"와 나머지, 방식 문구', () => {
+  const gc = fakeCtx().gradeCh;
+  assert.strictEqual(need('groupFace')('1시드 랍스터', gc), 'lb');
+  assert.strictEqual(V.groupFace('닭갈비 조', gc), 'ck');
+  assert.strictEqual(V.groupFace('돼지갈비', gc), 'pk', '돼지갈비(갈비 포함 이름 중 긴 것)');
+  assert.strictEqual(V.groupFace('2시드', gc), null);
+  assert.deepStrictEqual(need('splitGroupName')('1시드 랍스터'), ['1시드', '랍스터']);
+  assert.deepStrictEqual(V.splitGroupName('소갈비'), ['', '소갈비']);
+  assert.deepStrictEqual(V.splitGroupName('3시드'), ['3시드', '']);
+  assert.strictEqual(need('formatText')({ format: 'league' }), '리그 1바퀴');
+  assert.strictEqual(V.formatText({ format: 'league2' }), '리그 2바퀴');
+  assert.strictEqual(V.formatText({ format: 'league_po' }), '리그 → 4강·결승');
+});
+test('fmtDiff·hhmm: 득실 +7 / −3 / 0, 시각은 한국 시각 HH:MM', () => {
+  assert.strictEqual(need('fmtDiff')(7), '+7');
+  assert.strictEqual(V.fmtDiff(-3), '−3');
+  assert.strictEqual(V.fmtDiff(0), '0');
+  assert.strictEqual(need('hhmm')(Date.parse('2026-12-18T09:21:00Z')), '18:21');
+  assert.strictEqual(V.hhmm(Date.parse('2026-12-18T15:05:00Z')), '00:05');
+  assert.strictEqual(V.hhmm(0), '', '읽은 적 없음');
+});
+
+console.log('경기 상태·내 경기');
+test('mState: 줄 없으면 대기, playing이면 코트·점수, done이면 점수·이긴 쪽', () => {
+  const s = mkSetup(), m = s.matches[0];
+  assert.deepStrictEqual(need('mState')(m, {}), { kind: 'wait', court: null, sa: null, sb: null, win: null });
+  assert.deepStrictEqual(V.mState(m, { '1-1': P(2, 5, 3) }), { kind: 'playing', court: 2, sa: 5, sb: 3, win: null });
+  assert.deepStrictEqual(V.mState(m, { '1-1': D(17, 21) }), { kind: 'done', court: null, sa: 17, sb: 21, win: 'b' });
+  assert.deepStrictEqual(V.mState(m, { '1-1': D(21, 3) }).win, 'a');
+});
+test('teamOf: 회원이 든 팀(없으면 null)', () => {
+  const s = mkSetup();
+  assert.strictEqual(need('teamOf')(s, 'p04').id, '1t2');
+  assert.strictEqual(V.teamOf(s, 'p99'), null);
+  assert.strictEqual(V.teamOf(s, null), null);
+});
+test('myMatches: 내 팀 경기만, 진행 중 → 대기(번호 순) → 끝(번호 순), 내 쪽·상대 팀', () => {
+  const s = mkSetup();
+  const live = { '1-1': D(21, 17), '1-3': P(1, 4, 2) };
+  const xs = need('myMatches')(s, live, 'p02');
+  assert.deepStrictEqual(xs.map(x => x.m.id), ['1-3', '1-5', '1-1']);
+  assert.deepStrictEqual(xs.map(x => x.side), ['a', 'a', 'a']);
+  assert.deepStrictEqual(xs.map(x => x.opp), ['1t3', '1t4', '1t2']);
+  const ys = V.myMatches(s, {}, 'p04');   // 1t2: 1-1(b), 1-4(a), 1-6(a)
+  assert.deepStrictEqual(ys.map(x => x.m.id + x.side), ['1-1b', '1-4a', '1-6a']);
+  assert.deepStrictEqual(V.myMatches(s, live, 'p99'), [], '참가자 아니면 빈 목록');
+});
+test('myLine: 내 쪽 기준 문구 — 대기 / 지금 N코트 + 내 점수:상대 / 이김·짐 + 내 점수:상대', () => {
+  const s = mkSetup();
+  const [x] = V.myMatches(s, { '1-1': P(3, 7, 9) }, 'p04');   // p04는 1-1의 b쪽
+  assert.deepStrictEqual(need('myLine')(x), { kind: 'playing', tag: '지금 3코트', score: '9 : 7' });
+  const [y] = V.myMatches(s, { '1-1': D(17, 21) }, 'p04').filter(z => z.m.id === '1-1');
+  assert.deepStrictEqual(V.myLine(y), { kind: 'done', tag: '이김', score: '21 : 17', win: true });
+  const [z] = V.myMatches(s, { '1-1': D(21, 17) }, 'p04').filter(q => q.m.id === '1-1');
+  assert.deepStrictEqual(V.myLine(z), { kind: 'done', tag: '짐', score: '17 : 21', win: false });
+  const w = V.myMatches(s, {}, 'p04')[0];
+  assert.deepStrictEqual(V.myLine(w), { kind: 'wait', tag: '대기', score: '' });
+});
+test('stageLabel·noLabel: 리그는 "N번째", 플레이오프는 4강·결승·3·4위전', () => {
+  assert.strictEqual(need('noLabel')({ stage: 'league', no: 8 }), '8번째');
+  assert.strictEqual(V.noLabel({ stage: 'sf', no: 7 }), '4강');
+  assert.strictEqual(V.noLabel({ stage: 'final', no: 10 }), '결승');
+  assert.strictEqual(V.noLabel({ stage: 'third', no: 9 }), '3·4위전');
+});
+test('courtsNow: 대회 코트마다 지금 경기(없으면 null), 코트 번호 순. 대회 코트 밖 번호도 보여 줌', () => {
+  const s = mkSetup();
+  const c = need('courtsNow')(TOUR(s), LIVE_MID);
+  assert.deepStrictEqual(c.map(x => [x.court, x.m && x.m.id]), [[1, '1-2'], [2, '2-1'], [3, null]]);
+  const c2 = V.courtsNow(TOUR(s), { '3-1': P(5, 0, 0) });
+  assert.deepStrictEqual(c2.map(x => [x.court, x.m && x.m.id]), [[1, null], [2, null], [3, null], [5, '3-1']]);
+});
+test('teamSummary: 순위·팀 수·승패·득실·남은 경기', () => {
+  const s = mkSetup();
+  const x = need('teamSummary')(s, LIVE_MID, '1', '1t1');
+  assert.deepStrictEqual(x, { rank: 1, n: 4, w: 1, l: 0, diff: 4, left: 2 });
+  const y = V.teamSummary(s, LIVE_MID, '1', '1t3');
+  assert.strictEqual(y.left, 3, '진행 중인 경기도 남은 경기');
+});
+
+console.log('대진: 리그 표·경기 목록·플레이오프 트리');
+test('matrix: 칸은 가로 팀 기준 점수(이김 w / 짐 l), 진행 중 "지금", 안 한 경기 "N번째", 자기 칸 self', () => {
+  const s = mkSetup();
+  const mx = need('matrix')(s, LIVE_MID, '1');
+  assert.deepStrictEqual(mx.teams, ['1t1', '1t2', '1t3', '1t4']);
+  const cell = (r, c) => mx.rows[r].cells[c];
+  assert.strictEqual(cell(0, 0).self, true);
+  assert.deepStrictEqual(cell(0, 1).items, [{ id: '1-1', txt: '21:17', cls: 'w' }]);
+  assert.deepStrictEqual(cell(1, 0).items, [{ id: '1-1', txt: '17:21', cls: 'l' }], '세로 쪽에서 보면 반대');
+  assert.deepStrictEqual(cell(2, 3).items, [{ id: '1-2', txt: '지금', cls: 'now' }]);
+  assert.deepStrictEqual(cell(0, 2).items, [{ id: '1-3', txt: '3번째', cls: 'todo' }]);
+});
+test('matrix league2: 두 번 만나니 칸에 두 경기(번호 순)', () => {
+  const s = mkSetup();
+  const mx = V.matrix(s, { '2-4': D(18, 21) }, '2');
+  const c = mx.rows[0].cells[1];   // 2t1 vs 2t2: 2-1(1번째), 2-4(2t2가 a, 18:21 → 2t1 이김)
+  assert.deepStrictEqual(c.items, [{ id: '2-1', txt: '1번째', cls: 'todo' }, { id: '2-4', txt: '21:18', cls: 'w' }]);
+});
+test('matrix: 플레이오프 경기는 표에 안 넣음', () => {
+  const { s, live } = poSetup();
+  const mx = V.matrix(s, live, '1');
+  assert.ok(mx.rows.every(r => r.cells.every(c => c.self || c.items.length === 1)));
+});
+test('leagueList: 리그 경기만 번호 순', () => {
+  const { s, live } = poSetup();
+  const xs = need('leagueList')(s, live, '1');
+  assert.deepStrictEqual(xs.map(m => m.no), [1, 2, 3, 4, 5, 6]);
+  const s2 = mkSetup(); s2.matches.reverse();
+  assert.deepStrictEqual(V.leagueList(s2, {}, '2').map(m => m.id), ['2-1', '2-2', '2-3', '2-4', '2-5', '2-6']);
+});
+test('poTree: 플레이오프 경기가 없으면 null, 4강 2개 번호 순 + 리그 순위(시드) + 시작 점수 + 이긴 쪽', () => {
+  assert.strictEqual(need('poTree')(mkSetup(), LIVE_MID, '1'), null);
+  const { s, live, sf } = poSetup();
+  live[sf[0].id] = D(21, 14);
+  const tr = V.poTree(s, live, '1');
+  assert.deepStrictEqual(tr.sf.map(b => b.m.id), [sf[0].id, sf[1].id]);
+  assert.deepStrictEqual(tr.sf[0].rows.map(r => [r.team, r.seed, r.start, r.score, r.win]), [['1t1', 1, 3, 21, true], ['1t4', 4, 0, 14, false]]);
+  assert.deepStrictEqual(tr.sf[1].rows.map(r => [r.team, r.seed, r.win]), [['1t2', 2, false], ['1t3', 3, false]], '안 끝났으면 이긴 쪽 없음');
+  assert.strictEqual(tr.sf[1].st.kind, 'wait');
+  assert.strictEqual(tr.final, null); assert.strictEqual(tr.third, null);
+});
+test('poTree: 결승·3·4위전까지', () => {
+  const { s, live, f, t3 } = poDone();
+  const tr = V.poTree(s, live, '1');
+  assert.strictEqual(tr.final.m.id, f.id); assert.strictEqual(tr.third.m.id, t3.id);
+  assert.deepStrictEqual(tr.final.rows.map(r => [r.team, r.win]), [['1t1', true], ['1t3', false]]);
+  assert.deepStrictEqual(tr.third.rows.map(r => [r.team, r.win]), [['1t2', false], ['1t4', true]]);
+});
+
+console.log('순위 문구·확정');
+test('tieLabel: h2h → 승자승, pf → 다득점, 추첨으로 갈렸으면 추첨, 같은 순위가 남았으면 추첨 필요', () => {
+  const rows = [{ team: 'a', rank: 1, tie: 'h2h' }, { team: 'b', rank: 2, tie: null }, { team: 'c', rank: 3, tie: 'pf' }, { team: 'd', rank: 4, tie: 'lot' }, { team: 'e', rank: 5, tie: 'lot' }];
+  const L = need('tieLabel');
+  assert.deepStrictEqual(rows.map(r => L(r, rows)), ['승자승', '', '다득점', '추첨', '추첨']);
+  const rows2 = [{ team: 'd', rank: 1, tie: 'lot' }, { team: 'e', rank: 1, tie: 'lot' }];
+  assert.deepStrictEqual(rows2.map(r => L(r, rows2)), ['추첨 필요', '추첨 필요']);
+  assert.deepStrictEqual(rows2.map(r => L(r, rows2, false)), ['', ''], '리그 중(0승 0패끼리 같은 것 등)엔 추첨 필요를 안 띄움');
+  assert.deepStrictEqual(rows.map(r => L(r, rows, false)), ['승자승', '', '다득점', '추첨', '추첨'], '리그 중이라도 승자승·다득점·추첨 결과는 보임');
+});
+test('tieLabel + tourney.standings: 세 팀 1승 1패·득실·득점 같으면 추첨 필요, group.lots가 있으면 추첨', () => {
+  const s = mkSetup(), live = { '3-1': D(21, 19), '3-2': D(21, 19), '3-3': D(21, 19) };
+  let st = TT.standings(s, live, '3', {});
+  assert.deepStrictEqual(st.map(r => V.tieLabel(r, st)), ['추첨 필요', '추첨 필요', '추첨 필요']);
+  st = TT.standings(s, live, '3', { lots: ['3t2', '3t1', '3t3'] });
+  assert.deepStrictEqual(st.map(r => r.team + V.tieLabel(r, st)), ['3t2추첨', '3t1추첨', '3t3추첨']);
+});
+test('podium: 리그 진행 중이면 running, 끝나면 1~3위 확정, 추첨이 남으면 lots', () => {
+  const s = mkSetup();
+  assert.deepStrictEqual(need('podium')(s, LIVE_MID, '3'), { state: 'running', top: [] });
+  const live3 = { '3-1': D(21, 10), '3-2': D(21, 19), '3-3': D(21, 18) };   // 3t1 1-1, 3t2 1-1, 3t3 1-1 → 득실로 갈림
+  const p = V.podium(s, live3, '3');
+  assert.strictEqual(p.state, 'final');
+  assert.strictEqual(p.top.length, 3);
+  assert.deepStrictEqual(p.top, TT.standings(s, live3, '3').slice(0, 3).map(r => r.team));
+  const tie = { '3-1': D(21, 19), '3-2': D(21, 19), '3-3': D(21, 19) };
+  assert.strictEqual(V.podium(s, tie, '3').state, 'lots');
+  s.groups[2].lots = ['3t3', '3t1', '3t2'];
+  assert.deepStrictEqual(V.podium(s, tie, '3', s.groups[2].lots), { state: 'final', top: ['3t3', '3t1', '3t2'] });
+});
+test('podium league_po: 리그 끝 → po(4강 진출 1~4위), 결승·3·4위전 끝 → 결승 승자 1위·패자 2위·3·4위전 승자 3위·패자 4위', () => {
+  const s = mkSetup();
+  assert.deepStrictEqual(V.podium(s, LEAGUE1, '1'), { state: 'po', top: ['1t1', '1t2', '1t3', '1t4'] });
+  const a = poSetup();
+  assert.strictEqual(V.podium(a.s, a.live, '1').state, 'po', '4강만 있으면 아직 po');
+  const { s: s2, live } = poDone();
+  assert.deepStrictEqual(V.podium(s2, live, '1'), { state: 'po_done', top: ['1t1', '1t3', '1t4', '1t2'] });
+  const b = poDone(); delete b.live[b.t3.id];
+  assert.strictEqual(V.podium(b.s, b.live, '1').state, 'po', '3·4위전 안 끝났으면 아직');
+});
+test('pickGroup: 고른 시드 → 내 시드 → 첫 시드', () => {
+  const s = mkSetup();
+  assert.strictEqual(need('pickGroup')(s, '3', '2'), '3');
+  assert.strictEqual(V.pickGroup(s, 'zz', '2'), '2', '없는 시드는 무시');
+  assert.strictEqual(V.pickGroup(s, null, null), '1');
+  assert.strictEqual(V.pickGroup({ groups: [] }, null, null), null);
+});
+
+// ================= 화면 =================
+console.log('화면: 대회 홈');
+test('home(참가자): 내 팀·순위·내 경기 먼저, 진행 중 코트 카드는 심판 하기(t-ref data-m)', () => {
+  const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p03' } });   // p03 = 1t2
+  assert.ok(html.includes('내 팀'), '내 팀 칸');
+  assert.ok(html.includes('박세찬·최네오'), '내 팀 이름');
+  assert.ok(html.includes('내 경기'));
+  assert.ok(html.indexOf('내 경기') < html.indexOf('지금 코트'), '내 경기가 코트보다 먼저');
+  assert.ok(/data-act="t-ref" data-m="1-2"/.test(html), '1코트 진행 중 경기 → 심판');
+  assert.ok(/data-act="t-ref" data-m="2-1"/.test(html), '2코트 진행 중 경기 → 심판');
+  assert.ok(html.includes('심판 하기'));
+  assert.ok(/class="num tv-pa">14<\/b>[\s\S]*?class="num tv-pb">11<\/b>/.test(html), '진행 중 점수(코트 카드)');
+  assert.ok(html.includes('짐') && html.includes('17 : 21'), '내 끝난 경기(1-1 b쪽) 짐 17:21');
+  assert.ok(html.includes('17:30'), '시작 시각');
+  assert.ok(html.includes('풍덕초 체육관'));
+});
+test('home(참가자 아님): 내 팀 칸 대신 안내, 코트 카드는 보기만(t-ref 없음)', () => {
+  const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p99' } });
+  assert.ok(!html.includes('data-act="t-ref"'), '심판 버튼 없음');
+  assert.ok(!html.includes('심판 하기'));
+  assert.ok(html.includes('참가자가 아니에요'), '안내');
+  assert.ok(/class="num tv-pa">14<\/b>/.test(html), '진행 중 경기는 보임');
+});
+test('home: 이름은 esc로', () => {
+  const s = mkSetup(); s.entrants[7].guest = '<b>손님</b>';
+  const { html } = draw('home', { setup: s, live: { '1-2': P(1, 1, 0) }, ui: { me: 'p99' } });
+  assert.ok(!html.includes('<b>손님</b>') && html.includes('&lt;b&gt;손님'));
+});
+
+console.log('화면: 대진');
+test('bracket: 시드 칩(t-v-g), 팀 목록, 리그 표, 경기 목록. 고른 시드만', () => {
+  const { html } = draw('bracket', { live: LIVE_MID, ui: { me: 'p99' }, g: '2' });
+  assert.deepStrictEqual([...html.matchAll(/data-act="t-v-g" data-v="(\w+)"/g)].map(x => x[1]), ['1', '2', '3']);
+  assert.ok(/data-v="2" aria-pressed="true"/.test(html), '고른 시드 눌림');
+  assert.ok(html.includes('강구·조열') && html.includes('서열하나·문열둘'), '2시드 팀 이름');
+  assert.ok(!html.includes('김하나·이두리'), '다른 시드 팀 없음');
+  assert.ok(html.includes('class="tv-mx"'), '리그 표');
+  assert.ok(html.includes('리그 2바퀴'));
+  assert.ok(!html.includes('플레이오프'), 'league2는 플레이오프 칸 없음');
+});
+test('bracket: 처음엔 내 시드', () => {
+  const { html } = draw('bracket', { ui: { me: 'p15' }, g: null });
+  assert.ok(/data-v="3" aria-pressed="true"/.test(html));
+});
+test('bracket league_po: 플레이오프 칸(트리), 이긴 팀 굵게(win), 결승 전엔 자리만', () => {
+  const { s, live, sf } = poSetup(); live[sf[0].id] = D(21, 14);
+  let { html } = draw('bracket', { setup: s, live, g: '1' });
+  assert.ok(html.includes('플레이오프'));
+  assert.ok(/class="tv-po"/.test(html));
+  assert.strictEqual((html.match(/class="t win"/g) || []).length, 1, '끝난 4강 하나의 이긴 팀만 굵게');
+  assert.ok(html.includes('4강 승자'), '결승 자리');
+  const d = poDone();
+  html = draw('bracket', { setup: d.s, live: d.live, g: '1' }).html;
+  assert.strictEqual((html.match(/class="t win"/g) || []).length, 4, '4강 2 + 결승 1 + 3·4위전 1');
+  assert.ok(html.includes('3·4위전'));
+});
+test('bracket league_po, 리그 중: 플레이오프 안내만', () => {
+  const { html } = draw('bracket', { live: LIVE_MID, g: '1' });
+  assert.ok(html.includes('플레이오프') && html.includes('1위-4위'));
+  assert.ok(!/class="tv-po"/.test(html));
+});
+
+console.log('화면: 순위');
+test('standings: 열 순서 순위·팀·승·패·득실, 내 팀 표시, 진행 중이면 코트', () => {
+  const { html } = draw('standings', { live: LIVE_MID, ui: { me: 'p03' }, g: '1' });
+  const th = [...html.match(/<thead>[\s\S]*?<\/thead>/)[0].matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map(x => x[1]);
+  assert.deepStrictEqual(th, ['순위', '팀', '승', '패', '득실']);
+  assert.ok(html.includes('내 팀'));
+  assert.ok(html.includes('지금 1코트 경기 중'), '1t3·1t4는 1코트');
+  assert.ok(html.includes('실시간 · 18:21'));
+  assert.ok(!html.includes('추첨 필요'), '리그 중 0승 0패끼리 같은 순위여도 추첨 필요 X');
+});
+test('standings: 추첨 필요 표시 / 리그 끝 1~3위 확정 / league_po 최종 순위', () => {
+  const s = mkSetup(), tie = { '3-1': D(21, 19), '3-2': D(21, 19), '3-3': D(21, 19) };
+  let html = draw('standings', { setup: s, live: tie, g: '3' }).html;
+  assert.ok(html.includes('추첨 필요'));
+  assert.ok(!html.includes('확정'), '추첨 남으면 확정 아님');
+  html = draw('standings', { live: { '3-1': D(21, 10), '3-2': D(21, 19), '3-3': D(21, 18) }, g: '3' }).html;
+  assert.ok(html.includes('1~3위 확정'));
+  const d = poDone();
+  html = draw('standings', { setup: d.s, live: d.live, g: '1' }).html;
+  assert.ok(html.includes('최종 순위'));
+  const fin = html.slice(html.indexOf('최종 순위'));
+  assert.ok(fin.indexOf('김하나·이두리') < fin.indexOf('정다섯·한여섯') && fin.indexOf('정다섯·한여섯') < fin.indexOf('윤일곱·손님'), '1위 결승 승자, 2위 결승 패자, 3위 3·4위전 승자');
+  html = draw('standings', { live: LEAGUE1, g: '1' }).html;
+  assert.ok(html.includes('4강 진출'));
+});
+
+console.log('화면: 홈 카드');
+test('homeCard: 대회 기간(navOn)만, D-day, 대회 이름, 누르면 tab ddb', () => {
+  let { html } = draw('homeCard', { today: '2026-12-01', ui: { me: 'p01' } });
+  assert.ok(/data-act="tab" data-v="ddb"/.test(html));
+  assert.ok(html.includes('D-17'));
+  assert.ok(html.includes('아듀 2026 뚠뚠배'));
+  assert.ok(html.includes('김하나·이두리'), '내 팀');
+  assert.ok(!html.includes('진행 중'), '당일 아니면 진행 수 없음');
+  html = draw('homeCard', { today: '2026-11-01' }).html;
+  assert.strictEqual(html, '', '30일보다 전이면 안 보임');
+  html = draw('homeCard', { today: '2026-12-18', live: LIVE_MID, ui: { me: 'p99' } }).html;
+  assert.ok(html.includes('D-DAY · 오늘'));
+  assert.ok(html.includes('지금 2경기 진행 중'));
+  assert.ok(!html.includes('내 팀'), '참가자 아니면 내 팀 없음');
+});
+
+console.log('동작');
+test('t-v-g: 시드 고르면 상태에 담고 다시 그림', () => {
+  const c = fakeCtx(); TA.init(c);
+  assert.ok(V._state, '_state 내보냄');
+  V._state.g = null;
+  assert.strictEqual(TA.onAct('t-v-g', { getAttribute: k => (k === 'data-v' ? '3' : null) }, {}), true);
+  assert.strictEqual(V._state.g, '3');
+  assert.ok(c.calls.includes('render'));
+});
+
+console.log(`\n${passed} passed`);
