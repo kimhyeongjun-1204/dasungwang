@@ -618,9 +618,20 @@ var Logic = (function () {
     if (st && Object.keys(st).some(function (g) { return st[g].have !== st[g].need; })) out.push('quota');
     return out;
   }
+  // 그 주 조별 고를 경기 수: week.predQuota(돼장이 그 주만 바꿈, 2026-12-01 "이번주 예측 소갈3경기 닭1경기로")가 맞는 모양이면 그것, 아니면 기본.
+  // 맞는 모양 = 객체, 키는 기본 조(A·B·C)만, 값은 0 이상 정수, 합 = picks. 빠진 조는 0 (schema.sql pred_quota_of와 같게)
+  function weekQuota(week) {
+    var d = PREDICT.quota, q = week && week.predQuota, keys = Object.keys(d);
+    if (!q || typeof q !== 'object' || Array.isArray(q)) return d;
+    var ok = Object.keys(q).every(function (k) { return keys.indexOf(k) >= 0 && typeof q[k] === 'number' && q[k] >= 0 && q[k] % 1 === 0; });
+    var sum = keys.reduce(function (t, k) { return t + (q[k] || 0); }, 0);
+    if (!ok || sum !== PREDICT.picks) return d;
+    var out = {}; keys.forEach(function (k) { out[k] = q[k] || 0; });
+    return out;
+  }
   // 이 주에 적용할 조별 고정. 한 조라도 경기 수가 모자라 채울 수 없으면 null (그 주는 아무 4경기)
   function pickQuota(week) {
-    var q = PREDICT.quota, ms = (week && week.matches) || [];
+    var q = weekQuota(week), ms = (week && week.matches) || [];
     var ok = Object.keys(q).every(function (g) { return ms.filter(function (m) { return m.pool === g; }).length >= q[g]; });
     return ok ? q : null;
   }
@@ -1111,7 +1122,7 @@ var Logic = (function () {
     startTab: startTab,
     LIVE: LIVE, typicalMinutes: typicalMinutes, courtEta: courtEta, courtSlots: courtSlots, courtLabel: courtLabel, setExtraCourt: setExtraCourt, liveBoard: liveBoard, shortNames: shortNames, startMatch: startMatch, finishMatch: finishMatch, cancelMatch: cancelMatch, myLive: myLive,
     meRecord: meRecord, matchStarted: matchStarted, livePrediction: livePrediction, predictionRecord: predictionRecord,
-    PREDICT: PREDICT, pickQuota: pickQuota, quotaStatus: quotaStatus, predictionDeadline: predictionDeadline, isPredictionClosed: isPredictionClosed, validatePicks: validatePicks,
+    PREDICT: PREDICT, weekQuota: weekQuota, pickQuota: pickQuota, quotaStatus: quotaStatus, predictionDeadline: predictionDeadline, isPredictionClosed: isPredictionClosed, validatePicks: validatePicks,
     scorePrediction: scorePrediction, bonusByPlayer: bonusByPlayer, popularPicks: popularPicks, pickChanges: pickChanges,
     pickBadges: pickBadges, playerPicks: playerPicks, matchBoard: matchBoard, superMatches: superMatches, closeFromPredictions: closeFromPredictions, closingReport: closingReport,
     encodeSeeds: encodeSeeds, decodeSeeds: decodeSeeds, parseOrder: parseOrder, strengthOf: strengthOf, balanceOf: balanceOf,

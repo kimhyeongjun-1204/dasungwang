@@ -746,6 +746,28 @@ test('validatePicks 조별 고정: 한 조 경기가 모자라 채울 수 없는
   assert.deepStrictEqual(L.pickQuota(PW), null);
   assert.deepStrictEqual(L.pickQuota(QW), { A: 1, B: 2, C: 1 });
 });
+test('weekQuota: 그 주 predQuota(합 4, 0 이상 정수, A·B·C만)가 있으면 그것, 아니면 기본 A1·B2·C1 (2026-12-01 돼장 "이번주 예측 소갈3경기 닭1경기로")', () => {
+  assert.deepStrictEqual(L.weekQuota(QW), { A: 1, B: 2, C: 1 });
+  assert.deepStrictEqual(L.weekQuota(Object.assign({}, QW, { predQuota: { B: 3, C: 1 } })), { A: 0, B: 3, C: 1 }, '빠진 조는 0');
+  assert.deepStrictEqual(L.weekQuota(Object.assign({}, QW, { predQuota: { A: 0, B: 3, C: 1 } })), { A: 0, B: 3, C: 1 });
+  [{ B: 3 }, { A: 1, B: 3, C: 1 }, { A: -1, B: 4, C: 1 }, { A: 0.5, B: 2.5, C: 1 }, { B: '3', C: 1 }, { B: 3, D: 1 }, { B: 3, C: 1, D: 0 }, [1, 2, 1], 'B3C1', null].forEach(q =>
+    assert.deepStrictEqual(L.weekQuota(Object.assign({}, QW, { predQuota: q })), { A: 1, B: 2, C: 1 }, '잘못된 값은 기본: ' + JSON.stringify(q)));
+  assert.deepStrictEqual(L.weekQuota(null), { A: 1, B: 2, C: 1 });
+});
+test('그 주 predQuota B3·C1: pickQuota·validatePicks·quotaStatus가 그 수를 따름', () => {
+  const W = Object.assign({}, QW, { predQuota: { B: 3, C: 1 } });
+  assert.deepStrictEqual(L.pickQuota(W), { A: 0, B: 3, C: 1 });
+  assert.deepStrictEqual(L.validatePicks(qk('qb1a qb2b qb3a qc1b'), W), [], 'B3·C1 통과');
+  assert(L.validatePicks(qk('qa1a qb1b qb3a qc2b'), W).includes('quota'), '기본 A1·B2·C1은 이 주엔 quota');
+  assert.deepStrictEqual(L.quotaStatus(qk('qb1a'), W).A, { need: 0, have: 0, full: true }, 'A는 0개');
+  // B 경기가 2개뿐인 주에 B3을 걸면 채울 수 없으니 고정 없이 아무 4경기(기본과 같은 규칙)
+  const W2 = Object.assign({}, W, { matches: W.matches.filter(m => m.id !== 'qb3') });
+  assert.strictEqual(L.pickQuota(W2), null);
+  // 캐비어·랍스터 경기가 없는 주(12/2처럼): 기본은 채울 수 없어 아무 4경기, predQuota B3·C1이면 고정
+  const W3 = Object.assign({}, QW, { matches: QW.matches.filter(m => m.pool !== 'A') });
+  assert.strictEqual(L.pickQuota(W3), null);
+  assert.deepStrictEqual(L.pickQuota(Object.assign({}, W3, { predQuota: { B: 3, C: 1 } })), { A: 0, B: 3, C: 1 });
+});
 test('quotaStatus: 조별로 몇 개 골랐는지·더 고를 수 있는지', () => {
   const s = L.quotaStatus(qk('qa1a qb1b'), QW);
   assert.deepStrictEqual(s.A, { need: 1, have: 1, full: true });

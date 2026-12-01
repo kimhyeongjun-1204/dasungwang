@@ -202,8 +202,10 @@ test('api.rematch: 함수가 ok:false면 code로 reject (unauthorized, ai_limit 
 
 test('schema.sql pred_check: 조별 고정(bad_quota)이 logic.js PREDICT.quota와 같음', () => {
   const sql = fs.readFileSync(path.join(__dirname, 'supabase', 'schema.sql'), 'utf8');
-  const m = sql.match(/q jsonb := '(\{[^']*\})'/);
-  assert.ok(m, 'pred_check에 조별 고정 값이 없음');
+  // 2026-12-01: 기본값은 pred_quota_of(그 주 predQuota가 없거나 잘못됐을 때)로 옮김
+  const fq = sql.match(/function public\.pred_quota_of\(q jsonb\)[\s\S]*?end \$\$;/);
+  const m = fq && fq[0].match(/d jsonb := '(\{[^']*\})'/);
+  assert.ok(m, 'pred_quota_of에 조별 고정 기본값이 없음');
   assert.deepStrictEqual(JSON.parse(m[1]), require('./logic.js').PREDICT.quota);
   assert.ok(/raise exception 'bad_quota'/.test(sql), 'bad_quota 오류 없음');
   assert.ok(/function public\.prediction_match_pools\(d date\)/.test(sql), '경기→조 함수 없음');
@@ -863,6 +865,21 @@ test('참가 탭·홈: 다음 주 탭 잠시 숨김(보이는 주는 SG_SHOW_WEE
   assert.ok(/ws\.length > 1 \?/.test(v), '주가 하나면 주 고르기 버튼 없음');
   const ld = appSrc.match(/function loadSignups\(\) \{[\s\S]*?\n  \}\n/)[0];
   assert.ok(/ws\[1\]\.to/.test(ld), '명단은 다음 주까지 불러옴(내 정보 다가오는 운동)');
+});
+test('관리 › 주 편성: 승부 예측 조별 경기 수를 그 주만 바꾸기(공개 전에만, 합 4 안내, 기본으로 되돌리기) (2026-12-01 돼장 "이번주 예측 소갈3경기 닭1경기로")', () => {
+  const f = appSrc.match(/function predQuotaCard\(w\) \{[\s\S]*?\n  \}\n/);
+  assert.ok(f, 'predQuotaCard 없음');
+  assert.ok(/data-act="pq-step"/.test(f[0]) && /data-act="pq-reset"/.test(f[0]), '- / + 와 기본으로');
+  assert.ok(/w\.published \? ' disabled' : ''/.test(f[0]), '공개 중엔 못 바꿈');
+  assert.ok(/L\.PREDICT\.picks/.test(f[0]) && /L\.pickQuota\(w\)/.test(f[0]), '합 4 안내·채울 수 없는 주 안내');
+  assert.ok(/predQuotaCard\(w\)/.test(appSrc.match(/var w = getWeek\(ui\.week\) \|\| \{ date: ui\.week[\s\S]*?return out;\n  \}/)[0]), '주 편성 관리 화면에 붙음');
+  const c = appSrc.match(/case 'pq-step':[\s\S]*?break;/), r = appSrc.match(/case 'pq-reset':[\s\S]*?break;/);
+  assert.ok(c && /w\.published\) return/.test(c[0]) && /delete w\.predQuota/.test(c[0]) && /commit\(\)/.test(c[0]), '공개 중이면 무시, 기본과 같아지면 지움, 저장 대기');
+  assert.ok(r && /delete w\.predQuota/.test(r[0]) && /w\.published\) return/.test(r[0]), '기본으로 되돌리기');
+  const mock = fs.readFileSync(__dirname + '/tools/mock_supabase.js', 'utf8'), pc = mock.match(/function predCheck\([^)]*\) \{[\s\S]*?\n\}\n/);
+  assert.ok(/require\('\.\.\/logic\.js'\)\.weekQuota\(/.test(mock) && pc && /QUOTA = weekQuota\(d\)/.test(pc[0]) && !/PREDICT\.quota/.test(pc[0]), '가짜 서버 predCheck도 그 주 수로 검사');
+  assert.ok(/return qs\[g\.id\] && qs\[g\.id\]\.need;/.test(appSrc) && /q && !q\.need \? \['이번 주는 예측 없음'\]/.test(appSrc), '고르기 화면: 0경기인 조는 안내에서 빼고, 그 조 칸엔 "이번 주는 예측 없음"');
+  assert.ok(/q jsonb := public\.prediction_quota\(p_week\);/.test(fs.readFileSync(__dirname + '/supabase/schema.sql', 'utf8')), '서버 pred_check도 그 주 수로 검사');
 });
 test('이달의 출석왕: 기록 탭에 달별 순위(얼굴·이름·횟수, 내 줄 강조), 내 정보에 내 출석·순위 (2026-11-27 김형준)', () => {
   const vr = appSrc.match(/function viewRecords\(\) \{[\s\S]*?\n  \}\n/)[0], vm = appSrc.match(/function viewMy\(\) \{[\s\S]*?\n  \}\n/)[0];

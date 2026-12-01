@@ -1104,3 +1104,10 @@ button.lv-row:disabled { cursor: default; opacity: .7; }
 .seg.lg-sex { display: flex; width: 100%; margin: 4px 0 8px; }
 .seg.lg-sex button { flex: 1; min-height: 44px; font-size: 15px; font-weight: 700; }
 .seg.lg-sex button[aria-selected="true"] { background: var(--navy); color: #fff; }
+
+/* 승부 예측 조별 경기 수 — 그 주만 바꾸기 (2026-12-01) */
+.pq-list { list-style: none; margin: 8px 0; padding: 0; }
+.pq-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line, #e5e7eb); }
+.pq-row:first-child { border-top: 0; }
+.pq-ctl { display: inline-flex; align-items: center; gap: 10px; }
+.pq-ctl b { min-width: 1.5em; text-align: center; font-size: 1.1em; }

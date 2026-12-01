@@ -75,7 +75,8 @@ const weekPools = d => {
   return !t ? null : Array.isArray(t) ? Object.fromEntries(t.map(id => [id, ''])) : t;
 };
 const weekIds = d => { const p = weekPools(d); return p ? Object.keys(p) : null; };
-const QUOTA = require('../logic.js').PREDICT.quota;
+// 그 주 조별 경기 수 (schema.sql prediction_quota와 같게: 공개된 주의 predQuota, 없거나 잘못되면 기본)
+const weekQuota = d => require('../logic.js').weekQuota(db.state.weeks.find(x => x.date === d && x.published !== false) || null);
 function predCheck(d, pid, mode, picks) {
   if (mode !== 'high' && mode !== 'safe') return 'bad_mode';
   if (!db.state.players.some(p => p.id === pid && p.active !== false)) return 'bad_player';
@@ -91,7 +92,7 @@ function predCheck(d, pid, mode, picks) {
     seen.add(e.match);
   }
   // 조별 고정 (schema.sql pred_check와 같게): 채울 수 있는 주만
-  const pools = weekPools(d), groupsOf = g => Object.values(pools).filter(x => x === g).length;
+  const pools = weekPools(d), groupsOf = g => Object.values(pools).filter(x => x === g).length, QUOTA = weekQuota(d);
   if (Object.keys(QUOTA).every(g => groupsOf(g) >= QUOTA[g])) {
     for (const g of Object.keys(QUOTA)) if (picks.filter(e => pools[e.match] === g).length !== QUOTA[g]) return 'bad_quota';
   }

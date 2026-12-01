@@ -1058,7 +1058,7 @@
     }).join('') + '</div>';
     out += '<div class="pe-step"><h3>경기 선택 <span class="num">' + n + '/' + max + '</span></h3><span class="pe-dots" aria-hidden="true">' +
       [0, 1, 2, 3].map(function (i) { return '<i' + (i < n ? ' class="on"' : '') + '></i>'; }).join('') + '</span></div>' +
-      '<p class="small muted">' + (qs ? '조마다 정해진 수만큼 이길 팀을 눌러 주세요: ' + groups().filter(function (g) { return qs[g.id]; }).map(function (g) { return esc(g.name) + ' ' + qs[g.id].need; }).join(' · ') + ' (모두 ' + max + '경기). 내 경기도 고를 수 있어요.' :
+      '<p class="small muted">' + (qs ? '조마다 정해진 수만큼 이길 팀을 눌러 주세요: ' + groups().filter(function (g) { return qs[g.id] && qs[g.id].need; }).map(function (g) { return esc(g.name) + ' ' + qs[g.id].need; }).join(' · ') + ' (모두 ' + max + '경기). 내 경기도 고를 수 있어요.' :
         '서로 다른 4경기에서 이길 팀을 눌러 주세요. 내 경기도 고를 수 있어요.') + '</p>';
     var tot = {}, sm = superMap(w);
     pred.counts.forEach(function (c) { var k = c.match_id + c.side; tot[k] = (tot[k] || 0) + c.n; });
@@ -1078,7 +1078,7 @@
       var ms = w.matches.filter(function (m) { return m.pool === g.id; });
       if (!ms.length) return;
       var q = qs && qs[g.id];
-      var metas = q ? [q.need + '경기 고르기', '고름 ' + q.have + '/' + q.need + (q.full ? ' ✓' : '')] : [ms.length + '경기'];
+      var metas = q && !q.need ? ['이번 주는 예측 없음'] : q ? [q.need + '경기 고르기', '고름 ' + q.have + '/' + q.need + (q.full ? ' ✓' : '')] : [ms.length + '경기'];
       out += '<section class="group g' + g.id + ' pe-group">' + teamBanner(g, metas) + '<div class="pe-list">' + ms.map(function (m, i) { return card(m, i + 1); }).join('') + '</div></section>';
     });
     var orphan = w.matches.filter(function (m) { return poolOrder(m.pool) === 99; });
@@ -1724,12 +1724,32 @@
     out += '<div class="card"><h2>점검</h2><ul class="issues">' + (issues.length ? issues.map(function (x) { return '<li class="' + x.level + '">' + esc(x.msg) + '</li>'; }).join('') :
       w.matches.length ? '<li class="ok">참석자 전원 공식 2경기, 파트너 중복 없음</li>' : '<li class="warn">아직 경기가 없어요</li>') + '</ul></div>';
 
+    out += predQuotaCard(w);
     // 4. 공개
     out += '<div class="card"><h2>공개 · 공지</h2><div class="row"><button class="btn ' + (w.published ? '' : 'primary') + '" data-act="publish"' + (w.matches.length ? '' : ' disabled') + '>' + (w.published ? '공개 취소' : '회원에게 편성 공개') + '</button>' +
       '<button class="btn" data-act="notice"' + (w.matches.length ? '' : ' disabled') + '>밴드 공지 글 복사</button></div>' +
       '<p class="small muted">' + (w.published ? '공개 중이에요. 저장해야 회원 화면에 반영돼요.' : '공개 전에는 관리 모드에서만 보여요.') + '</p>' +
       (ui.notice ? '<label class="f" for="notice-box">공지 글 (길게 눌러 전체 선택 후 복사)<textarea id="notice-box" class="copybox" readonly>' + esc(ui.notice) + '</textarea></label>' : '') + '</div>';
     return out;
+  }
+
+  // 승부 예측 조별 경기 수 — 그 주만 바꾸기 (2026-12-01 돼장 "이번주 예측 소갈3경기 닭1경기로"). 기본은 L.PREDICT.quota
+  // 공개 전에만 바꿀 수 있음(이미 낸 예측이 어긋나지 않게). 합이 4가 아니면 서버·앱 모두 기본으로 검사
+  function predQuotaCard(w) {
+    var d = L.PREDICT.quota, raw = w.predQuota || d, sum = 0, dis = w.published ? ' disabled' : '';
+    var rows = groups().map(function (g) {
+      var n = raw[g.id] || 0; sum += n;
+      return '<li class="pq-row"><span>' + esc(g.name) + '</span><span class="pq-ctl"><button class="btn sm" data-act="pq-step" data-v="' + g.id + ':-1" aria-label="' + esc(g.name) + ' 하나 줄이기"' + dis + '>−</button>' +
+        '<b class="num">' + n + '</b><button class="btn sm" data-act="pq-step" data-v="' + g.id + ':1" aria-label="' + esc(g.name) + ' 하나 늘리기"' + dis + '>+</button></span></li>';
+    }).join('');
+    var ok = sum === L.PREDICT.picks, q = L.pickQuota(w);
+    var note = w.published ? '공개 중이라 바꿀 수 없어요. 이미 낸 예측이 어긋나지 않게 공개 전에만 바꿔요.' :
+      !ok ? '합이 ' + L.PREDICT.picks + '경기가 되게 맞춰 주세요. 지금은 기본 수로 적용돼요.' :
+      w.matches.length && !q ? '경기 수가 모자란 조가 있어서 이번 주는 조 상관없이 아무 ' + L.PREDICT.picks + '경기나 고르게 돼요.' :
+      w.predQuota ? '이번 주만 바꾼 수예요. 다음 주는 다시 기본이에요.' : '기본 수예요.';
+    return '<div class="card pq-card"><div class="row" style="justify-content:space-between"><h2>승부 예측 조별 경기 수</h2><span class="num ' + (ok ? 'muted' : 'down') + '">합 ' + sum + '/' + L.PREDICT.picks + '</span></div>' +
+      '<ul class="pq-list">' + rows + '</ul><p class="small muted">' + note + '</p>' +
+      (w.predQuota && !w.published ? '<button class="btn sm" data-act="pq-reset">기본으로 (' + groups().map(function (g) { return g.name + ' ' + (d[g.id] || 0); }).join(' · ') + ')</button>' : '') + '</div>';
   }
 
   // ---------- 돼장 요청: 글로 적으면 Claude가 조건·수정 계획을 만들고, 미리 보고 적용 ----------
@@ -2208,6 +2228,14 @@
         if (m.off.indexOf(p2) >= 0) m.off = m.off.filter(function (x) { return x !== p2; }); else m.off.push(p2);
         commit(); break;
       case 'publish': w = getWeek(ui.week); if (!w) return; w.published = !w.published; commit(); break;
+      case 'pq-step':
+        w = getWeek(ui.week); if (!w || w.published) return;
+        var pqv = String(v).split(':'), pqq = {};
+        Object.keys(L.PREDICT.quota).forEach(function (k) { pqq[k] = w.predQuota ? (w.predQuota[k] || 0) : L.PREDICT.quota[k]; });
+        pqq[pqv[0]] = Math.max(0, Math.min(L.PREDICT.picks, (pqq[pqv[0]] || 0) + (+pqv[1])));
+        if (Object.keys(L.PREDICT.quota).every(function (k) { return pqq[k] === L.PREDICT.quota[k]; })) delete w.predQuota; else w.predQuota = pqq;
+        commit(); break;
+      case 'pq-reset': w = getWeek(ui.week); if (!w || w.published) return; delete w.predQuota; commit(); break;
       case 'notice':
         w = getWeek(ui.week); if (!w) return;
         var text = noticeText(w); ui.notice = text;
