@@ -80,7 +80,8 @@ test('tourId·newTour: 기본값 송년 뚠뚠배 · 2026-12-18 · 풍덕초 · 
   assert.deepStrictEqual([t.id, t.name, t.date, t.venue, t.courts, t.status, t.rev], ['ddb20261218', '송년 뚠뚠배', '2026-12-18', '풍덕초', [1, 2, 3], 'draft', 0]);
   assert.deepStrictEqual(Object.keys(t.setup).sort(), ['entrants', 'groups', 'matches', 'teams']);
   assert.strictEqual(t.setup.groups.length, 4, '기본 4시드');
-  assert.deepStrictEqual(t.setup.groups[0], { id: '1', name: '1시드', format: 'league', target: 21, poTarget: 21, handicap: 3, court: 1 });
+  assert.deepStrictEqual(t.setup.groups[0], { id: '1', name: '1시드', format: 'league', target: 21, poTarget: 21, handicap: 0, court: 1 });
+  assert.ok(t.setup.groups.every(g => g.format === 'league' && g.handicap === 0), '기본은 모두 리그 1바퀴 · 핸디 0:0 (돼장 12/1)');
   assert.deepStrictEqual(t.setup.groups.map(g => g.court), [1, 2, 3, 3], '기본 코트는 코트 수 안에서');
 });
 test('cleanRoster: 밴드 목록 머리표(-, •, ·, 이모지 번호) 떼기, 이름(급수)는 그대로', () => {
@@ -186,7 +187,7 @@ test('inPlay: 진행 중·끝난 경기 중 이 편성에 있는 것', () => {
   assert.deepStrictEqual(TA.inPlay(s, {}), []);
   assert.deepStrictEqual(TA.inPlay(s, null), []);
 });
-test('warnings: 팀 2개 미만 시드, 4강인데 4팀 미만, 짝 없는 참가자, 홀수 참가자, 홀수 팀(쉬는 팀)', () => {
+test('warnings: 팀 2개 미만 시드, 4강인데 4팀 미만, 짝 없는 참가자, 홀수 참가자 — 홀수 팀(쉬는 팀)은 경고 아님', () => {
   const w = need('warnings');
   assert.deepStrictEqual(w(SETUP()), [], '문제 없음');
   const s = SETUP();
@@ -198,7 +199,7 @@ test('warnings: 팀 2개 미만 시드, 4강인데 4팀 미만, 짝 없는 참�
   const kinds = w(s).map(x => x.kind + (x.gid ? ':' + x.gid : ''));
   assert.ok(kinds.includes('po_teams:1'), '4강인데 2팀');
   assert.ok(kinds.includes('few_teams:2'), '2시드 팀 0');
-  assert.ok(kinds.includes('odd_teams:3'), '3시드 3팀 → 쉬는 팀');
+  assert.ok(!kinds.some(k => k.indexOf('odd_teams') === 0), '3시드 3팀(라운드마다 한 팀 쉼)은 정상 — 경고 X');
   assert.ok(kinds.includes('odd_entrants'), '9명');
   const un = w(s).find(x => x.kind === 'unpaired');
   assert.deepStrictEqual(un.ids, ['e3'], '짝 없는 참가자');
@@ -309,6 +310,53 @@ test('poNew: league_po 시드 리그가 다 끝나면 buildPlayoff 4강(그 시�
   s.groups[0].format = 'league';
   assert.deepStrictEqual(f(s, live), [], 'league는 플레이오프 없음');
 });
+// 12/1 돼장: 1~4시드 각 5팀 풀리그 = 시드당 10경기, 팀당 4경기, 총 40경기
+function FIVE(nGroups) {
+  const s = { groups: [], entrants: [], teams: [], matches: [] };
+  let e = 0;
+  for (let g = 1; g <= nGroups; g++) {
+    s.groups.push({ id: String(g), name: g + '시드', format: 'league', target: 21, poTarget: 21, handicap: 0, court: Math.min(g, 3) });
+    for (let k = 1; k <= 5; k++) {
+      s.entrants.push({ id: 'e' + (++e), player_id: null, guest: 'g' + e, arrive: null }, { id: 'e' + (++e), player_id: null, guest: 'g' + e, arrive: null });
+      s.teams.push({ id: g + 't' + k, group: String(g), e: ['e' + (e - 1), 'e' + e], name: null });
+    }
+  }
+  return s;
+}
+test('groupInfo: 시드마다 팀 수·경기 수·팀당 경기·쉬는 팀 있음(5팀 1바퀴 = 10경기·팀당 4, 2바퀴 = 20·8)', () => {
+  const f = need('groupInfo');
+  const s = FIVE(4);
+  assert.deepStrictEqual(f(s, '1'), { teams: 5, matches: 10, perTeam: 4, rest: true });
+  s.groups[1].format = 'league2';
+  assert.deepStrictEqual(f(s, '2'), { teams: 5, matches: 20, perTeam: 8, rest: true });
+  const s2 = SETUP();
+  assert.deepStrictEqual(f(s2, '1'), { teams: 2, matches: 1, perTeam: 1, rest: false });
+  assert.deepStrictEqual(f(FIVE(1), '9'), { teams: 0, matches: 0, perTeam: 0, rest: false }, '없는 시드');
+  // 실제 대진도 그 수
+  const ms = Tourney.groupMatches(s, { slotMinutes: 15 });
+  assert.strictEqual(ms.filter(m => m.group === '1').length, 10);
+  assert.strictEqual(need('warnings')(FIVE(4)).length, 0, '4시드 × 5팀(40명)은 경고 없음');
+});
+test('lotNeeds: 리그가 다 끝난 시드 중 추첨 동률이 있는 시드(방식 상관없이 — 플레이오프 없는 리그도 1~3위 가려야 함)', () => {
+  const f = need('lotNeeds');
+  const s = SETUP(); s.teams.push({ id: '1t3', group: '1', e: ['e5', 'e6'], name: null }); s.teams = s.teams.filter(t => t.group === '1'); s.groups = [s.groups[0]];
+  s.matches = [{ id: 'x1', group: '1', stage: 'league', no: 1, a: '1t1', b: '1t2' }, { id: 'x2', group: '1', stage: 'league', no: 2, a: '1t2', b: '1t3' }, { id: 'x3', group: '1', stage: 'league', no: 3, a: '1t3', b: '1t1' }];
+  const live = { x1: { status: 'done', score_a: 21, score_b: 15 }, x2: { status: 'done', score_a: 21, score_b: 15 } };
+  assert.deepStrictEqual(f(s, live), [], '리그 덜 끝남');
+  assert.ok(Tourney.standings(s, {}, '1').every(r => r.tie === 'lot'), '(전제) 경기 전엔 모두 0승이라 standings가 추첨 동률로 봄');
+  assert.deepStrictEqual(f(s, {}), [], '경기 전 0승 동률은 추첨 칸 X');
+  assert.deepStrictEqual(f(s, { x1: { status: 'done', score_a: 21, score_b: 15 }, x2: { status: 'playing', score_a: 3, score_b: 2 } }), [], '진행 중 경기가 남으면 X');
+  live.x3 = { status: 'done', score_a: 21, score_b: 15 };
+  const r = f(s, live);
+  assert.strictEqual(r.length, 1);
+  assert.strictEqual(r[0].gid, '1'); assert.deepStrictEqual(r[0].blocks, [['1t1', '1t2', '1t3']]); assert.strictEqual(r[0].decided, false);
+  s.groups[0].lots = ['1t2', '1t3', '1t1'];
+  const r2 = f(s, live);
+  assert.strictEqual(r2[0].decided, true, '추첨 순서를 넣으면 정해짐');
+  assert.deepStrictEqual(r2[0].blocks, [['1t2', '1t3', '1t1']], '정한 순서대로 보여 줌');
+  const live2 = { x1: { status: 'done', score_a: 21, score_b: 10 }, x2: { status: 'done', score_a: 21, score_b: 15 }, x3: { status: 'done', score_a: 21, score_b: 18 } };
+  assert.deepStrictEqual(f(s, live2), [], '득실로 갈리면 추첨 필요 없음');
+});
 test('readDraft: 이 기기 임시 저장 읽기(깨졌으면 null)', () => {
   const f = need('readDraft');
   assert.strictEqual(f(null), null); assert.strictEqual(f('{깨짐'), null); assert.strictEqual(f('{"x":1}'), null, 't 없으면 null');
@@ -413,6 +461,57 @@ test('대진 만들기: 경고 표시, 진행 중 경기가 있으면 버튼 막
   act('t-a-build');
   assert.strictEqual(JSON.stringify(A.t.setup.matches), before, '눌러도 안 바뀜');
   assert.ok(!/data-act="t-a-pair"/.test(html), '진행 중이면 페어 못 바꿈');
+});
+test('시드 화면: 핸디(시작 점수) 칸은 리그 → 4강일 때만, 기본 0', () => {
+  const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
+  const A = TA._A(); A.done = { 1: true, 2: true }; A.t.setup.entrants = SETUP().entrants;
+  let html = TA.render(c, T.st);
+  assert.ok(/id="ta-gname-1"/.test(html), '시드 단계 열림');
+  assert.ok(!/id="ta-hcap-/.test(html), '리그 1바퀴엔 핸디 칸 없음');
+  assert.ok(/data-act="t-a-g" data-g="1" data-k="format" data-v="league" aria-pressed="true"/.test(html), '기본 리그 1바퀴 선택');
+  act('t-a-g', { 'data-g': '2', 'data-k': 'format', 'data-v': 'league_po' });
+  html = TA.render(c, T.st);
+  assert.ok(/id="ta-hcap-2"[^>]*value="0"/.test(html), '4강 방식 → 핸디 칸(기본 0)');
+  assert.ok(!/id="ta-hcap-1"/.test(html));
+});
+test('대진 화면: 5팀 리그는 경고 없이 "10경기 · 팀당 4경기 · 라운드마다 한 팀 쉬어요" 안내, 총 경기 수', () => {
+  const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
+  const A = TA._A(); A.t.setup = FIVE(4); A.done = { 1: true, 2: true, 3: true, 4: true };
+  act('t-a-build');
+  assert.strictEqual(A.t.setup.matches.length, 40, '총 40경기');
+  A.open = { 5: true };
+  const html = TA.render(c, T.st);
+  assert.ok(!/class="ta-warns"/.test(html), '경고 목록 없음');
+  assert.ok(/경고 없음/.test(html));
+  assert.ok(/라운드마다 한 팀 쉬어요/.test(html), '쉬는 팀 안내');
+  assert.ok(/팀당 <b class="num">4<\/b>경기/.test(html), '팀당 4경기');
+  assert.ok(/총 <b class="num">40<\/b>경기/.test(html), '총 40경기');
+});
+test('순위 추첨: 플레이오프 없는 리그 대회도 리그가 끝나 동률이면 추첨 칸, 플레이오프 버튼은 league_po 시드가 있을 때만', () => {
+  const s3 = SETUP(); s3.groups = [s3.groups[0]];
+  s3.teams = [{ id: '1t1', group: '1', e: ['e1', 'e2'] }, { id: '1t2', group: '1', e: ['e3', 'e4'] }, { id: '1t3', group: '1', e: ['e5', 'e6'] }];
+  s3.matches = [{ id: 'x1', group: '1', stage: 'league', no: 1, a: '1t1', b: '1t2' }, { id: 'x2', group: '1', stage: 'league', no: 2, a: '1t2', b: '1t3' }, { id: 'x3', group: '1', stage: 'league', no: 3, a: '1t3', b: '1t1' }];
+  const tour = { id: 'ddbL', name: '리그 대회', date: '2026-12-18', venue: '풍덕초', courts: [1, 2, 3], status: 'live', rev: 4, setup: s3 };
+  const c = fakeCtx(); resetT(); T.init(c); TA._reset();
+  T.st.list = [tour]; T.st.tid = 'ddbL';
+  T.st.live = { x1: { status: 'done', score_a: 21, score_b: 15 }, x2: { status: 'done', score_a: 21, score_b: 15 } };
+  act('t-a-open', { 'data-v': 'ddbL' });
+  let html = TA.render(c, T.st);
+  assert.ok(!/data-act="t-a-lot"/.test(html), '리그 덜 끝남 → 추첨 칸 없음');
+  assert.ok(!/data-act="t-a-po"/.test(html), '리그만 → 플레이오프 버튼 없음');
+  T.st.live.x3 = { status: 'done', score_a: 21, score_b: 15 };
+  html = TA.render(c, T.st);
+  assert.ok(/추첨이 필요해요/.test(html) && /data-act="t-a-lot"/.test(html), '추첨 칸');
+  assert.ok(!/data-act="t-a-po"/.test(html), '여전히 플레이오프 버튼 없음');
+  assert.ok(!/플레이오프/.test(html), '플레이오프 문구 없음');
+  act('t-a-lot', { 'data-v': '1t2', 'data-g': '1', 'data-d': '-1' });
+  act('t-a-lot-ok', { 'data-g': '1' });
+  assert.deepStrictEqual(TA._A().t.setup.groups[0].lots, ['1t2', '1t1', '1t3']);
+  const rows = Tourney.standings(TA._A().t.setup, T.st.live, '1', TA.lotsOpt(TA._A().t.setup, '1'));
+  assert.deepStrictEqual(rows.map(r => r.rank), [1, 2, 3], 'standings opt.lots 형식으로 순위가 갈림');
+  // 공개 전(draft)엔 추첨 칸 안 보임
+  TA._A().t.status = 'draft';
+  assert.ok(!/data-act="t-a-lot"/.test(TA.render(c, T.st)));
 });
 test('저장: 새 대회 expectedRev 0 → 1, 다음 저장 1 → 2, 관리 열쇠로', async () => {
   const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
