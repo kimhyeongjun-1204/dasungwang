@@ -198,3 +198,5 @@ button.tl-row:hover { background: var(--surface-2); }
 .tlv-st td.t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 55%; }
 .tlv-st td.up { color: var(--win-text); }
 .tlv-st td.down { color: var(--hell-text); }
+/* 심판 맡을 팀(직전 경기 이긴 두 사람) — 작게 */
+.tl-refhint { display: inline-block; margin-left: 2px; color: var(--muted, #5B6475); font-size: 12px; font-weight: 500; white-space: nowrap; }

@@ -504,4 +504,35 @@ test('refModel auto: 심판 없을 때 자동으로 맡는 건 참가 회원만,
   assert.strictEqual(f(m, L, { me: 'p1', staff: true }).mode, 'claim', '맡을 수는 있음');
   assert.strictEqual(f(m, Object.assign({}, L, { referee: 'p3' }), { me: 'p3', entrant: true }).auto, false, '이미 심판 있음');
 });
+test('refTeam: 심판은 직전 경기 이긴 팀(같은 시드 가장 최근 끝난 경기), 이 경기 팀·지금 뛰는 팀은 건너뜀, 없으면 다른 시드, 그래도 없으면 null (12/1)', () => {
+  const f = need('refTeam');
+  const S = { groups: [{ id: '1' }, { id: '2' }], teams: ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((x, i) => ({ id: x, group: i < 5 ? '1' : '2', e: [] })), entrants: [],
+    matches: [{ id: 'm1', group: '1', a: 'A', b: 'B' }, { id: 'm2', group: '1', a: 'C', b: 'D' }, { id: 'm3', group: '1', a: 'E', b: 'A' }, { id: 'm4', group: '1', a: 'B', b: 'C' }, { id: 'n1', group: '2', a: 'F', b: 'G' }] };
+  const M = id => S.matches.find(m => m.id === id);
+  assert.strictEqual(f(S, {}, M('m1')), null, '아무 경기도 안 끝남');
+  let live = { n1: { status: 'done', score_a: 21, score_b: 10, finished_at: 50 } };
+  assert.strictEqual(f(S, live, M('m1')), 'F', '같은 시드에 끝난 경기 없으면 다른 시드 직전 승자');
+  live = Object.assign({}, live, { m1: { status: 'done', score_a: 21, score_b: 15, finished_at: 100 }, m2: { status: 'done', score_a: 12, score_b: 21, finished_at: 200 } });
+  assert.strictEqual(f(S, live, M('m4')), 'D', '가장 최근(m2) 이긴 팀 D');
+  live.m2.finished_at = 90;
+  assert.strictEqual(f(S, live, M('m4')), 'A', '이제 m1이 더 최근 → A');
+  assert.strictEqual(f(S, live, M('m3')), 'D', 'A는 이 경기 팀이라 건너뛰고 다음 최근(m2) 승자 D');
+  live.x = { status: 'playing', score_a: 0, score_b: 0 }; S.matches.push({ id: 'x', group: '1', a: 'D', b: 'E' });
+  assert.strictEqual(f(S, live, M('m4')), 'A', 'D가 다른 코트에서 뛰는 중이면 건너뜀(최근순 A가 먼저라 그대로)');
+  live.m2.finished_at = 300;
+  assert.strictEqual(f(S, live, M('m4')), 'A', 'm2 승자 D는 뛰는 중 → 다음 최근 m1 승자 A');
+});
+test('경기 진행 화면: 심판 없는 코트·바로 가능·추천에 "심판 박강호·최신웅"처럼 직전 경기 이긴 두 사람을 작게', () => {
+  const c = open({ ui: { op: true }, token: 'op' });
+  const html = TL.views.progress(c, TA.st);
+  const want = '심판 ' + PM.p7.name + '·' + PM.p8.name;   // 2-1(2t1 = p7·p8)이 방금 이김 → 2시드 다음 경기 심판
+  const hints = [...html.matchAll(/class="tl-refhint[^"]*"[^>]*>([^<]*)</g)].map(x => x[1]);
+  assert.ok(hints.includes(want), JSON.stringify(hints));
+  // 1코트(1-1)는 점수판 심판(p3)이 이미 있음 → 그 줄은 기존대로 '심판 이름'
+  assert.ok(new RegExp('심판 ' + PM.p3.name).test(html));
+  const live = mkLive(); live['1-1'].referee = null;   // 점수판 심판이 없으면 코트 칸에도 직전 승자(같은 시드에 없으니 2시드 2t1)
+  const c2 = open({ ui: { op: true }, token: 'op', live });
+  const cref = TL.views.progress(c2, TA.st).match(/class="tl-cref[^"]*">([\s\S]*?)<\/p>/);
+  assert.ok(cref && cref[1].includes(want), cref && cref[1]);
+});
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });
