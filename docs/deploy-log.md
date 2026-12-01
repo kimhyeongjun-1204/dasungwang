@@ -2002,3 +2002,10 @@ $ node logic.test.js; node deploy.test.js   (테스트 먼저 FAIL 2건 확인 �
 - 왕관·셔틀콕: 그림의 체크무늬(가짜 투명) 배경을 바깥에서부터 채워 지워 투명 WebP(5KB씩). 내 팀 카드·결과 카드 모서리에 왕관, 내 경기 카드에 셔틀콕. 대진·순위 표·점수판엔 장식 없음
 - 라켓 돼지·소 얼굴은 아직 안 씀(머리 그림에 돼지가 이미 있음, 시드 얼굴은 기존 급수 얼굴 아이콘)
 - 확인: 테스트 그대로 통과, 가짜 서버 390·360px 가로 스크롤 없음·페이지 오류 0. dist 831KB
+
+## 111. 뚱뚱배 운영 SQL 실행 + 머지 (2026-12-01, 김형준 "진행" 17:52)
+- 실행 전: 공개 API로 tournaments 표 없음 확인(404 PGRST205)
+- Supabase SQL 편집기(김형준 Chrome)에 GitHub raw(fdb5c70)의 migrations_2026-12-01b_tourney.sql을 넣고 브라우저에서 SHA-256 2acc65e8…a639 확인(3초 뒤 다시 확인, 같음) → 실행(파괴 경고 = drop policy if exists·revoke) → Success. No rows returned
+- 실행 뒤 SQL로 확인: Realtime 등록 t_live·tournaments, t_live replica identity f, played_court 칸 있음, 함수 5개(admin_tournament_save·admin_tournament_status·avail_attending·t_action·t_setup_ok), 익명 t_setup_ok 실행 권한 false, 익명 t_score_log 읽기 false
+- 공개 API로 확인: tournaments 200 [] · t_live 200 [] · t_score_log 401 · admin_tournament_save(가짜 토큰) unauthorized · t_action(가짜 토큰) unauthorized
+- ※ SQL 편집기가 예전 저장 쿼리(11/30 밴드 신청 반영 SQL)로 열려서 그 칸에 덮어써짐. 원본은 scratchpad band_1130b.sql에 있음(실명 포함이라 저장소엔 안 넣음)
