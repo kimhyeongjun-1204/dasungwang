@@ -157,7 +157,9 @@ function availApply(d, pid, status, minutes, byAdmin) {
   if (i >= 0) P.availability[i] = row; else P.availability.push(row);
   return until;
 }
-const attending = (d, pid) => { const w = db.state.weeks.find(x => x.date === d); return !!(w && w.attendees && pid in w.attendees); };
+// 다승왕 주 참석 명단 + 그날 공개·진행 중인 대회 참가자 (schema.sql avail_attending)
+const attending = (d, pid) => { const w = db.state.weeks.find(x => x.date === d); return !!(w && w.attendees && pid in w.attendees) ||
+  (TQ.S.tournaments.some(t => t.date === d && ['published', 'live'].includes(t.status) && t.setup.entrants.some(e => e.player_id === pid))); };
 if (process.env.MOCK_AVAIL) JSON.parse(process.env.MOCK_AVAIL).forEach(r => availApply(kstDay(now()), r.player_id, r.status, r.min || 0, !!r.admin));
 // ---- 웹 푸시 (schema.sql push_* 흉내). 띄울 때마다 새 VAPID 키 → 미리보기에서도 이 PC Chrome에 진짜 알림이 옴 (키는 메모리에만)
 const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -413,6 +415,14 @@ const RPC = {
   },
 };
 
+// ---- 뚱뚱배 대회 (tools/mock_tourney.js). MOCK_TOURNEY=1 가짜 대회 공개, MOCK_TOURNEY=live 진행 중 경기까지 ----
+const TQ = require('./mock_tourney.js').create({
+  players: () => db.state.players || [], now, send, fail, memberOf,
+  roleOf: t => db.sessions.has(t) ? 'admin' : db.ops.has(t) ? 'operator' : null,
+  staffPid: t => { for (const [k, v] of ROLE_TOK) if (v === t) return k.split(':')[0]; return null; },
+});
+Object.assign(RPC, TQ.rpc);
+
 // 가짜 Claude: 요청 글에서 이름과 낱말을 찾아 계획을 만듦 (화면 확인용, 실제 함수는 supabase/functions/rematch)
 function mockRematch(b) {
   if (!db.sessions.has(b.token)) return { ok: false, code: 'unauthorized' };
@@ -461,6 +471,10 @@ http.createServer((req, res) => {
   }
   if (u.pathname === '/rest/v1/app_state' && req.method === 'GET') return send(res, 200, { state: db.state, rev: db.rev, saved_at: db.saved_at });
   const table = u.pathname.slice('/rest/v1/'.length);
+  if (u.pathname.startsWith('/rest/v1/') && table in TQ.tables) {
+    if (req.method !== 'GET') return send(res, 401, { code: '42501', message: 'permission denied for table ' + table });
+    P['_' + table] = TQ.tables[table](); const out = queryTable('_' + table, u); delete P['_' + table]; return send(res, 200, out);
+  }
   if (u.pathname.startsWith('/rest/v1/') && table in P && table !== 'eventId') {
     if (req.method !== 'GET') return send(res, 401, { code: '42501', message: 'permission denied for table ' + table });
     return send(res, 200, queryTable(table, u));
@@ -474,5 +488,5 @@ http.createServer((req, res) => {
   const f = path.join(dist, u.pathname === '/' ? 'index.html' : path.normalize(u.pathname).replace(/^[\\/]+/, ''));
   if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, 'not found', 'text/plain');
   send(res, 200, fs.readFileSync(f), TYPES[path.extname(f)] || 'application/octet-stream');
-}).listen(PORT, () => gradeSeed() || sgSeed() || console.log('mock supabase + dist on http://localhost:' + PORT + ' (PIN 1234)' +
+}).listen(PORT, () => gradeSeed() || sgSeed() || TQ.seed(process.env.MOCK_TOURNEY) || console.log('mock supabase + dist on http://localhost:' + PORT + ' (PIN 1234)' +
   (clockOffset ? ' · 서버 시계 ' + new Date(now()).toISOString() : '') + (demo ? ' · 돼블스플랜 데모 예측 ' + P.predictions.length + '건' : '')));

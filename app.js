@@ -199,7 +199,9 @@
   var DSW_TABS = ['week', 'rank', 'plan', 'me', 'admin'];
   function bottomNav() {
     var on = DSW_TABS.indexOf(ui.tab) >= 0 ? 'week' : ui.tab;
-    return '<nav class="bnav" aria-label="메뉴"><div class="in">' + [['home', '홈', '🏠'], ['signup', '참가', '🏸'], ['week', '다승왕', '🐷'], ['records', '기록', '🏆'], ['my', '내 정보', '🙂']].map(function (t) {
+    // 뚱뚱배(2026-12-01): 대회 기간(공개된 대회가 30일 안~다음 날)엔 기록 자리에 뚠뚠배, 기록은 내 정보 안에서
+    var fifth = TApp.navOn(todayKST()) ? ['ddb', TApp.LABEL, '🏆'] : ['records', '기록', '🏆'];
+    return '<nav class="bnav" aria-label="메뉴"><div class="in">' + [['home', '홈', '🏠'], ['signup', '참가', '🏸'], ['week', '다승왕', '🐷'], fifth, ['my', '내 정보', '🙂']].map(function (t) {
       return '<button data-act="tab" data-v="' + t[0] + '"' + (on === t[0] ? ' aria-current="page"' : '') + '><i aria-hidden="true">' + t[2] + '</i>' + t[1] + '</button>';
     }).join('') + '</div></nav>';
   }
@@ -234,6 +236,7 @@
     var pct = h.total ? Math.round(h.done / h.total * 100) : 0;
     // 행사 당일(청백전 등, 따로 페이지가 있는 행사)엔 그 행사가 맨 위 큰 카드, 다승왕은 작은 카드로 자리 바꿈 (2026-11-27)
     var hero = Club.heroEvent(t);
+    out += TApp.homeCard();   // 뚱뚱배 대회 카드 (대회 기간에만, tourney_view.js)
     out += '<h2 class="home-h">진행 중</h2>';
     if (hero) out += '<a class="ev-card cb" href="' + esc(hero.live) + '" target="_blank" rel="noopener"><span class="cb-tags"><span class="ev-tag">D-DAY · 오늘</span><span class="cb-vs"><i class="cb-blue">청팀</i><b>VS</b><i class="cb-white">백팀</i></span></span>' +
       '<span class="ev-title cb-title" aria-label="' + esc(hero.short) + '"><span class="c1">청</span><span class="c2">백</span><span class="c3">전</span></span>' +
@@ -1438,6 +1441,7 @@
         '<button class="btn sm" data-act="tab" data-v="me">다승왕 내 기록 자세히 ›</button>' : '') +
       '<p class="small muted">뚱뚱배는 앱에서 열리면 여기에 기록이 모여요.</p></section>';
     // 비밀번호 바꾸기·로그아웃 (2026-11-27 김형준 "내정보에서 로그아웃")
+    if (TApp.navOn(t)) out += '<button class="card my-rec" data-act="tab" data-v="records">🏆 기록 보관소 <span class="muted">›</span></button>';
     out += mePinCard() + '<section class="card my-out">' + (ui.myOut ?
       '<p><b>이 기기에서 로그아웃할까요?</b><br><span class="small muted">다시 들어올 때 이름과 비밀번호를 넣어야 해요.</span></p><div class="row"><button class="btn danger" data-act="my-logout-ok">로그아웃</button><button class="btn" data-act="my-logout-no">취소</button></div>' :
       '<button class="btn" data-act="my-logout">로그아웃</button>') + '</section>';
@@ -1611,6 +1615,7 @@
       [['plan', '참석·편성'], ['members', '회원'], ['seeds', '실력 순위'], ['pred', '예측'], ['settings', '설정']].map(function (s) {
         return '<button data-act="sec" data-v="' + s[0] + '" aria-pressed="' + (ui.sec === s[0]) + '">' + s[1] + '</button>';
       }).join('') + '</div></div>';
+    out += '<button class="card my-rec" data-act="t-admin">🏆 ' + TApp.LABEL + ' 대회 관리 <span class="muted">만들기·명단·시드·대진·공개 ›</span></button>';
     if (ui.sec === 'members') return out + viewMembers();
     if (ui.sec === 'seeds') return out + viewSeeds();
     if (ui.sec === 'settings') return out + viewSettings();
@@ -1983,15 +1988,17 @@
     p.then(function () { return loadAvail(d); }).then(function () { render(); }, function (e) { if (e && e.code === 'unauthorized' && (ui.admin || ui.op)) adminExpired(); toast(AVAIL_ERR[e && e.code] || '저장하지 못했어요 (' + (e && e.code || '오류') + ').'); });
   }
   function mainView() {
-    return ui.tab === 'home' ? viewHome() : ui.tab === 'signup' ? viewSignup() : ui.tab === 'records' ? viewRecords() : ui.tab === 'my' ? viewMy() : ui.tab === 'rank' ? viewRank() : ui.tab === 'plan' ? viewPredict() : ui.tab === 'me' ? viewMe() : ui.tab === 'admin' ? viewAdmin() : viewWeek();
+    return ui.tab === 'ddb' ? TApp.page() : ui.tab === 'home' ? viewHome() : ui.tab === 'signup' ? viewSignup() : ui.tab === 'records' ? viewRecords() : ui.tab === 'my' ? viewMy() : ui.tab === 'rank' ? viewRank() : ui.tab === 'plan' ? viewPredict() : ui.tab === 'me' ? viewMe() : ui.tab === 'admin' ? viewAdmin() : viewWeek();
   }
   function render() {
     if (!work) return; // 데이터 받기 전(알림 초기화 등)에는 그리지 않음
     var app = document.getElementById('app');
     var focusId = document.activeElement && document.activeElement.id;
     SN = null;   // 명단이 바뀌었을 수 있으니 그릴 때마다 다시
+    // 뚱뚱배 빔프로젝터(#tv)·전자 점수판(#board/코트): 로그인 없이 공개 데이터만, 화면 전체
+    if (TApp.standalone()) { app.innerHTML = TApp.standalonePage() + (ui.toast ? '<div class="toast" role="status">' + esc(ui.toast) + '</div>' : ''); return; }
     var main = member.ok ? mainView() : viewLogin();
-    var top = !member.ok ? '' : DSW_TABS.indexOf(ui.tab) >= 0 ? header() : clubBar({ home: '', records: '🏆 기록 보관소', signup: '🏸 운동 참가 신청', my: '🙂 내 정보' }[ui.tab] || '');
+    var top = !member.ok ? '' : DSW_TABS.indexOf(ui.tab) >= 0 ? header() : clubBar({ home: '', records: '🏆 기록 보관소', signup: '🏸 운동 참가 신청', my: '🙂 내 정보', ddb: '🏆 ' + TApp.LABEL }[ui.tab] || '');
     var html = top + '<main>' + saveBar() + main + '</main>' + (member.ok ? bottomNav() : '');
     if (dirty() || ui.busy && ui.busy.indexOf('편성') !== 0) {
       html += '<div class="savebar" role="region" aria-label="저장"><div class="in"><span>' + esc(ui.busy || '저장 안 된 변경이 있어요') + '</span>' +
@@ -2067,6 +2074,7 @@
     // 시작 오류 화면의 '처음 상태로 열기': 이 기기의 화면 기억(임시 저장·탭·주·보기)만 지움. 내 이름·관리자 로그인은 그대로
     if (act === 'boot-reset') { [KEY.draft, KEY.tab, KEY.wview].forEach(function (k) { LS.del(k); }); try { sessionStorage.removeItem(SKEY.week); sessionStorage.removeItem(SKEY.sec); } catch (e2) { } location.reload(); return; }
     if (!work) return;
+    if (act.indexOf('t-') === 0 && TApp.onAct(act, el, ev)) return;   // 뚱뚱배 화면 동작 (tourney_*.js)
     var w, m, P;
     switch (act) {
       case 'sg-week': ui.sgWeek = +v; render(); break;
@@ -2342,7 +2350,7 @@
   });
   // 비밀번호 바꾸기 펼침 상태: 토스트 등으로 다시 그려도 접히지 않게
   document.addEventListener('toggle', function (ev) { if (ev.target.classList && ev.target.classList.contains('mpin')) ui.mpinOpen = ev.target.open; }, true);
-  document.addEventListener('input', function (ev) { if (ev.target.id === 'paste') ui.paste = ev.target.value; if (ev.target.id === 'seed-text') ui.seedText[ui.seedGroup] = ev.target.value; if (ev.target.id === 'ai-text') ui.ai.text = ev.target.value; });
+  document.addEventListener('input', function (ev) { if (work) TApp.onInput(ev); if (ev.target.id === 'paste') ui.paste = ev.target.value; if (ev.target.id === 'seed-text') ui.seedText[ui.seedGroup] = ev.target.value; if (ev.target.id === 'ai-text') ui.ai.text = ev.target.value; });
 
   document.addEventListener('submit', function (ev) {
     ev.preventDefault();
@@ -2429,6 +2437,11 @@
   }
   function start(state) {
     saved = state; work = clone(saved);
+    // 뚱뚱배 화면 파일이 쓰는 app.js 안쪽 (tourney_app.js)
+    TApp.init({ ui: ui, remote: function () { return remote; }, token: function () { return token; }, member: function () { return member; },
+      render: render, toast: toast, adminExpired: adminExpired, esc: esc, md: md, pm: pm, today: todayKST, ls: LS, gradeCh: GRADE_CH });
+    TApp.load();
+    window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
     restoreDraft();
     if (!ui.week || seasonDates().indexOf(ui.week) < 0) ui.week = defaultWeek();
     // 첫 화면: 늘 홈 (2026-11-27). 경기날이면 다승왕에 들어갔을 때 바로 그날 주가 보이게

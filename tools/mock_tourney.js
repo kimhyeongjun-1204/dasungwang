@@ -1,0 +1,167 @@
+// 가짜 Supabase의 뚱뚱배 부분 (개발 전용): schema.sql tournaments / t_live / admin_tournament_save / admin_tournament_status / t_action 흉내
+// 점수 규칙은 tourney.js(applyPoint·finalScoreError)를 그대로 써서 서버(SQL)와 같은 결과가 나오게 함
+// MOCK_TOURNEY=1 → seed 명단으로 가짜 대회(1~4시드, 공개) 하나. MOCK_TOURNEY=live → 그 대회에 끝난 경기 몇 개 + 코트 1·2 진행 중
+const T = require('../tourney.js');
+
+function create(ctx) {
+  // ctx: { players(), roleOf(token) → 'admin'|'operator'|null, staffPid(token), memberOf(token), now(), send, fail }
+  const S = { tournaments: [], live: [], log: [] };
+  const iso = () => new Date(ctx.now()).toISOString();
+  const tour = id => S.tournaments.find(t => t.id === id);
+  const liveOf = (tid, mid) => S.live.find(l => l.tournament_id === tid && l.match_id === mid);
+  const row = l => Object.assign({}, l);
+
+  function setupOk(s) {
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return false;
+    if (!['groups', 'entrants', 'teams', 'matches'].every(k => Array.isArray(s[k]))) return false;
+    const ids = s.matches.map(m => m && m.id);
+    if (ids.some(x => !x) || new Set(ids).size !== ids.length) return false;
+    const teams = new Set(s.teams.map(t => t.id));
+    return s.matches.every(m => teams.has(m.a) && teams.has(m.b));
+  }
+
+  const rpc = {
+    admin_tournament_save: (a, res) => {
+      if (ctx.roleOf(a.token) !== 'admin') return ctx.fail(res, 'unauthorized');
+      if (!a.p_id || !/^[A-Za-z0-9_-]{1,40}$/.test(a.p_id) || !a.p_name || !a.p_date) return ctx.fail(res, 'bad_input');
+      if (!setupOk(a.p_setup)) return ctx.fail(res, 'bad_setup');
+      const cur = tour(a.p_id);
+      if (!cur) {
+        if (a.p_expected_rev !== 0) return ctx.fail(res, 'conflict');
+        S.tournaments.push({ id: a.p_id, name: a.p_name, date: a.p_date, venue: a.p_venue || null, courts: a.p_courts || [1, 2, 3], status: 'draft', setup: a.p_setup, rev: 1, updated_at: iso() });
+        return ctx.send(res, 200, '1');
+      }
+      if (cur.rev !== a.p_expected_rev) return ctx.fail(res, 'conflict');
+      const inPlay = S.live.filter(l => l.tournament_id === cur.id).some(l => {
+        const o = cur.setup.matches.find(m => m.id === l.match_id), n = a.p_setup.matches.find(m => m.id === l.match_id);
+        if (!o || !n || o.a !== n.a || o.b !== n.b) return true;
+        if (o.target !== n.target || o.start_a !== n.start_a || o.start_b !== n.start_b) return true;
+        // 두 팀의 사람(e)도 그대로여야 (schema.sql과 같게)
+        const te = (setup, id) => JSON.stringify(((setup.teams || []).find(t => t.id === id) || {}).e);
+        return [o.a, o.b].some(id => te(cur.setup, id) !== te(a.p_setup, id));
+      });
+      if (inPlay) return ctx.fail(res, 'match_in_play');
+      Object.assign(cur, { name: a.p_name, date: a.p_date, venue: a.p_venue || null, courts: a.p_courts || cur.courts, setup: a.p_setup, rev: cur.rev + 1, updated_at: iso() });
+      ctx.send(res, 200, String(cur.rev));
+    },
+    admin_tournament_status: (a, res) => {
+      if (ctx.roleOf(a.token) !== 'admin') return ctx.fail(res, 'unauthorized');
+      if (!['draft', 'published', 'live', 'done'].includes(a.p_status)) return ctx.fail(res, 'bad_status');
+      const t = tour(a.p_id); if (!t) return ctx.fail(res, 'no_tournament');
+      if (a.p_status === 'draft' && S.live.some(l => l.tournament_id === t.id)) return ctx.fail(res, 'match_in_play');
+      t.status = a.p_status; t.updated_at = iso(); ctx.send(res, 200, JSON.stringify(a.p_status));
+    },
+    t_action: (a, res) => {
+      const role = ctx.roleOf(a.token), mgr = role === 'admin' || role === 'operator';
+      const pid = ctx.memberOf(a.token) || (role ? ctx.staffPid(a.token) : null);
+      if (!mgr && !pid) return ctx.fail(res, 'unauthorized');
+      if (!['start', 'cancel', 'edit', 'claim', 'release', 'point', 'finish'].includes(a.p_action)) return ctx.fail(res, 'bad_action');
+      const t = tour(a.p_tid); if (!t) return ctx.fail(res, 'no_tournament');
+      if (!['published', 'live'].includes(t.status)) return ctx.fail(res, 'not_open');
+      const m = t.setup.matches.find(x => x.id === a.p_match); if (!m) return ctx.fail(res, 'no_match');
+      const sa0 = m.start_a || 0, sb0 = m.start_b || 0;
+      let l = liveOf(t.id, m.id);
+      const logIt = (action, x) => S.log.push({ tournament_id: t.id, match_id: m.id, action, score_a: x.score_a, score_b: x.score_b, by_player: pid, by_role: role, at: iso() });
+      const ok = () => ctx.send(res, 200, JSON.stringify(row(l)));
+      if (a.p_action === 'start') {
+        if (!mgr) return ctx.fail(res, 'unauthorized');
+        if (l) return ctx.fail(res, 'already_started');
+        if (a.p_court == null || !t.courts.includes(a.p_court)) return ctx.fail(res, 'bad_court');
+        const playing = S.live.filter(x => x.tournament_id === t.id && x.status === 'playing');
+        if (playing.some(x => x.court === a.p_court)) return ctx.fail(res, 'court_busy');
+        const ents = tm => ((t.setup.teams.find(x => x.id === tm) || {}).e || []);
+        const mine = new Set([...ents(m.a), ...ents(m.b)]);
+        const busy = playing.some(x => { const om = t.setup.matches.find(y => y.id === x.match_id); return om && [...ents(om.a), ...ents(om.b)].some(e => mine.has(e)); });
+        if (busy) return ctx.fail(res, 'player_busy');
+        l = { tournament_id: t.id, match_id: m.id, status: 'playing', court: a.p_court, played_court: a.p_court, score_a: sa0, score_b: sb0, referee: null, version: 1, started_at: iso(), finished_at: null, updated_at: iso() };
+        S.live.push(l); if (t.status === 'published') t.status = 'live';
+        return ok();
+      }
+      if (a.p_action === 'cancel') {
+        if (!mgr) return ctx.fail(res, 'unauthorized');
+        if (!l || l.status !== 'playing') return ctx.fail(res, 'not_playing');
+        logIt('cancel', l); S.live.splice(S.live.indexOf(l), 1);
+        return ctx.send(res, 200, 'null');
+      }
+      if (a.p_action === 'edit') {
+        if (!mgr) return ctx.fail(res, 'unauthorized');
+        if (!l || l.status !== 'done') return ctx.fail(res, 'not_done');
+        if (T.finalScoreError(m, a.p_a, a.p_b)) return ctx.fail(res, 'bad_score');
+        Object.assign(l, { score_a: a.p_a, score_b: a.p_b, version: l.version + 1, updated_at: iso() }); logIt('edit', l);
+        return ok();
+      }
+      if (!l || l.status !== 'playing') return ctx.fail(res, 'not_playing');
+      if (a.p_action === 'claim') {
+        if (!mgr) {
+          if (!t.setup.entrants.some(e => e.player_id === pid)) return ctx.fail(res, 'not_entrant');
+          if (l.referee && l.referee !== pid) return ctx.fail(res, 'claimed');
+        }
+        Object.assign(l, { referee: pid, version: l.version + 1, updated_at: iso() });
+        return ok();
+      }
+      if (!mgr && (l.referee || '') !== pid) return ctx.fail(res, 'not_referee');
+      if (a.p_action === 'release') { Object.assign(l, { referee: null, version: l.version + 1, updated_at: iso() }); return ok(); }
+      if (a.p_action === 'point') {
+        if (a.p_side !== 'a' && a.p_side !== 'b') return ctx.fail(res, 'bad_side');
+        if (a.p_delta !== 1 && a.p_delta !== -1) return ctx.fail(res, 'bad_delta');
+        if (a.p_version !== l.version) return ctx.fail(res, 'stale');
+        const n = T.applyPoint(m, l, a.p_side, a.p_delta);
+        Object.assign(l, { score_a: n.score_a, score_b: n.score_b, version: l.version + 1, updated_at: iso() });
+        return ok();
+      }
+      // finish
+      const tgt = m.target || 21;
+      if ((l.score_a === tgt) === (l.score_b === tgt)) return ctx.fail(res, 'bad_score');
+      Object.assign(l, { status: 'done', court: null, finished_at: iso(), version: l.version + 1, updated_at: iso() }); logIt('finish', l);
+      return ok();
+    },
+  };
+
+  // REST 읽기 (RLS: 초안 대회와 그 진행 상태는 안 보임). t_score_log는 밖에서 못 읽음
+  const tables = {
+    tournaments: () => S.tournaments.filter(t => t.status !== 'draft'),
+    t_live: () => S.live.filter(l => { const t = tour(l.tournament_id); return t && t.status !== 'draft'; }),
+  };
+
+  // 가짜 대회: 활성 회원 앞에서부터 시드마다 10명(5팀), 모두 풀리그 1바퀴(12/18 돼장 방식: 40명, 플레이오프 없음)
+  function seed(mode) {
+    if (!mode) return;
+    const ps = ctx.players().filter(p => p.active !== false);
+    const G = [['1', '랍스터', 'league'], ['2', '소갈비', 'league'], ['3', '양갈비', 'league'], ['4', '닭갈비', 'league']];
+    const setup = { groups: [], entrants: [], teams: [], matches: [] };
+    let k = 0;
+    G.forEach(([id, name, format], gi) => {
+      setup.groups.push({ id, name: id + '시드 ' + name, format, target: 21, poTarget: 21, handicap: 3, court: gi < 3 ? gi + 1 : 3 });
+      for (let i = 0; i < 5; i++) {
+        const e = [];
+        for (let j = 0; j < 2; j++) {
+          const p = ps[k % Math.max(ps.length, 1)]; k++;
+          const eid = 'e' + k;
+          setup.entrants.push(p ? { id: eid, player_id: p.id, guest: null, arrive: id === '4' && i === 4 && j === 0 ? 40 : null } : { id: eid, player_id: null, guest: '게스트' + k, arrive: null });
+          e.push(eid);
+        }
+        setup.teams.push({ id: id + 't' + (i + 1), group: id, e, name: null });
+      }
+    });
+    setup.matches = T.groupMatches(setup, { slotMinutes: 15 });
+    const day = new Date(ctx.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    S.tournaments.push({ id: 'ddb2026', name: '송년 뚠뚠배', date: day, venue: '풍덕초 체육관', courts: [1, 2, 3], status: 'published', setup, rev: 1, updated_at: iso() });
+    if (mode !== 'live') return;
+    const t = S.tournaments[0], at = n => new Date(ctx.now() - n * 60e3).toISOString();
+    // 조마다 1번 경기는 끝, 1시드 2번은 1코트 진행 중, 2시드 2번은 2코트 진행 중
+    const done = [['1-', 21, 17], ['2-', 15, 21], ['3-', 21, 19], ['4-', 21, 12]];
+    done.forEach(([g, a, b], i) => {
+      const m = t.setup.matches.filter(x => x.id.startsWith(g)).sort((x, y) => x.no - y.no)[0];
+      if (m) S.live.push({ tournament_id: t.id, match_id: m.id, status: 'done', court: null, played_court: Math.min(i + 1, 3), score_a: a, score_b: b, referee: null, version: 30, started_at: at(40 + i), finished_at: at(20 + i), updated_at: at(20 + i) });
+    });
+    [['1', 1, 14, 11], ['2', 2, 9, 12]].forEach(([g, court, a, b]) => {
+      const m = t.setup.matches.filter(x => x.group === g).sort((x, y) => x.no - y.no)[1];
+      if (m) S.live.push({ tournament_id: t.id, match_id: m.id, status: 'playing', court, played_court: court, score_a: a, score_b: b, referee: null, version: a + b + 1, started_at: at(8), finished_at: null, updated_at: at(1) });
+    });
+    t.status = 'live';
+  }
+
+  return { S, rpc, tables, seed };
+}
+
+module.exports = { create };
