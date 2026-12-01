@@ -1929,7 +1929,13 @@ $ node logic.test.js; node deploy.test.js   (테스트 먼저 FAIL 2건 확인 �
   - t_action 한 함수: start·cancel·edit는 돼장·도우미 / claim은 대회 참가 회원(먼저 맡은 한 명) / point(version이 맞아야, 두 기기 동시 누름 막음)·finish는 그 심판 또는 돼장·도우미. 점수 규칙은 tourney.js와 같게
   - t_live·tournaments Realtime 등록(심판 점수판·빔 화면이 새로고침 없이)
 - remote.js: tournaments·tLive·tSave·tStatus·tAction·watchTourney, 오류 코드 15개. 가짜 서버: tools/mock_tourney.js(같은 규칙, 점수는 tourney.js 그대로) — MOCK_TOURNEY=1 가짜 대회(1~4시드 랍스터·소갈비·양갈비·닭갈비, 공개), MOCK_TOURNEY=live 끝난 경기 4개 + 코트 1·2 진행 중
-- 테스트 먼저 FAIL 확인 → tourney 36(새 19) · logic 159 · deploy 89(새 2) passed. SQL tourney 56 ok(새 파일, 처음엔 'admin_tournament_save 없음'으로 실패), members 43 · signups 49 · roles 27 · pred_quota 12 ok, push·live_action 출력이 바꾸기 전 schema와 같음
+- 테스트 먼저 FAIL 확인 → tourney 36(새 19) · logic 159 · deploy 89(새 2) passed. SQL tourney 61 ok(새 파일, 처음엔 'admin_tournament_save 없음'으로 실패), members 43 · signups 49 · roles 27 · pred_quota 12 ok, push·live_action 출력이 바꾸기 전 schema와 같음
 - 역검증: tourney.js 17개 모두 FAIL(처음엔 다득점 순서·조 순서 2개가 살아남아 테스트 보강). SQL 41개 모두 FAIL(처음엔 핸디 쪽 −1 바닥, 목표 점수 넘는 고침, 초안 대회 진행 상태 정책 3개가 살아남아 테스트 3줄 추가). remote.js 5개 모두 FAIL(인자 이름·순서, 구독 필터, 대회 필터, 오류 코드)
 - 만들면서 잡은 것: t_action에서 `mgr := role in (...)`이 회원 토큰이면 NULL이 돼 `if not mgr`가 안 걸려 회원이 코트에 넣을 수 있었음 → coalesce(…, false). SQL 테스트가 바로 잡음(커밋 전)
-- 운영 SQL: supabase/migrations_2026-12-01b_tourney.sql (SHA-256 9de0df19…baae). 이 변경 전 schema.sql로 만든 로컬 DB에 두 번 적용해도 오류 없고 tourney 56 ok. 새 표·함수만 만들어서 앱 배포와 순서 상관없음. 아직 운영에 안 넣음(김형준 "진행" 뒤)
+- 대회 날 자리 비움: avail_attending이 그날 공개·진행 중인 대회 참가자도 참석으로 봄(다승왕 참석 명단이 아니어도 본인이 늦음·레슨 표시). SQL 테스트 5줄 먼저 FAIL 확인, 역검증 3개 모두 FAIL(처음엔 '날짜 조건 빼기'가 살아남아 '다른 날 대회' 줄 추가)
+- 화면 틀(tourney_app.js): 하단 탭 다섯 번째 자리를 대회 기간(공개된 대회가 30일 안~다음 날)엔 '뚠뚠배'로, 기록은 그동안 내 정보 안 링크로. 안쪽 탭 홈·대진·순위(+도우미 경기 진행, +돼장 관리). 로그인 없이 #tv(빔프로젝터)·#board/코트(전자 점수판). 화면 파일 3개(tourney_admin·view·live.js)와 css 파일 4개를 build.js가 묶음. 화면은 아직 '준비 중' 자리만
+  - 경기 진행 요청 한 곳(TApp.action): 돼장·도우미는 관리 열쇠, 심판은 회원 토큰, point는 지금 version을 실어 보냄, 같은 경기 두 번 동시 요청 막음, stale·claimed면 다시 읽기
+  - Realtime 구독(watchTourney), 안 되면 보고 있는 동안 5초마다 다시 읽기
+  - 테스트 먼저 FAIL 확인 → tapp 12 passed(새 파일). deploy 하단 탭 테스트 2개는 다섯 번째 자리가 바뀌는 요구사항에 맞게 고침. 역검증 11개 모두 FAIL(처음엔 '역할 없는데 남은 관리 열쇠 쓰기', '도우미에게 관리 탭' 2개가 살아남아 보강)
+  - 가짜 서버 Playwright 390px(가짜 회원 p003, MOCK_TOURNEY=live): 하단 탭 홈·참가·다승왕·뚠뚠배·내 정보, 홈 대회 카드, 뚠뚠배 안쪽 탭 홈·대진·순위, 내 정보에 기록 보관소 링크, 로그인 없이 #tv 열림, 페이지 오류 0
+- 운영 SQL: supabase/migrations_2026-12-01b_tourney.sql (SHA-256 5b372d93…2da6). 이 변경 전 schema.sql로 만든 로컬 DB에 두 번 적용해도 오류 없고 tourney 61 ok. 새 표·함수 + avail_attending 확장이라 앱 배포와 순서 상관없음. 아직 운영에 안 넣음(김형준 "진행" 뒤)

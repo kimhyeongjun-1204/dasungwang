@@ -157,7 +157,9 @@ function availApply(d, pid, status, minutes, byAdmin) {
   if (i >= 0) P.availability[i] = row; else P.availability.push(row);
   return until;
 }
-const attending = (d, pid) => { const w = db.state.weeks.find(x => x.date === d); return !!(w && w.attendees && pid in w.attendees); };
+// 다승왕 주 참석 명단 + 그날 공개·진행 중인 대회 참가자 (schema.sql avail_attending)
+const attending = (d, pid) => { const w = db.state.weeks.find(x => x.date === d); return !!(w && w.attendees && pid in w.attendees) ||
+  (TQ.S.tournaments.some(t => t.date === d && ['published', 'live'].includes(t.status) && t.setup.entrants.some(e => e.player_id === pid))); };
 if (process.env.MOCK_AVAIL) JSON.parse(process.env.MOCK_AVAIL).forEach(r => availApply(kstDay(now()), r.player_id, r.status, r.min || 0, !!r.admin));
 // ---- 웹 푸시 (schema.sql push_* 흉내). 띄울 때마다 새 VAPID 키 → 미리보기에서도 이 PC Chrome에 진짜 알림이 옴 (키는 메모리에만)
 const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

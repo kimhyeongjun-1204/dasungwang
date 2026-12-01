@@ -1,5 +1,6 @@
 -- 운영 DB에 한 번 실행: 뚱뚱배 대회 표 3개(tournaments·t_live·t_score_log)와 RPC 3개(admin_tournament_save·admin_tournament_status·t_action)
--- schema.sql 맨 끝 '뚱뚱배 대회' 부분과 같음. 두 번 실행해도 됨(if not exists / create or replace / drop policy if exists). 기존 표·함수는 안 건드림
+-- + 대회 날 자리 비움: avail_attending이 그날 공개된 대회 참가자도 참석으로 봄
+-- schema.sql 맨 끝 '뚱뚱배 대회' 부분과 같음. 두 번 실행해도 됨(if not exists / create or replace / drop policy if exists)
 
 -- ================= 뚱뚱배 대회 (2026-12-01) =================
 -- tournaments: 대회 하나 = 한 줄. setup(jsonb) = 편성 { groups(시드·조), entrants(참가자), teams(고정 페어), matches(대진: id·group·stage·no·a·b·start_a·start_b·target) }
@@ -61,6 +62,16 @@ do $$ begin
     end if;
   end if;
 end $$;
+
+-- 대회 날 자리 비움(늦음·레슨): 그날 공개·진행 중인 대회 참가자도 '참석'으로 봄 (다승왕 주 참석 명단 + 대회 참가자)
+create or replace function public.avail_attending(d date, pid text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.app_state s, jsonb_array_elements(s.state->'weeks') w
+                  where s.id = 1 and w->>'date' = d::text and (w->'attendees') ? pid)
+      or exists (select 1 from public.tournaments t, jsonb_array_elements(t.setup->'entrants') e
+                  where t.date = d and t.status in ('published', 'live') and e->>'player_id' = pid);
+$$;
+revoke all on function public.avail_attending(date, text) from public, anon, authenticated;
 
 -- 편성 모양 검사: 네 목록이 배열, 경기 id 겹침 없음, 경기 팀이 teams에 있음
 create or replace function public.t_setup_ok(s jsonb) returns boolean

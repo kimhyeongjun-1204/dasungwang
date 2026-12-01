@@ -1,0 +1,24 @@
+/* ---- 뚱뚱배 공통 (tourney_app.js): 행사 머리는 포스터 느낌(밤 보라·금빛·전구·리본), 정보는 흰 카드 ---- */
+:root {
+  --tq-night: #2A1631;   /* 포스터 배경 */
+  --tq-plum: #4A2342;
+  --tq-gold: #F2CF7A;    /* 어두운 배경 위 글씨(대비 9:1 이상) */
+  --tq-gold-text: #8A6414; /* 흰 카드 위 작은 금색 글씨(4.6:1) */
+  --tq-paper: #FBF6F3;   /* 정보 영역 배경 */
+  --tq-blue: #0000F4;    /* 점수판 왼쪽 */
+  --tq-red: #E93323;     /* 점수판 오른쪽 */
+  --font-tq: "Jua", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  /* 시드(조) 포인트: 1~4시드 */
+  --tq-g1: #B8403A; --tq-g2: #8E5A2B; --tq-g3: #2E8B57; --tq-g4: #D2648A;
+}
+.tq { display: grid; gap: var(--sp-3); }
+.tq-head { position: relative; overflow: hidden; display: grid; justify-items: center; gap: 2px; padding: 26px 16px 18px; border-radius: 16px; color: #fff; text-align: center;
+  background: radial-gradient(120% 90% at 50% 0%, var(--tq-plum), var(--tq-night) 70%); }
+.tq-lights { position: absolute; left: -10px; right: -10px; top: 6px; height: 14px;
+  background: radial-gradient(circle at 8px 6px, #FFE9A8 0 3px, rgb(255 233 168 / .35) 4px, transparent 6px) 0 0 / 28px 14px repeat-x; opacity: .9; }
+.tq-ribbon { display: inline-block; padding: 2px 14px; border-radius: 4px; background: var(--tq-gold); color: var(--tq-night); font-family: var(--font-tq); font-size: 14px; letter-spacing: 1px; }
+.tq-title { margin: 6px 0 0; font-family: var(--font-tq); font-size: 28px; font-weight: 400; line-height: 1.15; color: var(--tq-gold); word-break: keep-all; }
+.tq-sub { font-size: 13px; color: rgb(255 255 255 / .82); }
+.tq-tabs { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+.tq-homecard { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font: inherit; cursor: pointer; }
+.my-rec { display: flex; justify-content: space-between; width: 100%; font: inherit; text-align: left; cursor: pointer; }

@@ -1201,6 +1201,16 @@ do $$ begin
   end if;
 end $$;
 
+-- 대회 날 자리 비움(늦음·레슨): 그날 공개·진행 중인 대회 참가자도 '참석'으로 봄 (다승왕 주 참석 명단 + 대회 참가자)
+create or replace function public.avail_attending(d date, pid text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.app_state s, jsonb_array_elements(s.state->'weeks') w
+                  where s.id = 1 and w->>'date' = d::text and (w->'attendees') ? pid)
+      or exists (select 1 from public.tournaments t, jsonb_array_elements(t.setup->'entrants') e
+                  where t.date = d and t.status in ('published', 'live') and e->>'player_id' = pid);
+$$;
+revoke all on function public.avail_attending(date, text) from public, anon, authenticated;
+
 -- 편성 모양 검사: 네 목록이 배열, 경기 id 겹침 없음, 경기 팀이 teams에 있음
 create or replace function public.t_setup_ok(s jsonb) returns boolean
 language sql immutable set search_path = public as $$

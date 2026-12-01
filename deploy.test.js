@@ -387,7 +387,9 @@ test('CI: 뚱뚱배 순수 함수 테스트(tourney.test.js)도 통과해야 배
 test('클럽 홈 틀: 하단 탭 홈·참가·다승왕·기록(2026-11-26 참가 추가), 다승왕전 안쪽 탭은 예전처럼 이번 주·순위·예측·내 기록·관리 (2026-11-24, 2026-11-25 사용자 요청으로 내 기록·관리 되돌림)', () => {
   const nav = appSrc.match(/function bottomNav\(\) \{[\s\S]*?\n  \}\n/);
   assert.ok(nav, '하단 탭(bottomNav) 없음');
-  assert.ok(/\[\['home', '홈', [^\]]*\], \['signup', '참가', [^\]]*\], \['week', '다승왕', [^\]]*\], \['records', '기록', [^\]]*\](, \['my', '내 정보', [^\]]*\])?\]/.test(nav[0]), '하단 탭은 홈·참가·다승왕·기록 네 개');
+  // 다섯 번째 자리(fifth)는 평소 기록, 뚱뚱배 대회 기간엔 뚠뚠배 (2026-12-01)
+  assert.ok(/\[\['home', '홈', [^\]]*\], \['signup', '참가', [^\]]*\], \['week', '다승왕', [^\]]*\], fifth(, \['my', '내 정보', [^\]]*\])?\]/.test(nav[0]) &&
+    /var fifth = TApp\.navOn\(todayKST\(\)\) \? \['ddb', TApp\.LABEL, '🏆'\] : \['records', '기록', '🏆'\];/.test(nav[0]), '하단 탭은 홈·참가·다승왕·기록(대회 기간엔 뚠뚠배)');
   assert.ok(!/\['me', '내 기록'/.test(nav[0]) && !/\['admin', '관리'/.test(nav[0]), '내 기록·관리는 하단 탭이 아니라 다승왕 안쪽 탭');
   const hd = appSrc.match(/function header\(\) \{[\s\S]*?\n  \}\n/)[0];
   assert.ok(/\[\['week', '이번 주'\], \['rank', '순위'\], \['plan', '예측'\], \['me', '내 기록'\], \['admin', '관리'\]\]/.test(hd), '다승왕전 안쪽 탭은 이번 주·순위·예측·내 기록·관리');
@@ -834,7 +836,7 @@ test('참가 4가지 (2026-11-27 15:55): 끝난 주는 탭에서 빼기 · 명�
 });
 test('내 정보 탭: 하단 탭 다섯 번째, 달력(운동함·신청·대기)·다가오는 신청·다승왕전 기록 (2026-11-27 김형준)', () => {
   const nav = appSrc.match(/function bottomNav\(\) \{[\s\S]*?\n  \}\n/)[0];
-  assert.ok(/\['records', '기록', [^\]]*\], \['my', '내 정보', [^\]]*\]\]/.test(nav), '하단 탭 끝에 내 정보');
+  assert.ok(/fifth, \['my', '내 정보', [^\]]*\]\]/.test(nav), '하단 탭 끝에 내 정보');
   const v = appSrc.match(/function viewMy\(\) \{[\s\S]*?\n  \}\n/);
   assert.ok(v, 'viewMy 없음');
   assert.ok(/L\.monthGrid\(/.test(v[0]) && /L\.myDays\(/.test(v[0]) && /L\.myDsw\(work, ui\.me\)/.test(v[0]), '달력·내 운동 날·다승왕전 기록');

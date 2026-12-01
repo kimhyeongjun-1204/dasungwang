@@ -115,4 +115,14 @@ select pg_temp.eq('플레이오프 경기 추가 저장은 됨 → rev 3 (공개
 set local role anon;
 select pg_temp.eq('공개 뒤 익명도 대회·진행 상태를 읽음(정책)', $q$select (select count(*) from public.tournaments where id = 't1')::text || '/' || (select count(*) from public.t_live where tournament_id = 't1')::text$q$, '1/2');
 reset role;
+-- 대회 날 자리 비움: 그날 공개된 대회 참가자도 본인이 늦음·레슨 표시 가능(다승왕 참석 명단이 아니어도)
+update public.tournaments set date = (now() at time zone 'Asia/Seoul')::date where id = 't1';
+select pg_temp.eq('대회 참가자는 대회 날 늦음 표시 가능', $q$select (public.set_availability((now() at time zone 'Asia/Seoul')::date, 'p1', 'late', 0) is null)::text$q$, 'true');
+select pg_temp.eq('표시가 들어감', $q$select status from public.availability where player_id = 'p1' and week_date = (now() at time zone 'Asia/Seoul')::date$q$, 'late');
+select pg_temp.eq('대회에 없는 회원은 not_attending', $q$select public.set_availability((now() at time zone 'Asia/Seoul')::date, 'x', 'late', 0)::text$q$, 'ERR not_attending');
+update public.tournaments set date = (now() at time zone 'Asia/Seoul')::date + 1 where id = 't1';
+select pg_temp.eq('다른 날 대회 참가자는 오늘 안 됨', $q$select public.set_availability((now() at time zone 'Asia/Seoul')::date, 'p3', 'late', 0)::text$q$, 'ERR not_attending');
+update public.tournaments set date = (now() at time zone 'Asia/Seoul')::date where id = 't1';
+update public.tournaments set status = 'draft' where id = 't1';
+select pg_temp.eq('초안 대회 참가자는 안 됨', $q$select public.set_availability((now() at time zone 'Asia/Seoul')::date, 'p3', 'late', 0)::text$q$, 'ERR not_attending');
 rollback;

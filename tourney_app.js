@@ -1,0 +1,211 @@
+// 뚱뚱배 화면 틀 (2026-12-01) — app.js와 화면 파일(tourney_admin.js / tourney_view.js / tourney_live.js) 사이를 잇는 곳
+// 데이터(대회 목록·진행 상태·자리 비움)를 읽고, 화면 이름 → 그리는 함수, 'tl-…' 동작 → 처리 함수를 등록받아 부름
+// 화면 파일은 TApp.view / TApp.act / TApp.input 으로만 붙고, app.js 안쪽 변수는 TApp.ctx(app.js가 넘겨줌)로만 씀
+var TApp = (function () {
+  'use strict';
+  var LABEL = '뚠뚠배';
+  var VKEY = 'ddw-tview';
+  var st = {
+    list: null,      // 공개된 대회(돼장은 초안 포함 못 봄 — 초안은 관리 화면이 따로 들고 있음)
+    tid: null,       // 보고 있는 대회 id
+    live: {},        // match_id → t_live 줄
+    away: {},        // player_id → { status, until(ms) } (대회 날 자리 비움)
+    loading: false, err: '', at: 0,
+    watch: null, poll: null,
+    view: null,      // 'home' | 'bracket' | 'standings' | 'progress' | 'score' | 'ref' | 'admin'
+    ref: null,       // 심판 점수판으로 연 경기 id
+    busy: {},        // 진행 중인 서버 요청(경기 id → true): 같은 버튼 두 번 눌림 막기
+  };
+  var views = {}, acts = {}, inputs = [], ctx = null;
+
+  // ---- 등록 ----
+  function init(c) { ctx = c; try { st.view = c.ls.get(VKEY) || null; } catch (e) { } }
+  function view(name, fn) { views[name] = fn; }
+  function act(name, fn) { if (!/^tl?-/.test(name)) throw new Error('뚱뚱배 동작 이름은 t- 로 시작: ' + name); acts[name] = fn; }
+  function input(fn) { inputs.push(fn); }
+
+  // ---- 데이터 ----
+  function cur() { return (st.list || []).filter(function (t) { return t.id === st.tid; })[0] || null; }
+  function liveMap(rows) {
+    var m = {};
+    (rows || []).forEach(function (r) {
+      m[r.match_id] = { status: r.status, court: r.court, score_a: r.score_a, score_b: r.score_b, referee: r.referee || null, version: r.version,
+        started_at: r.started_at ? Date.parse(r.started_at) : null, finished_at: r.finished_at ? Date.parse(r.finished_at) : null };
+    });
+    return m;
+  }
+  function awayMap(rows) {
+    var m = {};
+    (rows || []).forEach(function (r) { m[r.player_id] = { status: r.status, until: r.until ? Date.parse(r.until) : null }; });
+    return m;
+  }
+  // 오늘 기준으로 보여 줄 대회: 오늘 이후 가장 가까운 것, 없으면 가장 최근 것
+  function pick(list, today) {
+    var up = list.filter(function (t) { return t.date >= today; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    return up[0] || list.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0] || null;
+  }
+  function load() {
+    if (!ctx) return Promise.resolve();
+    var R = ctx.remote();
+    st.loading = true; st.err = '';
+    return R.tournaments().then(function (list) {
+      st.list = list || [];
+      if (!cur()) { var p = pick(st.list, ctx.today()); st.tid = p ? p.id : null; }
+      var t = cur();
+      if (!t) return null;
+      watch(t.id);
+      return Promise.all([R.tLive(t.id), R.availability(t.date).catch(function () { return []; })]).then(function (x) {
+        st.live = liveMap(x[0]); st.away = awayMap(x[1]);
+      });
+    }).then(function () { st.loading = false; st.at = Date.now(); ctx.render(); }, function (e) {
+      st.loading = false; st.err = '대회 정보를 불러오지 못했어요.'; if (window.console) console.error(e); ctx.render();
+    });
+  }
+  function refreshLive() {
+    var t = cur(); if (!t || !ctx) return Promise.resolve();
+    var R = ctx.remote();
+    return Promise.all([R.tLive(t.id), R.availability(t.date).catch(function () { return null; })]).then(function (x) {
+      st.live = liveMap(x[0]); if (x[1]) st.away = awayMap(x[1]); st.at = Date.now(); ctx.render();
+    }, function () { });
+  }
+  // Realtime이 되면 바뀔 때마다, 안 되면(가짜 서버 등) 보고 있는 동안 5초마다 다시 읽음
+  function watch(tid) {
+    if (st.watch && st.watch.tid === tid) return;
+    stopWatch();
+    var w = ctx.remote().watchTourney(tid, function (table) { if (table === 'tournaments') load(); else refreshLive(); });
+    st.watch = { tid: tid, w: w };
+    st.poll = setInterval(function () {
+      if (document.visibilityState !== 'visible' || (st.watch && st.watch.w.live())) return;
+      if (ctx.ui.tab === 'ddb' || standalone()) refreshLive();
+    }, 5000);
+  }
+  function stopWatch() { if (st.watch) st.watch.w.stop(); st.watch = null; if (st.poll) clearInterval(st.poll); st.poll = null; }
+
+  // ---- 누가 ----
+  function isAdmin() { return !!(ctx && ctx.ui.admin); }
+  function isStaff() { return !!(ctx && (ctx.ui.admin || ctx.ui.op)); }
+  function me() { return ctx ? ctx.ui.me : null; }
+  // 이 대회 참가자인가 (심판 점수판을 열 수 있는 사람)
+  function isEntrant(t, pid) { return !!(t && pid && (t.setup.entrants || []).some(function (e) { return e.player_id === pid; })); }
+
+  // ---- 경기 진행 요청 (t_action) ----
+  var ERR = {
+    unauthorized: '권한이 없어요. 다시 로그인해 주세요.', not_open: '대회가 아직 공개 전이거나 끝났어요.', no_match: '없는 경기예요.', bad_action: '할 수 없는 동작이에요.',
+    already_started: '이미 코트에 들어간 경기예요.', bad_court: '없는 코트예요.', court_busy: '그 코트는 경기 중이에요.', player_busy: '다른 코트에서 뛰는 중인 선수가 있어요.',
+    not_entrant: '대회 참가자만 심판을 맡을 수 있어요.', claimed: '다른 사람이 이미 심판을 맡았어요. 보기만 할 수 있어요.', not_referee: '이 경기 심판만 점수를 누를 수 있어요.',
+    stale: '다른 기기에서 먼저 눌렀어요. 최신 점수로 바꿨어요.', bad_side: '잘못된 쪽이에요.', bad_delta: '잘못된 점수예요.', not_playing: '진행 중인 경기가 아니에요.',
+    not_done: '끝난 경기만 점수를 고칠 수 있어요.', bad_score: '점수가 규칙에 안 맞아요. 한쪽만 목표 점수여야 해요.', conflict: '다른 곳에서 먼저 저장했어요. 다시 불러와 주세요.',
+    bad_setup: '대회 편성 모양이 잘못됐어요.', match_in_play: '진행 중이거나 끝난 경기는 빼거나 팀을 바꿀 수 없어요.', no_tournament: '없는 대회예요.', bad_input: '대회 이름·날짜를 확인해 주세요.',
+    bad_status: '할 수 없는 상태예요.', network: '인터넷 연결을 확인해 주세요.',
+  };
+  function errText(e) { return ERR[e && e.code] || '저장하지 못했어요.'; }
+  // action: start(court) · cancel · edit(a,b) — 돼장·도우미 관리 열쇠 / claim · point(side, delta) · finish — 심판은 회원 토큰, 돼장·도우미는 관리 열쇠
+  function action(name, matchId, o) {
+    var t = cur(); if (!t || !ctx) return Promise.reject({ code: 'no_tournament' });
+    if (st.busy[matchId]) return Promise.reject({ code: 'busy' });
+    o = o || {};
+    var staff = isStaff() && ctx.token();
+    var tok = staff ? ctx.token() : ctx.member().token;
+    if (name === 'point') o.version = (st.live[matchId] || {}).version;
+    st.busy[matchId] = true;
+    return ctx.remote().tAction(tok, t.id, matchId, name, o).then(function (row) {
+      delete st.busy[matchId];
+      if (row) st.live[matchId] = liveMap([row])[matchId]; else delete st.live[matchId];
+      ctx.render();
+      return row;
+    }, function (e) {
+      delete st.busy[matchId];
+      if (e && e.code === 'unauthorized' && staff) ctx.adminExpired();
+      if (e && (e.code === 'stale' || e.code === 'claimed' || e.code === 'already_started' || e.code === 'not_playing')) refreshLive();
+      ctx.toast(errText(e));
+      throw e;
+    });
+  }
+
+  // ---- 화면 ----
+  // 하단 탭에 '뚠뚠배'를 띄울 때: 공개된 대회가 오늘부터 30일 안이거나 어제였을 때 (기록 자리를 잠시 빌림)
+  function navOn(today) {
+    return (st.list || []).some(function (t) {
+      var d0 = addDays(today, -1), d1 = addDays(today, 30);
+      return t.date >= d0 && t.date <= d1;
+    });
+  }
+  function addDays(d, n) { var x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+  function tabs() {
+    var out = [['home', '홈'], ['bracket', '대진'], ['standings', '순위']];
+    if (isStaff()) out.push(['progress', '경기 진행']);
+    if (isAdmin()) out.push(['admin', '관리']);
+    return out;
+  }
+  function curView() {
+    var ok = tabs().map(function (x) { return x[0]; }).concat(st.ref ? ['ref'] : [], isStaff() ? ['score'] : []);
+    var v = st.view;
+    if (!v || ok.indexOf(v) < 0) v = !cur() && isAdmin() ? 'admin' : 'home';
+    return v;
+  }
+  function go(v) { st.view = v; try { ctx.ls.set(VKEY, v); } catch (e) { } ctx.render(); window.scrollTo(0, 0); }
+  function stub(name) { return '<section class="card empty"><b>' + name + ' 화면 준비 중</b></section>'; }
+  function call(name) {
+    try { return views[name] ? views[name](ctx, st) : stub(name); }
+    catch (e) { if (window.console) console.error(e); return '<section class="card empty"><b>화면을 그리다 오류가 났어요.</b><span class="small muted">' + ctx.esc(e.message) + '</span></section>'; }
+  }
+  // 하단 탭 '뚠뚠배' 화면 전체
+  function page() {
+    if (!st.list && !st.loading) load();
+    var v = curView();
+    if (v === 'ref') return call('ref');   // 심판 점수판은 화면 전체
+    var t = cur(), esc = ctx.esc;
+    var head = '<header class="tq-head"><span class="tq-lights" aria-hidden="true"></span><span class="tq-ribbon">' + LABEL + '</span>' +
+      (t ? '<h1 class="tq-title">' + esc(t.name) + '</h1><span class="tq-sub">' + esc(ctx.md(t.date)) + (t.venue ? ' · ' + esc(t.venue) : '') + '</span>'
+        : '<h1 class="tq-title">' + (st.loading ? '불러오는 중…' : '열린 대회가 없어요') + '</h1>') + '</header>';
+    var nav = t || isAdmin() ? '<nav class="tabs tq-tabs" role="tablist">' + tabs().map(function (x) {
+      return '<button role="tab" data-act="t-go" data-v="' + x[0] + '" aria-selected="' + (v === x[0]) + '">' + x[1] + '</button>';
+    }).join('') + '</nav>' : '';
+    var body = st.err ? '<section class="card empty"><b>' + esc(st.err) + '</b><button class="btn" data-act="t-reload">다시 불러오기</button></section>'
+      : !t && v !== 'admin' ? '<section class="card empty"><b>' + (st.loading ? '불러오는 중…' : '공개된 대회가 아직 없어요.') + '</b></section>'
+      : call(v);
+    return '<div class="tq">' + head + nav + body + '</div>';
+  }
+  // 홈 맨 위 대회 카드 (화면 파일이 homeCard를 등록하면 그것, 아니면 기본)
+  function homeCard() {
+    if (!st.list && !st.loading) load();
+    if (views.homeCard) return call('homeCard');
+    var t = cur(); if (!t || !navOn(ctx.today())) return '';
+    return '<button class="card tq-homecard" data-act="tab" data-v="ddb"><b>' + ctx.esc(t.name) + '</b> <span class="small muted">' + ctx.md(t.date) + ' ›</span></button>';
+  }
+  // 로그인 없이 여는 화면: #tv (빔프로젝터), #board/2 (코트 2 전자 점수판). 공개 데이터만 읽음
+  function standalone() {
+    var h = String(location.hash || '');
+    var m = /^#(tv|board)(?:\/(\d+))?$/.exec(h);
+    return m ? { kind: m[1], court: m[2] ? +m[2] : null } : null;
+  }
+  function standalonePage() {
+    var s = standalone();
+    if (!st.list && !st.loading) load();
+    if (!cur()) return '<main><section class="card empty"><b>' + (st.loading || !st.list ? '불러오는 중…' : '공개된 대회가 없어요.') + '</b></section></main>';
+    return call(s.kind);   // 'tv' | 'board' (ctx, st) — st.board.court는 s.court
+  }
+
+  // ---- app.js가 넘겨주는 이벤트 ----
+  function onAct(name, el, ev) {
+    if (name === 't-go') { go(el.getAttribute('data-v')); return true; }
+    if (name === 't-reload') { load(); return true; }
+    if (name === 't-pick') { st.tid = el.getAttribute('data-v'); st.live = {}; st.away = {}; load(); return true; }
+    if (name === 't-ref') { st.ref = el.getAttribute('data-m'); go('ref'); return true; }
+    if (name === 't-ref-close') { st.ref = null; go(st.back || 'home'); return true; }
+    var f = acts[name];
+    if (!f) return false;
+    f(el, ev, ctx, st);
+    return true;
+  }
+  function onInput(ev) { inputs.forEach(function (f) { f(ev, ctx, st); }); }
+
+  return {
+    LABEL: LABEL, st: st, init: init, view: view, act: act, input: input,
+    load: load, refreshLive: refreshLive, cur: cur, liveMap: liveMap, awayMap: awayMap, pick: pick,
+    isAdmin: isAdmin, isStaff: isStaff, me: me, isEntrant: isEntrant, action: action, errText: errText, ERR: ERR,
+    navOn: navOn, page: page, homeCard: homeCard, go: go, standalone: standalone, standalonePage: standalonePage,
+    onAct: onAct, onInput: onInput, ctx: function () { return ctx; },
+  };
+})();
+if (typeof module !== 'undefined') module.exports = TApp;
