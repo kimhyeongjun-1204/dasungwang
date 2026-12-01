@@ -191,6 +191,8 @@ var TApp = (function () {
     if (name === 't-go') { go(el.getAttribute('data-v')); return true; }
     if (name === 't-reload') { load(); return true; }
     if (name === 't-pick') { st.tid = el.getAttribute('data-v'); st.live = {}; st.away = {}; load(); return true; }
+    // 돼장 관리 화면 버튼: 공개된 대회가 없어 하단 탭에 뚠뚠배가 없을 때도 들어가는 길
+    if (name === 't-admin') { ctx.ui.tab = 'ddb'; go('admin'); return true; }
     if (name === 't-ref') { st.ref = el.getAttribute('data-m'); go('ref'); return true; }
     if (name === 't-ref-close') { st.ref = null; go(st.back || 'home'); return true; }
     var f = acts[name];

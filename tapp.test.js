@@ -149,6 +149,18 @@ test('동작 등록: t- 로 시작해야 하고, onAct가 등록된 함수를 (e
   assert.strictEqual(T.st.view, 'bracket');
   reset(T);
 });
+test('t-admin: 어디서 눌러도 뚠뚠배 탭의 관리 화면으로(공개된 대회가 없어도 돼장이 들어갈 길)', () => {
+  const T = need(); reset(T); const c = fakeCtx({ ui: { tab: 'admin', admin: true } }); T.init(c);
+  assert.strictEqual(T.onAct('t-admin', { getAttribute: () => null }, {}), true);
+  assert.strictEqual(c.ui.tab, 'ddb'); assert.strictEqual(T.st.view, 'admin');
+  reset(T);
+});
+test('app.js 관리 화면(돼장)에 뚠뚠배 대회 관리 버튼', () => {
+  const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  const va = app.slice(app.indexOf('function viewAdmin() {'), app.indexOf('function viewShift('));
+  const i = va.indexOf("if (!ui.admin) return"), j = va.indexOf('data-act="t-admin"');
+  assert.ok(j > i && i > 0, '돼장 확인 뒤에 버튼');
+});
 test('로그인 없이 여는 화면: #tv, #board/2 만', () => {
   const T = need();
   location.hash = '#tv'; assert.deepStrictEqual(T.standalone(), { kind: 'tv', court: null });

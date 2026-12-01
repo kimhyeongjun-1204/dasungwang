@@ -1615,6 +1615,7 @@
       [['plan', '참석·편성'], ['members', '회원'], ['seeds', '실력 순위'], ['pred', '예측'], ['settings', '설정']].map(function (s) {
         return '<button data-act="sec" data-v="' + s[0] + '" aria-pressed="' + (ui.sec === s[0]) + '">' + s[1] + '</button>';
       }).join('') + '</div></div>';
+    out += '<button class="card my-rec" data-act="t-admin">🏆 ' + TApp.LABEL + ' 대회 관리 <span class="muted">만들기·명단·시드·대진·공개 ›</span></button>';
     if (ui.sec === 'members') return out + viewMembers();
     if (ui.sec === 'seeds') return out + viewSeeds();
     if (ui.sec === 'settings') return out + viewSettings();
