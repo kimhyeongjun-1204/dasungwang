@@ -212,6 +212,19 @@ test('리뷰 반영: 점수판을 열 때 지금 화면을 기억했다가 닫�
   assert.strictEqual(T.st.view, 'bracket');
   reset(T);
 });
+test('12/1 김형준: 머리는 포스터 그림(연하게) + 대회 이름은 화면 읽기용, 날짜·장소 줄. 아래 돼지 그림은 대회 홈에만', () => {
+  const T = need(); reset(T); const c = fakeCtx(); T.init(c);
+  T.st.list = [TOUR('t1', '2026-12-18')]; T.st.tid = 't1';
+  T.st.view = 'home';
+  let html = T.page();
+  assert.ok(/<header class="tq-head art"/.test(html), '포스터 그림 머리');
+  assert.ok(/<h1 class="tq-sr">송년 t1<\/h1>/.test(html), '대회 이름은 화면 읽기용으로 남김');
+  assert.ok(/class="tq-when">12\/18 · 풍덕초</.test(html), '날짜·장소');
+  assert.ok(/class="tq-foot"/.test(html), '대회 홈 아래 돼지 그림');
+  T.st.view = 'standings';
+  assert.ok(!/class="tq-foot"/.test(T.page()), '순위·대진은 장식 없이');
+  reset(T);
+});
 test('로그인 없이 여는 화면: #tv, #board/2 만', () => {
   const T = need();
   location.hash = '#tv'; assert.deepStrictEqual(T.standalone(), { kind: 'tv', court: null });

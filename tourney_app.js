@@ -169,16 +169,20 @@ var TApp = (function () {
     var v = curView();
     if (v === 'ref') return call('ref');   // 심판 점수판은 화면 전체
     var t = cur(), esc = ctx.esc;
-    var head = '<header class="tq-head"><span class="tq-flags" aria-hidden="true"></span><span class="tq-lights" aria-hidden="true"></span><span class="tq-pig" aria-hidden="true"></span><span class="tq-ribbon">' + LABEL + '</span>' +
-      (t ? '<h1 class="tq-title">' + esc(t.name) + '</h1><span class="tq-sub">' + esc(ctx.md(t.date)) + (t.venue ? ' · ' + esc(t.venue) : '') + '</span>'
-        : '<h1 class="tq-title">' + (st.loading ? '불러오는 중…' : '열린 대회가 없어요') + '</h1>') + '</header>';
+    // 12/1 김형준: 머리는 포스터 그림 그대로(연하게) — 제목·리본·깃발·전구가 그림 안에 있음. 대회 이름은 화면 읽기용으로만
+    var head = t ? '<header class="tq-head art"><h1 class="tq-sr">' + esc(t.name) + '</h1><div class="tq-art" aria-hidden="true"><span class="tq-pig"></span></div>' +
+        '<span class="tq-when">' + esc(ctx.md(t.date)) + (t.venue ? ' · ' + esc(t.venue) : '') + '</span></header>'
+      : '<header class="tq-head"><span class="tq-flags" aria-hidden="true"></span><span class="tq-lights" aria-hidden="true"></span><span class="tq-ribbon">' + LABEL + '</span>' +
+        '<h1 class="tq-title">' + (st.loading ? '불러오는 중…' : '열린 대회가 없어요') + '</h1></header>';
     var nav = t || isAdmin() ? '<nav class="tabs tq-tabs" role="tablist">' + tabs().map(function (x) {
       return '<button role="tab" data-act="t-go" data-v="' + x[0] + '" aria-selected="' + (v === x[0]) + '">' + x[1] + '</button>';
     }).join('') + '</nav>' : '';
     var body = st.err ? '<section class="card empty"><b>' + esc(st.err) + '</b><button class="btn" data-act="t-reload">다시 불러오기</button></section>'
       : !t && v !== 'admin' ? '<section class="card empty"><b>' + (st.loading ? '불러오는 중…' : '공개된 대회가 아직 없어요.') + '</b></section>'
       : call(v);
-    return '<div class="tq">' + head + nav + body + '</div>';
+    // 아래 포스터 돼지들: 대회 홈에만(대진·순위·진행은 장식 없이)
+    var foot = t && v === 'home' ? '<div class="tq-foot" aria-hidden="true"><span>라뚱 송년의 밤, 함께해요!</span></div>' : '';
+    return '<div class="tq">' + head + nav + body + foot + '</div>';
   }
   // 홈 맨 위 대회 카드 (화면 파일이 homeCard를 등록하면 그것, 아니면 기본)
   function homeCard() {
