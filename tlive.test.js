@@ -535,4 +535,43 @@ test('경기 진행 화면: 심판 없는 코트·바로 가능·추천에 "심�
   const cref = TL.views.progress(c2, TA.st).match(/class="tl-cref[^"]*">([\s\S]*?)<\/p>/);
   assert.ok(cref && cref[1].includes(want), cref && cref[1]);
 });
+test('리뷰 반영: 빔 순위도 돼장 추첨(lots)을 반영 — 회원 순위 화면과 같게', () => {
+  const t = TOUR(); const g = t.setup.groups[0];
+  // 1시드 세 팀이 서로 한 번씩 21:19로 이김 → 완전 동률, 추첨 1t3 > 1t1 > 1t2
+  const live = { '1-1': { status: 'done', score_a: 21, score_b: 19, finished_at: 1 }, '1-2': { status: 'done', score_a: 19, score_b: 21, finished_at: 2 }, '1-3': { status: 'done', score_a: 21, score_b: 19, finished_at: 3 } };
+  g.lots = ['1t3', '1t1', '1t2'];
+  const rows = need('tvModel')(t, live).groups[0].rows;
+  assert.deepStrictEqual(rows.map(r => r.team + ':' + r.rank), ['1t3:1', '1t1:2', '1t2:3']);
+});
+test('리뷰 반영: 도착 전 사람은 지금 못 함 이유에 "도착 전(18:10)"', () => {
+  const f = need('whyLines');
+  const at = Date.parse('2026-12-18T18:10:00+09:00');
+  assert.deepStrictEqual(f({ why: [{ kind: 'arrive', entrant: 'e5', at }] }, mkSetup(), PM), [PM.p5.name + ' 도착 전(18:10)']);
+});
+test('리뷰 반영: 경기 진행은 대회 시작(17:30) 기준 도착 시각을 봄', () => {
+  const live = {};
+  const c = open({ ui: { op: true }, token: 'op', live, away: {} });
+  TA.st.list[0].setup.entrants.find(e => e.id === 'e1').arrive = 120;   // 19:30 도착, 지금(NOW)은 19:00
+  const html = TL.views.progress(c, TA.st);
+  assert.ok(html.includes(PM.p1.name + ' 도착 전(19:30)'), '1t1 경기는 지금 못 함');
+});
+test('리뷰 반영: 심판 놓기 — 내가 심판이면 "심판 놓기", 돼장·도우미는 심판이 있으면 "심판 비우기"', () => {
+  let c = open({ ui: { me: 'p3' } });   // 1-1 심판 p3
+  TA.st.ref = '1-1';
+  let html = TL.views.ref(c, TA.st);
+  assert.ok(/data-act="t-l-release" data-m="1-1"[^>]*>심판 놓기</.test(html), '내가 심판');
+  c = open({ ui: { op: true, me: 'p9' }, token: 'op' }); TA.st.ref = '1-1';
+  html = TL.views.ref(c, TA.st);
+  assert.ok(/data-act="t-l-release" data-m="1-1"[^>]*>심판 비우기</.test(html), '도우미');
+  c = open({ ui: { me: 'p1' } }); TA.st.ref = '1-1';
+  assert.ok(!/t-l-release/.test(TL.views.ref(c, TA.st)), '남이 심판인 경기를 보는 회원은 X');
+});
+test('리뷰 반영: 심판 놓기 누르면 release 요청', async () => {
+  const c = open({ ui: { me: 'p3' }, row: (mid, act) => ({ match_id: mid, status: 'playing', court: 1, score_a: 21, score_b: 15, referee: null, version: 38 }) });
+  TA.st.ref = '1-1';
+  TA.onAct('t-l-release', el({ 'data-m': '1-1' }), {});
+  await tick(); await tick();
+  assert.deepStrictEqual(c.calls.filter(x => x[0] === 'tAction').map(x => x[4]), ['release']);
+  assert.strictEqual(TA.st.live['1-1'].referee, null);
+});
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });

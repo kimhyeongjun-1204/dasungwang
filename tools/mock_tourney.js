@@ -34,7 +34,11 @@ function create(ctx) {
       if (cur.rev !== a.p_expected_rev) return ctx.fail(res, 'conflict');
       const inPlay = S.live.filter(l => l.tournament_id === cur.id).some(l => {
         const o = cur.setup.matches.find(m => m.id === l.match_id), n = a.p_setup.matches.find(m => m.id === l.match_id);
-        return !o || !n || o.a !== n.a || o.b !== n.b;
+        if (!o || !n || o.a !== n.a || o.b !== n.b) return true;
+        if (o.target !== n.target || o.start_a !== n.start_a || o.start_b !== n.start_b) return true;
+        // 두 팀의 사람(e)도 그대로여야 (schema.sql과 같게)
+        const te = (setup, id) => JSON.stringify(((setup.teams || []).find(t => t.id === id) || {}).e);
+        return [o.a, o.b].some(id => te(cur.setup, id) !== te(a.p_setup, id));
       });
       if (inPlay) return ctx.fail(res, 'match_in_play');
       Object.assign(cur, { name: a.p_name, date: a.p_date, venue: a.p_venue || null, courts: a.p_courts || cur.courts, setup: a.p_setup, rev: cur.rev + 1, updated_at: iso() });
@@ -44,13 +48,14 @@ function create(ctx) {
       if (ctx.roleOf(a.token) !== 'admin') return ctx.fail(res, 'unauthorized');
       if (!['draft', 'published', 'live', 'done'].includes(a.p_status)) return ctx.fail(res, 'bad_status');
       const t = tour(a.p_id); if (!t) return ctx.fail(res, 'no_tournament');
+      if (a.p_status === 'draft' && S.live.some(l => l.tournament_id === t.id)) return ctx.fail(res, 'match_in_play');
       t.status = a.p_status; t.updated_at = iso(); ctx.send(res, 200, JSON.stringify(a.p_status));
     },
     t_action: (a, res) => {
       const role = ctx.roleOf(a.token), mgr = role === 'admin' || role === 'operator';
       const pid = ctx.memberOf(a.token) || (role ? ctx.staffPid(a.token) : null);
       if (!mgr && !pid) return ctx.fail(res, 'unauthorized');
-      if (!['start', 'cancel', 'edit', 'claim', 'point', 'finish'].includes(a.p_action)) return ctx.fail(res, 'bad_action');
+      if (!['start', 'cancel', 'edit', 'claim', 'release', 'point', 'finish'].includes(a.p_action)) return ctx.fail(res, 'bad_action');
       const t = tour(a.p_tid); if (!t) return ctx.fail(res, 'no_tournament');
       if (!['published', 'live'].includes(t.status)) return ctx.fail(res, 'not_open');
       const m = t.setup.matches.find(x => x.id === a.p_match); if (!m) return ctx.fail(res, 'no_match');
@@ -95,6 +100,7 @@ function create(ctx) {
         return ok();
       }
       if (!mgr && (l.referee || '') !== pid) return ctx.fail(res, 'not_referee');
+      if (a.p_action === 'release') { Object.assign(l, { referee: null, version: l.version + 1, updated_at: iso() }); return ok(); }
       if (a.p_action === 'point') {
         if (a.p_side !== 'a' && a.p_side !== 'b') return ctx.fail(res, 'bad_side');
         if (a.p_delta !== 1 && a.p_delta !== -1) return ctx.fail(res, 'bad_delta');

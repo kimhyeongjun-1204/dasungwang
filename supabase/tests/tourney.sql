@@ -125,4 +125,17 @@ select pg_temp.eq('다른 날 대회 참가자는 오늘 안 됨', $q$select pub
 update public.tournaments set date = (now() at time zone 'Asia/Seoul')::date where id = 't1';
 update public.tournaments set status = 'draft' where id = 't1';
 select pg_temp.eq('초안 대회 참가자는 안 됨', $q$select public.set_availability((now() at time zone 'Asia/Seoul')::date, 'p3', 'late', 0)::text$q$, 'ERR not_attending');
+-- 리뷰 반영(12/1): 심판 놓기 · 진행 중 대회 초안으로 못 돌림 · 진행 중 경기 팀원·점수 규칙 변경 거부 · 경기 0개 저장 · DELETE Realtime
+update public.tournaments set status = 'live' where id = 't1';
+select pg_temp.eq('참가자 p3이 m2 심판', $q$select pg_temp.act('p3', 'm2', 'claim')::jsonb->>'referee'$q$, 'p3');
+select pg_temp.eq('심판 아닌 회원은 놓기 못 함', $q$select pg_temp.act('p1', 'm2', 'release')$q$, 'ERR not_referee');
+select pg_temp.eq('심판 본인이 놓기 → 심판 비움', $q$select coalesce(pg_temp.act('p3', 'm2', 'release')::jsonb->>'referee', 'none')$q$, 'none');
+select pg_temp.eq('다른 참가자가 이어서 맡음', $q$select pg_temp.act('p1', 'm2', 'claim')::jsonb->>'referee'$q$, 'p1');
+select pg_temp.eq('도우미가 심판 비우기', $q$select coalesce(pg_temp.act('op', 'm2', 'release')::jsonb->>'referee', 'none')$q$, 'none');
+select pg_temp.eq('진행·끝난 경기가 있는 대회는 초안으로 못 돌림', $q$select public.admin_tournament_status(pg_temp.t('adm'), 't1', 'draft')::text$q$, 'ERR match_in_play');
+select pg_temp.eq('진행 중 m2 팀원 바꿔 저장 → 거부', $q$select public.admin_tournament_save(pg_temp.t('adm'), 't1', '송년 뚠뚠배', '2099-12-18', '풍덕초', array[1,2,3], jsonb_set((select s from setup1), '{teams,3,e}', '["g1","e1"]'), 3)::text$q$, 'ERR match_in_play');
+select pg_temp.eq('끝난 m1 목표 점수 바꿔 저장 → 거부', $q$select public.admin_tournament_save(pg_temp.t('adm'), 't1', '송년 뚠뚠배', '2099-12-18', '풍덕초', array[1,2,3], jsonb_set((select s from setup1), '{matches,0,target}', '11'), 3)::text$q$, 'ERR match_in_play');
+select pg_temp.eq('진행 중 m2 시작 점수 바꿔 저장 → 거부', $q$select public.admin_tournament_save(pg_temp.t('adm'), 't1', '송년 뚠뚠배', '2099-12-18', '풍덕초', array[1,2,3], jsonb_set((select s from setup1), '{matches,1,start_a}', '0'), 3)::text$q$, 'ERR match_in_play');
+select pg_temp.eq('대진 만들기 전(경기 0개) 저장은 됨', $q$select public.admin_tournament_save(pg_temp.t('adm'), 't5', 'x', '2099-01-01', null, array[1], (select s - 'matches' || '{"matches":[]}'::jsonb from setup1), 0)::text$q$, '1');
+select pg_temp.eq('코트에서 빼기(DELETE)도 Realtime 필터에 걸리게 replica identity full', $q$select relreplident::text from pg_class where oid = 'public.t_live'::regclass$q$, 'f');
 rollback;

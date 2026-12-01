@@ -1184,6 +1184,8 @@ create table if not exists public.t_score_log (
 alter table public.tournaments enable row level security;
 alter table public.t_live enable row level security;
 alter table public.t_score_log enable row level security;
+-- 코트에서 빼기(DELETE)도 tournament_id 필터 Realtime으로 가게 (Supabase: replica identity full이 아니면 DELETE는 필터 못 함)
+alter table public.t_live replica identity full;
 revoke all on public.tournaments, public.t_live, public.t_score_log from anon, authenticated;
 grant select on public.tournaments, public.t_live to anon, authenticated;
 drop policy if exists tournaments_read on public.tournaments;
@@ -1217,7 +1219,7 @@ language sql immutable set search_path = public as $$
   select jsonb_typeof(s) = 'object'
      and jsonb_typeof(s->'groups') = 'array' and jsonb_typeof(s->'entrants') = 'array'
      and jsonb_typeof(s->'teams') = 'array' and jsonb_typeof(s->'matches') = 'array'
-     and (select count(*) = count(distinct m->>'id') and bool_and(coalesce(m->>'id', '') <> '') from jsonb_array_elements(s->'matches') m)
+     and (select count(*) = count(distinct m->>'id') and coalesce(bool_and(coalesce(m->>'id', '') <> ''), true) from jsonb_array_elements(s->'matches') m)
      and not exists (select 1 from jsonb_array_elements(s->'matches') m
                       where not exists (select 1 from jsonb_array_elements(s->'teams') t where t->>'id' = m->>'a')
                          or not exists (select 1 from jsonb_array_elements(s->'teams') t where t->>'id' = m->>'b'));
@@ -1231,6 +1233,7 @@ begin
   if not public.admin_check(token) then raise exception 'unauthorized'; end if;
   if p_id is null or p_id !~ '^[A-Za-z0-9_-]{1,40}$' or p_name is null or p_date is null then raise exception 'bad_input'; end if;
   if not public.t_setup_ok(p_setup) then raise exception 'bad_setup'; end if;
+  perform pg_advisory_xact_lock(hashtext('t_live:' || p_id));   -- t_action(start)과 같은 잠금: 저장과 코트 넣기가 겹치지 않게
   select rev into cur from public.tournaments where id = p_id for update;
   if cur is null then
     if coalesce(p_expected_rev, -1) <> 0 then raise exception 'conflict'; end if;
@@ -1238,9 +1241,14 @@ begin
     return 1;
   end if;
   if cur <> p_expected_rev then raise exception 'conflict'; end if;
+  -- 진행·끝난 경기: 경기(팀·목표 점수·시작 점수)와 두 팀의 사람(e)이 그대로여야 함
   if exists (select 1 from public.t_live l where l.tournament_id = p_id and not exists (
       select 1 from jsonb_array_elements(p_setup->'matches') m, jsonb_array_elements((select setup from public.tournaments where id = p_id)->'matches') o
-       where m->>'id' = l.match_id and o->>'id' = l.match_id and m->>'a' = o->>'a' and m->>'b' = o->>'b')) then
+       where m->>'id' = l.match_id and o->>'id' = l.match_id and m->>'a' = o->>'a' and m->>'b' = o->>'b'
+         and m->'target' is not distinct from o->'target' and m->'start_a' is not distinct from o->'start_a' and m->'start_b' is not distinct from o->'start_b'
+         and not exists (select 1 from jsonb_array_elements((select setup from public.tournaments where id = p_id)->'teams') ot
+                          where ot->>'id' in (o->>'a', o->>'b')
+                            and (ot->'e') is distinct from (select nt->'e' from jsonb_array_elements(p_setup->'teams') nt where nt->>'id' = ot->>'id' limit 1)))) then
     raise exception 'match_in_play';
   end if;
   update public.tournaments set name = p_name, date = p_date, venue = p_venue, courts = coalesce(p_courts, courts), setup = p_setup, rev = cur + 1, updated_at = now() where id = p_id;
@@ -1252,6 +1260,8 @@ language plpgsql security definer set search_path = public as $$
 begin
   if not public.admin_check(token) then raise exception 'unauthorized'; end if;
   if p_status is null or p_status not in ('draft', 'published', 'live', 'done') then raise exception 'bad_status'; end if;
+  -- 진행·끝난 경기가 있으면 초안(돼장에게도 안 보임)으로 못 돌림
+  if p_status = 'draft' and exists (select 1 from public.t_live where tournament_id = p_id) then raise exception 'match_in_play'; end if;
   update public.tournaments set status = p_status, updated_at = now() where id = p_id;
   if not found then raise exception 'no_tournament'; end if;
   return p_status;
@@ -1259,7 +1269,7 @@ end $$;
 
 -- 경기 진행 한 함수 (토큰은 관리 열쇠(돼장·도우미) 또는 회원 로그인 토큰)
 --  start(코트에 넣기)·cancel(빼기)·edit(끝난 점수 고치기): 돼장·도우미
---  claim(심판 맡기): 그 대회 참가 회원(먼저 맡은 사람만) 또는 돼장·도우미
+--  claim(심판 맡기): 그 대회 참가 회원(먼저 맡은 사람만) 또는 돼장·도우미 / release(심판 놓기): 그 심판 또는 돼장·도우미
 --  point(±1, version 맞아야)·finish(끝내기, 점수 검사): 그 경기 심판 또는 돼장·도우미
 -- 점수 규칙(tourney.js applyPoint·finalScoreError와 같게): 시작 점수 밑으로 X, 목표 점수에서 멈춤, 끝낼 땐 한쪽만 목표 점수(듀스 없음)
 create or replace function public.t_action(token uuid, p_tid text, p_match text, p_action text, p_court int default null, p_side text default null,
@@ -1282,7 +1292,7 @@ begin
   mgr := coalesce(role in ('admin', 'operator'), false);
   if pid is null and role is not null then select s.player_id into pid from public.admin_session s where s.token = t_action.token; end if;
   if not mgr and pid is null then raise exception 'unauthorized'; end if;
-  if p_action is null or p_action not in ('start', 'cancel', 'edit', 'claim', 'point', 'finish') then raise exception 'bad_action'; end if;
+  if p_action is null or p_action not in ('start', 'cancel', 'edit', 'claim', 'release', 'point', 'finish') then raise exception 'bad_action'; end if;
   select * into t from public.tournaments where id = p_tid;
   if t.id is null then raise exception 'no_tournament'; end if;
   if t.status not in ('published', 'live') then raise exception 'not_open'; end if;
@@ -1325,6 +1335,10 @@ begin
         if l.referee is not null and l.referee <> pid then raise exception 'claimed'; end if;
       end if;
       update public.t_live set referee = pid, version = version + 1, updated_at = now() where tournament_id = p_tid and match_id = p_match returning * into l;
+    elsif p_action = 'release' then
+      -- 심판 놓기: 심판 본인 또는 돼장·도우미 (점수만 보려다 맡은 사람이 자리를 떠도 다른 참가자가 이어 맡게)
+      if not mgr and coalesce(l.referee, '') <> pid then raise exception 'not_referee'; end if;
+      update public.t_live set referee = null, version = version + 1, updated_at = now() where tournament_id = p_tid and match_id = p_match returning * into l;
     else
       if not mgr and coalesce(l.referee, '') <> pid then raise exception 'not_referee'; end if;
       if p_action = 'point' then

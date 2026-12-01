@@ -30,7 +30,7 @@
 .btn.tl-gold:hover { background: #EBC15F; }
 .tl-away { gap: 8px; }
 .tl-ab-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.tl-ab-head .btn.sm { min-height: 36px; }
+.tl-ab-head .btn.sm { min-height: 44px; }
 .tl-ab-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .tl-ab-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; font-size: 13px; background: var(--yellow-50); border: 1px solid #F0DC9C; }
 .tl-ab-chip.out { background: var(--hell-50); border-color: #F1CACA; }
@@ -40,7 +40,7 @@
 .tl-ab-att button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
 .tl-ab-att .tl-dot { width: 8px; height: 8px; }
 .seg.tl-grp { display: flex; width: 100%; }
-.seg.tl-grp button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; padding: 4px 0; font-size: 13px; }
+.seg.tl-grp button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 4px 0; font-size: 13px; }
 .seg.tl-grp button[aria-selected="true"] { background: var(--tq-plum); color: #fff; font-weight: 700; }
 .seg.tl-grp .face { width: 22px; height: 22px; }
 .tl-sec { display: grid; gap: 6px; }

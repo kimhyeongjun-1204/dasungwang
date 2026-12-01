@@ -304,6 +304,8 @@ var Tourney = (function () {
     var courts = (opt.courts || []).map(function (no) {
       return { no: no, m: playing.filter(function (m) { return live[m.id].court === no; })[0] || null };
     });
+    // 설정에서 뺀 코트라도 진행 중 경기가 있으면 코트 칸에 남김 (다승왕 진행 화면과 같게)
+    playing.forEach(function (m) { var no = live[m.id].court; if (!courts.some(function (c) { return c.no === no; })) courts.push({ no: no, m: m }); });
     var cmp = function (x, y) { return (x.m.no || 0) - (y.m.no || 0) || gIndex(setup, x.m.group) - gIndex(setup, y.m.group); };
     var ready = [], blocked = [], done = [];
     ms.forEach(function (m) {
@@ -319,7 +321,15 @@ var Tourney = (function () {
       [m.a, m.b].forEach(function (tid) {
         ((teamOf[tid] || {}).e || []).forEach(function (eid) {
           var pid = entOf[eid] && entOf[eid].player_id, a = pid && away[pid];
+          if (a && a.status === 'away' && a.until != null && a.until <= (opt.now || 0)) a = null;   // 시간이 지난 레슨은 자동으로 풀림
           if (a) why.push({ kind: 'away', player: pid, status: a.status, until: a.until == null ? null : a.until });
+        });
+      });
+      // 도착 시각(시작부터 몇 분 뒤)이 아직이면 — 게스트처럼 자리 비움 표시를 못 하는 사람도 걸리게
+      if (opt.startMs != null) [m.a, m.b].forEach(function (tid) {
+        ((teamOf[tid] || {}).e || []).forEach(function (eid) {
+          var e = entOf[eid], at = e && e.arrive ? opt.startMs + e.arrive * 60000 : null;
+          if (at != null && (opt.now || 0) < at) why.push({ kind: 'arrive', entrant: eid, at: at });
         });
       });
       if (opt.restMs) [m.a, m.b].forEach(function (tid) {

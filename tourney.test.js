@@ -377,4 +377,32 @@ test('바로 가능 맨 위를 빈 코트 추천으로 (빈 코트가 없으면 
   assert.strictEqual(full.suggest, null);
 });
 
+test('리뷰 반영(12/1): 시간이 지난 레슨(away)은 자동으로 풀림, 늦음·못 옴은 그대로', () => {
+  const s = boardSetup();
+  const b = T.tBoard(s, {}, { p11x: { status: 'away', until: 500 }, p12x: { status: 'late', until: 500 } }, { courts: [1], now: 1000 });
+  assert.ok(!b.blocked.some(x => x.why.some(w => w.player === 'p11x')), '레슨 끝 시각이 지나면 다시 가능');
+  assert.ok(b.blocked.some(x => x.why.some(w => w.player === 'p12x')), '늦음은 본인·도우미가 지울 때까지');
+  const b2 = T.tBoard(s, {}, { p11x: { status: 'away', until: 5000 } }, { courts: [1], now: 1000 });
+  assert.ok(b2.blocked.some(x => x.why.some(w => w.player === 'p11x')), '아직 레슨 중');
+});
+test('리뷰 반영(12/1): 도착 시각(arrive, 시작부터 몇 분)이 아직이면 지금 못 함 — 게스트도', () => {
+  const s = boardSetup();
+  s.entrants.find(e => e.id === '20y').arrive = 40;   // 2시드 0팀 게스트, 시작 40분 뒤 도착
+  const start = 100000;
+  const b = T.tBoard(s, {}, {}, { courts: [1], now: start + 30 * 60000, startMs: start });
+  const w = b.blocked.find(x => x.m.id === 'b1');
+  assert.ok(w, 'b1(2t0) 지금 못 함');
+  assert.deepStrictEqual(w.why[0], { kind: 'arrive', entrant: '20y', at: start + 40 * 60000 });
+  const b2 = T.tBoard(s, {}, {}, { courts: [1], now: start + 40 * 60000, startMs: start });
+  assert.ok(b2.ready.some(r => r.m.id === 'b1'), '도착 시각이 되면 바로 가능');
+  const b3 = T.tBoard(s, {}, {}, { courts: [1], now: 0 });
+  assert.ok(b3.ready.some(r => r.m.id === 'b1'), 'startMs를 안 주면 도착 시각은 안 봄');
+});
+test('리뷰 반영(12/1): 설정에서 뺀 코트라도 경기가 진행 중이면 코트 칸에 남김', () => {
+  const s = boardSetup();
+  const b = T.tBoard(s, { a1: { status: 'playing', court: 4, score_a: 0, score_b: 0 } }, {}, { courts: [1, 2], now: 0 });
+  assert.deepStrictEqual(b.courts.map(c => [c.no, c.m ? c.m.id : null]), [[1, null], [2, null], [4, 'a1']]);
+  assert.deepStrictEqual(b.freeCourts, [1, 2]);
+});
+
 console.log('\n' + passed + ' passed');

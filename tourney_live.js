@@ -5,6 +5,7 @@ var TLive = (function () {
   function TT() { return (typeof window !== 'undefined' && window.Tourney) || Tourney; }
   var LONG_MIN = 25;            // 이보다 오래 걸리면 코트 칸 노란색
   var REST_MS = 5 * 60e3;       // 방금 끝낸 팀(경고만)
+  var START_HM = '17:30';       // 대회 시작(도착 시각 arrive는 이때부터 몇 분 뒤)
   var QMAX = 6;                 // 심판 점수판: 서버로 보내는 중인 누름을 이만큼까지 쌓음
   var STAGE = { sf: '4강', final: '결승', third: '3·4위전' };
   var AWAY = { late: '늦음', away: '레슨', out: '못 옴' };
@@ -42,7 +43,8 @@ var TLive = (function () {
     (x.why || []).forEach(function (w) {
       var s = w.kind === 'playing' ? teamName(setup, pm, w.team) + ' ' + w.court + '코트에서 뛰는 중'
         : w.kind === 'away' ? playerName(pm, w.player) + ' ' + awayText(w.status, w.until)
-        : w.kind === 'rest' ? teamName(setup, pm, w.team) + ' 방금 끝남' : '';
+        : w.kind === 'rest' ? teamName(setup, pm, w.team) + ' 방금 끝남'
+        : w.kind === 'arrive' ? entName(setup, pm, w.entrant) + ' 도착 전(' + hhmm(w.at) + ')' : '';
       if (s && out.indexOf(s) < 0) out.push(s);
     });
     return out;
@@ -65,7 +67,7 @@ var TLive = (function () {
   function canFinish(m, L) { return !!(m && L) && TT().finalScoreError(m, L.score_a, L.score_b) === null; }
   // 경기 진행 화면 한 번에: tBoard + 코트 칸(경과 분·오래 걸림·끝낼 수 있나·빈 코트 추천)
   function progressModel(setup, live, away, opt) {
-    var now = opt.now, board = TT().tBoard(setup, live, away, { courts: opt.courts, now: now, restMs: REST_MS });
+    var now = opt.now, board = TT().tBoard(setup, live, away, { courts: opt.courts, now: now, restMs: REST_MS, startMs: opt.startMs });
     var used = {};
     var cards = board.courts.map(function (c) {
       var L = c.m ? live[c.m.id] : null;
@@ -142,7 +144,7 @@ var TLive = (function () {
       groups: (s.groups || []).map(function (g, i) {
         var ms = (s.matches || []).filter(function (m) { return m.group === g.id && !STAGE[m.stage]; });
         var po = (s.matches || []).filter(function (m) { return m.group === g.id && STAGE[m.stage]; });
-        return { g: g, idx: i, rows: TT().standings(s, live, g.id), total: ms.length, po: po.length > 0,
+        return { g: g, idx: i, rows: TT().standings(s, live, g.id, { lots: g.lots }), total: ms.length, po: po.length > 0,
           done: ms.filter(function (m) { return live[m.id] && live[m.id].status === 'done'; }).length };
       }),
     };
@@ -202,7 +204,7 @@ var TLive = (function () {
     if (!TApp.isStaff()) return staffOnly();
     var t = cur(), s = t.setup, pm = ctx.pm(), esc = ctx.esc, now = api.clock();
     tickOn(ctx);
-    var P = progressModel(s, st.live, st.away, { courts: t.courts || [1, 2, 3], now: now }), b = P.board;
+    var P = progressModel(s, st.live, st.away, { courts: t.courts || [1, 2, 3], now: now, startMs: Date.parse(t.date + 'T' + START_HM + ':00+09:00') }), b = P.board;
     var out = '<div class="tl-prog">';
     // 코트 칸
     out += '<section class="tl-courts" aria-label="코트">' + P.cards.map(function (c) {
@@ -486,6 +488,8 @@ var TLive = (function () {
       '<div class="tl-rbar">' + close + '<button class="tl-tb" data-act="t-l-swap" aria-pressed="' + A.swap + '">⇄ 코트 바꾸기</button>' +
       '<span class="tl-who">' + (L ? L.court + '코트 · ' : '') + info + ' · ' + who + '</span>' +
       (TApp.isStaff() && !mine && r.referee && r.referee !== me ? '<button class="tl-tb" data-act="t-l-claim" data-m="' + esc(m.id) + '">내가 이어서 맡기</button>' : '') +
+      (mine ? '<button class="tl-tb" data-act="t-l-release" data-m="' + esc(m.id) + '">심판 놓기</button>'
+        : TApp.isStaff() && r.referee ? '<button class="tl-tb" data-act="t-l-release" data-m="' + esc(m.id) + '">심판 비우기</button>' : '') +
       (r.mode === 'claim' && !r.auto ? '<button class="tl-tb" data-act="t-l-claim" data-m="' + esc(m.id) + '">내가 심판 맡기</button>' : '') +
       '<button class="tl-tb tl-fin" data-act="t-l-fin-ask" data-m="' + esc(m.id) + '"' + (mine ? '' : ' disabled') + '>경기 끝내기</button></div></div>';
   });
@@ -499,6 +503,8 @@ var TLive = (function () {
     ctx.render(); pump(ctx);
   });
   TApp.act('t-l-swap', function (el, ev, ctx) { A.swap = !A.swap; ctx.render(); });
+  // 심판 놓기(본인) · 비우기(돼장·도우미): 점수만 보려다 맡은 사람이 자리를 떠도 다른 참가자가 이어서 맡게
+  TApp.act('t-l-release', function (el, ev, ctx) { TApp.action('release', el.getAttribute('data-m')).then(function () { ctx.toast('심판 자리를 비웠어요. 다른 참가자가 맡을 수 있어요.'); }, noop); });
   TApp.act('t-l-claim', function (el, ev, ctx) { TApp.action('claim', el.getAttribute('data-m')).then(function () { ctx.toast('이제 내가 심판이에요.'); }, noop); });
 
   // ---------- 4. 빔프로젝터 (#tv) ----------

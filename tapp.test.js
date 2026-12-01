@@ -44,7 +44,7 @@ function fakeCtx(o) {
 const SETUP = { groups: [{ id: '1', name: '1시드', format: 'league' }], entrants: [{ id: 'e1', player_id: 'p1' }, { id: 'e2', player_id: 'p2' }, { id: 'e3', player_id: 'p3' }, { id: 'e4', player_id: 'p4' }],
   teams: [{ id: 'A', group: '1', e: ['e1', 'e2'] }, { id: 'B', group: '1', e: ['e3', 'e4'] }], matches: [{ id: '1-1', group: '1', stage: 'league', no: 1, a: 'A', b: 'B', start_a: 0, start_b: 0, target: 21 }] };
 const TOUR = (id, date) => ({ id, name: '송년 ' + id, date, venue: '풍덕초', courts: [1, 2, 3], status: 'published', setup: SETUP, rev: 1 });
-function reset(T) { T.st.list = null; T.st.tid = null; T.st.live = {}; T.st.away = {}; T.st.view = null; T.st.ref = null; T.st.busy = {}; T.st.err = ''; if (T.st.poll) clearInterval(T.st.poll); T.st.poll = null; T.st.watch = null; }
+function reset(T) { T.st.list = null; T.st.tid = null; T.st.live = {}; T.st.away = {}; T.st.view = null; T.st.ref = null; T.st.busy = {}; T.st.err = ''; T.st.failAt = 0; T.st.liveAt = {}; T.st.back = null; if (T.st.poll) clearInterval(T.st.poll); T.st.poll = null; T.st.watch = null; }
 
 console.log('tourney_app.js');
 test('pick: 오늘 이후 가장 가까운 대회, 없으면 가장 최근 대회', () => {
@@ -160,6 +160,57 @@ test('app.js 관리 화면(돼장)에 뚠뚠배 대회 관리 버튼', () => {
   const va = app.slice(app.indexOf('function viewAdmin() {'), app.indexOf('function viewShift('));
   const i = va.indexOf("if (!ui.admin) return"), j = va.indexOf('data-act="t-admin"');
   assert.ok(j > i && i > 0, '돼장 확인 뒤에 버튼');
+});
+test('리뷰 반영: 대회 목록 읽기가 실패하면 30초 동안 다시 안 읽음(그리기마다 다시 읽는 고리 막기)', async () => {
+  const T = need(); reset(T);
+  const c = fakeCtx(); let n = 0;
+  c.remote().tournaments = () => { n++; return Promise.reject({ code: 'network' }); };
+  T.init(c);
+  T.homeCard(); await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0));
+  T.homeCard(); T.page(); T.homeCard();
+  assert.strictEqual(n, 1, '실패 뒤 바로 또 읽음: ' + n);
+  T.st.failAt = Date.now() - 31000;
+  T.page(); await new Promise(r => setTimeout(r, 0));
+  assert.strictEqual(n, 2, '30초 지나면 다시');
+  reset(T);
+});
+test('리뷰 반영: 다시 읽기가 늦게 도착해도 내가 방금 받은 더 새 줄(version 큼)을 옛 줄로 덮지 않음, 지워진 줄은 지움', async () => {
+  const T = need(); reset(T);
+  let release; const slow = new Promise(r => { release = r; });
+  const c = fakeCtx({ row: { match_id: 'm1', status: 'playing', court: 1, score_a: 5, score_b: 3, version: 9 } });
+  c.remote().tLive = () => slow.then(() => [{ match_id: 'm1', status: 'playing', court: 1, score_a: 4, score_b: 3, version: 8 }]);
+  T.init(c);
+  T.st.list = [TOUR('t1', '2026-12-18')]; T.st.tid = 't1'; T.st.live = { m1: { status: 'playing', version: 8, score_a: 4, score_b: 3 }, m2: { status: 'playing', version: 2 } };
+  const p = T.refreshLive();                  // 다시 읽기 출발(옛 판)
+  await T.action('point', 'm1', { side: 'a', delta: 1 });   // 그사이 내 +1이 version 9로 반영
+  release(); await p;
+  assert.strictEqual(T.st.live.m1.version, 9, '옛 판(8)으로 되돌아감');
+  assert.strictEqual(T.st.live.m1.score_a, 5);
+  assert.ok(!('m2' in T.st.live), '서버에 없는 줄(빼기)은 지움');
+  // 다시 읽기 도중 내가 코트에 넣은 경기(서버 판엔 아직 없음)는 남김
+  let rel2; const slow2 = new Promise(r => { rel2 = r; });
+  c.remote().tLive = () => slow2.then(() => [{ match_id: 'm1', status: 'playing', court: 1, score_a: 6, score_b: 3, version: 12 }]);
+  const p2 = T.refreshLive();
+  T.st.busy = {}; await T.action('start', 'm9', { court: 2 });
+  rel2(); await p2;
+  assert.ok('m9' in T.st.live, '방금 넣은 경기가 사라짐');
+  assert.strictEqual(T.st.live.m1.version, 12, '서버 판이 더 새것이면 서버 판');
+  // 빼고 다시 넣어 version이 1부터 다시 시작한 경기: 내가 최근에 받은 줄이 아니면 서버 판(옛 큰 version을 붙들지 않음)
+  T.st.liveAt = {}; T.st.live.m1 = { status: 'playing', version: 30, score_a: 9, score_b: 9 };
+  c.remote().tLive = () => Promise.resolve([{ match_id: 'm1', status: 'playing', court: 1, score_a: 0, score_b: 0, version: 1 }]);
+  await T.refreshLive();
+  assert.strictEqual(T.st.live.m1.version, 1);
+  reset(T);
+});
+test('리뷰 반영: 점수판을 열 때 지금 화면을 기억했다가 닫으면 거기로', () => {
+  const T = need(); reset(T); const c = fakeCtx({ ui: { op: true } }); T.init(c);
+  T.st.list = [TOUR('t1', '2026-12-18')]; T.st.tid = 't1';
+  T.st.view = 'bracket'; T.st.back = 'score';
+  T.onAct('t-ref', { getAttribute: k => (k === 'data-m' ? '1-1' : null) }, {});
+  assert.strictEqual(T.st.view, 'ref');
+  T.onAct('t-ref-close', { getAttribute: () => null }, {});
+  assert.strictEqual(T.st.view, 'bracket');
+  reset(T);
 });
 test('로그인 없이 여는 화면: #tv, #board/2 만', () => {
   const T = need();
