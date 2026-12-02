@@ -179,7 +179,7 @@ var TLive = (function () {
     A.pick = null; A.ask = null; A.doneOpen = false; A.grp = ''; A.avAdd = false; A.avPick = '';
     A.editMatch = null; A.ea = null; A.eb = null;
     A.swap = false; A.dismissed = {}; A.queue = []; A.qm = null; A.sending = false; A.claimed = {};
-    A.pin = ''; A.pinMsg = ''; A.pinBusy = false; A.tside = null;
+    A.pin = ''; A.pinMsg = ''; A.pinBusy = false;
   }
   resetState();
   if (typeof TApp === 'undefined') return mkApi();
@@ -506,6 +506,9 @@ var TLive = (function () {
         '<button class="tl-minus ' + (pos ? 'pos-r' : 'pos-l') + '" data-act="t-l-pt" data-side="' + k + '" data-d="-1"' + (r.minus[k] ? '' : ' disabled') + ' aria-label="' + nm(k) + ' 1점 빼기"><b>−1</b><small>잘못<br>눌렀을 때</small></button></div>';
     }).join('');
     var askFin = A.ask && A.ask.kind === 'fin' && A.ask.m === m.id;
+    var posAsk = '<div class="tl-ask tl-tpos" role="alertdialog" aria-label="팀 위치 확인"><p><b>팀 위치 확인</b> · 실제 코트와 같은지 봐 주세요</p><div class="tl-tpos-row">' +
+      sides.map(function (k, i) { return '<span class="tl-tpos-tm s-' + k + '"><small>' + (i ? '오른쪽' : '왼쪽') + '</small>' + nm(k) + '</span>'; }).join('') + '</div>' +
+      '<div class="tl-ask-b"><button class="btn" data-act="t-l-swap">⇄ 바꾸기</button><button class="btn tl-gold" data-act="t-l-tpos-ok">맞아요</button></div></div>';
     var ask = r.ask || (mine && askFin) ? '<div class="tl-ask" role="alertdialog" aria-label="경기 끝내기">' +
       (r.lead ? '<p><b>' + nm(r.lead) + '</b> ' + r.target + '점! 경기를 끝낼까요?</p>' : '<p>아직 ' + r.target + '점이 안 됐어요. 한쪽이 ' + r.target + '점이 되면 끝낼 수 있어요.</p>') +
       '<div class="tl-ask-b">' + (r.lead ? '<button class="btn" data-act="t-l-pt" data-side="' + r.lead + '" data-d="-1">−1 잘못 눌렀어요</button>' : '') +
@@ -517,7 +520,7 @@ var TLive = (function () {
       : r.referee ? '심판: ' + esc(playerName(pm, r.referee)) + ' · 보기만 해요' : '심판이 아직 없어요 · 보기만 해요';
     return '<div class="tl-ref ' + r.mode + '"' + (L ? ' data-court="' + L.court + '"' : '') + '>' +
       '<div class="tl-halves">' + halves + '</div>' +
-      '<p class="tl-rot" aria-hidden="true">폰을 가로로 돌려 주세요</p>' + ask +
+      '<p class="tl-rot" aria-hidden="true">폰을 가로로 돌려 주세요</p>' + (tab && mine && !tLeft(ctx, m.id) ? posAsk : ask) +
       '<div class="tl-rbar">' + close + '<button class="tl-tb" data-act="t-l-swap" aria-pressed="' + A.swap + '">⇄ 코트 바꾸기</button>' +
       '<span class="tl-who">' + (L ? L.court + '코트 · ' : '') + info + ' · ' + who + '</span>' +
       (staff && !mine && r.referee && r.referee !== me ? '<button class="tl-tb" data-act="t-l-claim" data-m="' + esc(m.id) + '">내가 이어서 맡기</button>' : '') +
@@ -528,6 +531,7 @@ var TLive = (function () {
   });
   TApp.act('t-l-pt', function (el, ev, ctx, st) {
     if (!st.ref) return;
+    if (TApp.tablet() && !tLeft(ctx, st.ref)) return;   // 팀 위치 확인 전
     var r = curRef(ctx, st), k = el.getAttribute('data-side') === 'b' ? 'b' : 'a', d = +el.getAttribute('data-d') === -1 ? -1 : 1;
     if (r.mode !== 'mine' || !(d === 1 ? r.plus[k] : r.minus[k])) return;
     if (A.queue.length >= QMAX) { ctx.toast('잠깐만요, 점수를 보내는 중이에요.'); return; }
@@ -535,7 +539,7 @@ var TLive = (function () {
     if (d === -1) A.ask = null;
     ctx.render(); pump(ctx);
   });
-  TApp.act('t-l-swap', function (el, ev, ctx, st) { A.swap = !A.swap; if (TApp.tablet() && st.ref) setTLeft(ctx, st.ref, A.swap ? 'b' : 'a'); ctx.render(); });
+  TApp.act('t-l-swap', function (el, ev, ctx, st) { A.swap = !A.swap; if (TApp.tablet() && st.ref && tLeft(ctx, st.ref)) setTLeft(ctx, st.ref, A.swap ? 'b' : 'a'); ctx.render(); });
   // 심판 놓기(본인) · 비우기(돼장·도우미): 점수만 보려다 맡은 사람이 자리를 떠도 다른 참가자가 이어서 맡게
   TApp.act('t-l-release', function (el, ev, ctx) { TApp.action('release', el.getAttribute('data-m')).then(function () { ctx.toast('심판 자리를 비웠어요. 다른 참가자가 맡을 수 있어요.'); }, noop); });
   TApp.act('t-l-claim', function (el, ev, ctx) { TApp.action('claim', el.getAttribute('data-m')).then(function () { ctx.toast('이제 내가 심판이에요.'); }, noop); });
@@ -592,7 +596,7 @@ var TLive = (function () {
   // PIN 4자리 → 코트를 선택하세요(1·2·3번코트) → 그 코트 전용: 진행 중이면 점수판, 아니면 그 코트 다음 경기 [이 경기 시작]
   // 다음 경기가 틀리면 심판이 도우미에게 말하고, 도우미가 경기 진행 화면에서 그 코트에 예약 → 여기 바로 바뀜
   var RECENT_MS = 15 * 60e3;   // 이 안에 끝난 경기는 '방금 끝남'
-  // 왼쪽에 선 팀(12/2 김형준: 시작할 때 한 번 물어 화면 좌우를 실제 코트와 맞춤) — 새로 고쳐도 그대로 가게 이 기기에 'ddw-tleft' = 경기id:a|b
+  // 팀 위치(12/2 김형준: 태블릿 점수판을 처음 열면 왼쪽·오른쪽 팀이 실제 코트와 맞는지 확인, 다르면 ⇄) — 확인한 쪽은 새로 고쳐도 그대로 가게 이 기기에 'ddw-tleft' = 경기id:a|b
   var TLEFT = 'ddw-tleft';
   function tLeft(ctx, mid) { try { var v = String(ctx.ls.get(TLEFT) || '').split(':'); return v[0] === mid ? v[1] : null; } catch (e) { return null; } }
   function setTLeft(ctx, mid, side) { try { ctx.ls.set(TLEFT, mid + ':' + side); } catch (e) { } }
@@ -635,11 +639,7 @@ var TLive = (function () {
       '<div class="tl-tn-vs">' + side(nm, 'a') + '<i>vs</i>' + side(nm, 'b') + '</div>' +
       (n.why ? '<p class="tl-tn-why" role="alert">⚠ ' + esc(whyLines(n, s, pm).join(' · ')) + '</p>' : '') +
       '<p class="tl-tn-tip">코트에 온 선수가 맞는지 확인하고 시작해 주세요. 다르면 도우미에게 말해 주세요.</p>' +
-      (A.tside === nm.id
-        ? '<div class="tl-tside" role="group" aria-label="왼쪽에 선 팀"><p class="tl-tn-h">왼쪽에 선 팀은?</p><div class="tl-tn-vs">' +
-          ['a', 'b'].map(function (k) { return '<button class="tl-tn-tm s-' + k + '" data-act="t-l-tside" data-m="' + esc(nm.id) + '" data-side="' + k + '"' + (st.busy[nm.id] ? ' disabled' : '') + '>' + esc(teamName(s, pm, nm[k], ' · ')) + '</button>'; }).join('<i>or</i>') +
-          '</div><p class="tl-tn-tip">고른 팀이 점수판 왼쪽에 와요.</p><button class="tl-tlink dark" data-act="t-l-tside-no">취소</button></div>'
-        : '<button class="tl-tstart" data-act="t-l-tstart" data-m="' + esc(nm.id) + '"' + (st.busy[nm.id] ? ' disabled' : '') + '>이 경기 시작</button>') + '</section></div>';
+      '<button class="tl-tstart" data-act="t-l-tstart" data-m="' + esc(nm.id) + '"' + (st.busy[nm.id] ? ' disabled' : '') + '>이 경기 시작</button>' + '</section></div>';
   });
   TApp.act('t-l-pin', function (el, ev, ctx) {
     if (A.pinBusy || A.pin.length >= 4) return;
@@ -654,14 +654,14 @@ var TLive = (function () {
   TApp.act('t-l-pin-del', function (el, ev, ctx) { if (!A.pinBusy) { A.pin = A.pin.slice(0, -1); ctx.render(); } });
   TApp.act('t-l-tcourt', function (el, ev, ctx) { TApp.tabletCourt(+el.getAttribute('data-c') || null); A.ask = null; ctx.render(); });
   TApp.act('t-l-tout', function (el, ev, ctx) { TApp.tabletOut(); ctx.render(); });
-  TApp.act('t-l-tstart', function (el, ev, ctx) { A.tside = el.getAttribute('data-m'); ctx.render(); });
-  TApp.act('t-l-tside-no', function (el, ev, ctx) { A.tside = null; ctx.render(); });
-  TApp.act('t-l-tside', function (el, ev, ctx) {
+  TApp.act('t-l-tstart', function (el, ev, ctx) {
     var tb = TApp.tablet(), id = el.getAttribute('data-m'); if (!tb || !tb.court || !id) return;
-    setTLeft(ctx, id, el.getAttribute('data-side') === 'b' ? 'b' : 'a');
-    A.qm = null;   // 점수판을 열 때 기억한 쪽으로
-    TApp.action('start', id, { court: tb.court }).then(function () { A.tside = null; ctx.render(); }, noop);
+    if (tLeft(ctx, id)) { try { ctx.ls.set(TLEFT, ''); } catch (e) { } }   // 같은 경기를 다시 시작하면 위치도 다시 확인
+    A.qm = null;
+    TApp.action('start', id, { court: tb.court }).catch(noop);
   });
+  // 팀 위치 확인 '맞아요': 지금 화면 좌우를 이 경기 위치로 기억
+  TApp.act('t-l-tpos-ok', function (el, ev, ctx, st) { if (st.ref) setTLeft(ctx, st.ref, A.swap ? 'b' : 'a'); ctx.render(); });
 
   return mkApi();
 
