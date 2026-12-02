@@ -22,7 +22,7 @@ var TAdmin = (function () {
     return { id: String(i + 1), name: DEF_NAMES[i] || (i + 1) + '조', format: 'league', target: 21, poTarget: 21, handicap: 0, court: courts[Math.min(i, courts.length - 1)] };
   }
   function newTour() {
-    var courts = [1, 2, 3], groups = [];
+    var courts = [1, 2, 3, 4], groups = [];   // 12/2 김형준: 4개 조 → 4코트(조마다 자기 코트)
     for (var i = 0; i < 4; i++) groups.push(defaultGroup(i, courts));
     return { id: tourId('2026-12-18'), name: '송년 뚠뚠배', date: '2026-12-18', venue: '풍덕초', courts: courts, status: 'draft', rev: 0,
       setup: { groups: groups, entrants: [], teams: [], matches: [] } };

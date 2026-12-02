@@ -169,7 +169,7 @@ function create(ctx) {
     const setup = { groups: [], entrants: [], teams: [], matches: [] };
     let k = 0;
     G.forEach(([id, name, format], gi) => {
-      setup.groups.push({ id, name: name, format, target: 21, poTarget: 21, handicap: 3, court: gi < 3 ? gi + 1 : 3 });
+      setup.groups.push({ id, name: name, format, target: 21, poTarget: 21, handicap: 3, court: gi + 1 });
       for (let i = 0; i < 5; i++) {
         const e = [];
         for (let j = 0; j < 2; j++) {
@@ -183,7 +183,7 @@ function create(ctx) {
     });
     setup.matches = T.groupMatches(setup, { slotMinutes: 15 });
     const day = new Date(ctx.now() + 9 * 3600e3).toISOString().slice(0, 10);
-    S.tournaments.push({ id: 'ddb2026', name: '송년 뚠뚠배', date: day, venue: '풍덕초 체육관', courts: [1, 2, 3], status: 'published', setup, rev: 1, updated_at: iso() });
+    S.tournaments.push({ id: 'ddb2026', name: '송년 뚠뚠배', date: day, venue: '풍덕초 체육관', courts: [1, 2, 3, 4], status: 'published', setup, rev: 1, updated_at: iso() });
     if (mode !== 'live') return;
     const t = S.tournaments[0], at = n => new Date(ctx.now() - n * 60e3).toISOString();
     // 조마다 1번 경기는 끝, 1시드 2번은 1코트 진행 중, 2시드 2번은 2코트 진행 중

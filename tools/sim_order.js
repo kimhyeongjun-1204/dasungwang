@@ -16,7 +16,7 @@ function mkSetup() {
   let k = 0;
   ['랍스터', '소갈비', '양갈비', '닭갈비'].forEach((nm, gi) => {
     const id = String(gi + 1);
-    setup.groups.push({ id, name: nm, format: 'league', target: 21, court: gi < 3 ? gi + 1 : 3 });
+    setup.groups.push({ id, name: nm, format: 'league', target: 21, court: COURTS4 ? gi + 1 : (gi < 3 ? gi + 1 : 3) });
     for (let i = 0; i < 5; i++) {
       const e = [];
       for (let j = 0; j < 2; j++) { k++; setup.entrants.push({ id: 'e' + k, player_id: 'q' + k, arrive: null }); e.push('e' + k); }
@@ -26,6 +26,7 @@ function mkSetup() {
   setup.matches = T.groupMatches(setup, { slotMinutes: 15 });
   return setup;
 }
+const COURTS4 = process.env.SIM_COURTS !== '3';   // 12/2 김형준: 4개 조 = 4코트 (SIM_COURTS=3 이면 예전 3코트 모양)
 const SETUP = mkSetup();
 const COURT = {}; SETUP.groups.forEach(g => { COURT[g.id] = g.court; });
 
@@ -78,7 +79,7 @@ function runOnce(policy, late, r, dur) {
   late.forEach(x => { const eid = 'e' + (x.e + 1); const t = SETUP.teams.find(tt => tt.e.indexOf(eid) >= 0); arrive[t.id] = Math.max(arrive[t.id], x.min); });
   const S = { now: 0, played: {}, freeAt: Object.assign({}, arrive), lastOn: {}, skip: {}, started: {} };
   const left = new Set(SETUP.matches.map(m => m.id)), byId = {}; SETUP.matches.forEach(m => { byId[m.id] = m; });
-  const courts = [1, 2, 3], busyUntil = { 1: 0, 2: 0, 3: 0 }, playingTeams = { 1: null, 2: null, 3: null };
+  const courts = COURTS4 ? [1, 2, 3, 4] : [1, 2, 3], busyUntil = { 1: 0, 2: 0, 3: 0, 4: 0 };
   const gaps = [], b2b = { n: 0, late: 0 }, idle = { m: 0 };
   let maxDiff = 0, finish = 0;
   const teamGroup = {}; SETUP.teams.forEach(t => { teamGroup[t.id] = t.group; });

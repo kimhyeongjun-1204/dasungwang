@@ -73,17 +73,17 @@ function SETUP() {
 }
 
 console.log('tourney_admin.js — 순수 함수');
-test('tourId·newTour: 기본값 송년 뚠뚠배 · 2026-12-18 · 풍덕초 · 코트 1·2·3 · id ddb+날짜 · rev 0 · 4시드', () => {
+test('tourId·newTour: 기본값 송년 뚠뚠배 · 2026-12-18 · 풍덕초 · 코트 1·2·3·4(12/2 김형준: 4개 조라 4코트) · id ddb+날짜 · rev 0 · 4개 조', () => {
   assert.strictEqual(need('tourId')('2026-12-18'), 'ddb20261218');
   assert.strictEqual(TA.tourId('2027-01-05'), 'ddb20270105');
   const t = need('newTour')();
-  assert.deepStrictEqual([t.id, t.name, t.date, t.venue, t.courts, t.status, t.rev], ['ddb20261218', '송년 뚠뚠배', '2026-12-18', '풍덕초', [1, 2, 3], 'draft', 0]);
+  assert.deepStrictEqual([t.id, t.name, t.date, t.venue, t.courts, t.status, t.rev], ['ddb20261218', '송년 뚠뚠배', '2026-12-18', '풍덕초', [1, 2, 3, 4], 'draft', 0]);
   assert.deepStrictEqual(Object.keys(t.setup).sort(), ['entrants', 'groups', 'matches', 'teams']);
   assert.strictEqual(t.setup.groups.length, 4, '기본 4시드');
   assert.deepStrictEqual(t.setup.groups[0], { id: '1', name: '랍스터', format: 'league', target: 21, poTarget: 21, handicap: 0, court: 1 });
   assert.deepStrictEqual(t.setup.groups.map(g => g.name), ['랍스터', '소갈비', '양갈비', '닭갈비'], "12/2 김형준: '시드' 없이 급수 이름만");
   assert.ok(t.setup.groups.every(g => g.format === 'league' && g.handicap === 0), '기본은 모두 리그 1바퀴 · 핸디 0:0 (돼장 12/1)');
-  assert.deepStrictEqual(t.setup.groups.map(g => g.court), [1, 2, 3, 3], '기본 코트는 코트 수 안에서');
+  assert.deepStrictEqual(t.setup.groups.map(g => g.court), [1, 2, 3, 4], '조마다 자기 코트');
 });
 test('cleanRoster: 밴드 목록 머리표(-, •, ·, 이모지 번호) 떼기, 이름(급수)는 그대로', () => {
   const s = need('cleanRoster')('- 유성준(캐비어)\n• 이제영\n· 최신웅 (소갈비)\n3) 김건율');
@@ -261,7 +261,7 @@ test('steps: 1 정보 → 2 명단 → 3 시드 → 4 페어 → 5 대진, 확�
 test('summary: 끝난 단계 요약 한 줄', () => {
   const f = need('summary');
   const t = TA.newTour(); t.setup = SETUP();
-  assert.strictEqual(f(1, t, PM), '송년 뚠뚠배 · 12/18 · 풍덕초 · 코트 1·2·3');
+  assert.strictEqual(f(1, t, PM), '송년 뚠뚠배 · 12/18 · 풍덕초 · 코트 1·2·3·4');
   assert.strictEqual(f(2, t, PM), '참가 8명 (게스트 3)');
   assert.strictEqual(f(3, t, PM), '2개 조 · 1시드 랍스터 · 2시드', '요약 문구도 조 (이름은 돼장이 넣은 그대로)');
   assert.strictEqual(f(4, t, PM), '4팀 · 짝 없음 0');

@@ -769,4 +769,12 @@ test('12/2 김형준: 점수판 팝업(팀 위치 확인·끝낼지 묻기)이 �
   assert.ok(/inset: 0/.test(rule) && /backdrop-filter: blur\(/.test(rule) && /background: rgb\(0 0 0/.test(rule), rule);
 });
 
+test('12/2 김형준: 태블릿 코트 고르기는 대회 코트 수만큼(4코트면 4번코트까지)', () => {
+  const c = openTab({});
+  TA.st.list[0].courts = [1, 2, 3, 4];
+  const html = TA.standalonePage();
+  [1, 2, 3, 4].forEach(n => assert.ok(new RegExp('data-act="t-l-tcourt" data-c="' + n + '"[^>]*>' + n + '번코트').test(html), n + '번코트'));
+  location.hash = '';
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });
