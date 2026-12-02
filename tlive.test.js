@@ -647,6 +647,7 @@ test('12/2 태블릿: 코트 전용 — 진행 중 경기 없으면 그 코트 �
   assert.ok(!/tl-refhint/.test(html) && !/심판 [^<]*·/.test(html), '심판 안내는 돼장·도우미만');
   assert.ok(/data-act="t-l-tcourt" data-c=""/.test(html), '코트 바꾸기');
   TA.onAct('t-l-tstart', el({ 'data-m': '2-2' }), {});
+  TA.onAct('t-l-tside', el({ 'data-m': '2-2', 'data-side': 'a' }), {});
   await tick();
   const call = c.calls.find(x => x[0] === 'tAction');
   assert.deepStrictEqual([call[1], call[3], call[4], call[5].court], ['tab-tok', '2-2', 'start', 2]);
@@ -702,6 +703,37 @@ test('12/2 김형준: 경기 날 화면 어디에도 \'시드\'라는 말 없음
   location.hash = '';
   for (const k of Object.keys(htmls)) assert.ok(!/시드/.test(htmls[k]), k + ': ' + (htmls[k].match(/.{0,40}시드.{0,20}/) || [''])[0]);
   assert.ok(/랍스터/.test(htmls.tv) && /소갈비/.test(htmls.tablet));
+});
+
+test('12/2 김형준: 태블릿 [이 경기 시작] → "왼쪽에 선 팀은?" 한 번 묻고, 고른 팀을 화면 왼쪽에 두고 시작(취소하면 안 보냄)', async () => {
+  const c = openTab({ court: 2, row: { match_id: '2-2', status: 'playing', court: 2, score_a: 0, score_b: 0, version: 1 } });
+  TA.onAct('t-l-tstart', el({ 'data-m': '2-2' }), {});
+  let html = TA.standalonePage();
+  assert.ok(!c.calls.some(x => x[0] === 'tAction'), '묻기 전엔 안 보냄');
+  assert.ok(/왼쪽에 선 팀은\?/.test(html));
+  const btn = k => (html.match(new RegExp('<button[^>]*data-act="t-l-tside" data-m="2-2" data-side="' + k + '"[^>]*>[\\s\\S]*?</button>')) || [''])[0];
+  assert.ok(btn('a').includes(PM.p7.name) && btn('b').includes(PM.p11.name), '두 팀 이름 버튼');
+  TA.onAct('t-l-tside-no', el({}), {});
+  html = TA.standalonePage();
+  assert.ok(!/왼쪽에 선 팀은/.test(html) && /data-act="t-l-tstart"/.test(html), '취소하면 다음 경기 카드로');
+  TA.onAct('t-l-tstart', el({ 'data-m': '2-2' }), {});
+  TA.onAct('t-l-tside', el({ 'data-m': '2-2', 'data-side': 'b' }), {});
+  await tick();
+  assert.deepStrictEqual(c.calls.filter(x => x[0] === 'tAction').map(x => [x[3], x[4], x[5].court]), [['2-2', 'start', 2]]);
+  html = TA.standalonePage();
+  assert.ok(html.indexOf('data-side="b" data-d="1"') > 0 && html.indexOf('data-side="b" data-d="1"') < html.indexOf('data-side="a" data-d="1"'), '빨강(b)팀이 왼쪽');
+  assert.strictEqual(c.mem['ddw-tleft'], '2-2:b', '새로 고쳐도 그대로(이 기기에 기억)');
+  TL.resetState();
+  html = TA.standalonePage();
+  assert.ok(html.indexOf('data-side="b" data-d="1"') < html.indexOf('data-side="a" data-d="1"'), '화면 상태가 지워져도 기억에서 다시');
+  // 도우미가 코트에서 뺐다가 다시 시작하면서 이번엔 파랑(a)팀이 왼쪽
+  delete TA.st.live['2-2']; TA.standalonePage();
+  TA.onAct('t-l-tstart', el({ 'data-m': '2-2' }), {});
+  TA.onAct('t-l-tside', el({ 'data-m': '2-2', 'data-side': 'a' }), {});
+  await tick();
+  html = TA.standalonePage();
+  assert.ok(html.indexOf('data-side="a" data-d="1"') < html.indexOf('data-side="b" data-d="1"'), '같은 경기를 다시 시작해도 새로 고른 쪽');
+  location.hash = '';
 });
 
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });

@@ -253,3 +253,9 @@ button.tl-row:hover { background: var(--surface-2); }
 .tl-tnext.none b { font-family: var(--font-tq); font-weight: 400; font-size: clamp(28px, 4.5vw, 48px); color: var(--tq-gold); }
 .tl-tnext.none p { color: rgb(255 255 255 / .85); }
 @media (max-width: 560px) { .tl-tn-vs { grid-template-columns: 1fr; } .tl-keys { grid-template-columns: repeat(3, 76px); } }
+/* 왼쪽에 선 팀 묻기 (12/2) */
+.tl-tside { display: grid; gap: 12px; }
+.tl-tside .tl-tn-h { font-size: clamp(20px, 3vw, 28px) !important; }
+.tl-tside button.tl-tn-tm { border: 3px solid transparent; min-height: 96px; cursor: pointer; }
+.tl-tside button.tl-tn-tm:active { border-color: var(--tq-gold); }
+.tl-tlink.dark { justify-self: center; color: var(--text-2); }
