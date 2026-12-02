@@ -2,7 +2,7 @@
 var Remote = (function () {
   'use strict';
   var TOKEN_KEY = 'ddw-admin-token', TOKEN_DAYS = 30, OP_DAYS = 365;   // 진행 도우미는 계속 유지 (PIN 바꾸거나 끄면 서버에서 끊김)
-  var CODES = ['unauthorized', 'stale_rev', 'no_pin', 'bad_pin', 'bad_new_pin', 'too_large', 'bad_state', 'ai_limit', 'ai_failed', 'ai_refused', 'bad_request',
+  var CODES = ['unauthorized', 'locked', 'stale_rev', 'no_pin', 'bad_pin', 'bad_new_pin', 'too_large', 'bad_state', 'ai_limit', 'ai_failed', 'ai_refused', 'bad_request',
     // 돼블스플랜 제출 검사 (schema.sql pred_check / submit_prediction)
     'closed', 'bad_mode', 'bad_player', 'no_week', 'bad_count', 'bad_side', 'dup_match', 'bad_match', 'bad_quota',
     // 경기 진행 자리 비움 (schema.sql set_availability)
@@ -130,7 +130,7 @@ var Remote = (function () {
       // ---- 뚱뚱배 대회 (schema.sql tournaments / t_live / admin_tournament_save / admin_tournament_status / t_action) ----
       // 초안은 DB가 숨김. 진행 상태(t_live)는 공개된 대회만
       tournaments: function () { return call(client.from('tournaments').select('id,name,date,venue,courts,status,setup,rev,updated_at').order('date', { ascending: false })); },
-      tLive: function (tid) { return call(client.from('t_live').select('match_id,status,court,score_a,score_b,referee,version,started_at,finished_at,updated_at').eq('tournament_id', tid)); },
+      tLive: function (tid) { return call(client.from('t_live').select('match_id,status,court,played_court,score_a,score_b,referee,version,started_at,finished_at,updated_at').eq('tournament_id', tid)); },
       // 돼장만. 새 대회는 expectedRev 0 → 1, 그다음부터 rev+1 (옛 rev면 conflict, 진행 중·끝난 경기를 빼거나 팀을 바꾸면 match_in_play)
       tSave: function (token, t, expectedRev) { return rpc('admin_tournament_save', { token: token, p_id: t.id, p_name: t.name, p_date: t.date, p_venue: t.venue || null, p_courts: t.courts, p_setup: t.setup, p_expected_rev: expectedRev }); },
       tStatus: function (token, tid, status) { return rpc('admin_tournament_status', { token: token, p_id: tid, p_status: status }); },
@@ -141,6 +141,10 @@ var Remote = (function () {
         return rpc('t_action', { token: token, p_tid: tid, p_match: matchId, p_action: action, p_court: o.court == null ? null : o.court, p_side: o.side || null,
           p_delta: o.delta == null ? null : o.delta, p_a: o.a == null ? null : o.a, p_b: o.b == null ? null : o.b, p_version: o.version == null ? null : o.version });
       },
+      // 심판 태블릿(12/2): PIN 4자리 → 태블릿 열쇠(하루, 틀리면 null, 5번 틀리면 1분 잠김 locked). 열쇠로는 start·point·finish만
+      tabletLogin: function (pin) { return rpc('tablet_login', { p_pin: pin }); },
+      // 돼장만: 태블릿 PIN 바꾸기(숫자 4자리, 아니면 bad_pin) — 바꾸면 모든 태블릿이 다시 PIN을 넣어야 함
+      adminSetTabletPin: function (token, pin) { return rpc('admin_set_tablet_pin', { token: token, new_pin: pin }); },
       // 그 대회 진행 상태·대회 줄이 바뀌면 onChange(table). live(): 구독 중인지(아니면 앱이 주기적으로 다시 읽음)
       watchTourney: function (tid, onChange) {
         var live = false, ch = null;

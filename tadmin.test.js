@@ -80,7 +80,8 @@ test('tourId·newTour: 기본값 송년 뚠뚠배 · 2026-12-18 · 풍덕초 · 
   assert.deepStrictEqual([t.id, t.name, t.date, t.venue, t.courts, t.status, t.rev], ['ddb20261218', '송년 뚠뚠배', '2026-12-18', '풍덕초', [1, 2, 3], 'draft', 0]);
   assert.deepStrictEqual(Object.keys(t.setup).sort(), ['entrants', 'groups', 'matches', 'teams']);
   assert.strictEqual(t.setup.groups.length, 4, '기본 4시드');
-  assert.deepStrictEqual(t.setup.groups[0], { id: '1', name: '1시드', format: 'league', target: 21, poTarget: 21, handicap: 0, court: 1 });
+  assert.deepStrictEqual(t.setup.groups[0], { id: '1', name: '랍스터', format: 'league', target: 21, poTarget: 21, handicap: 0, court: 1 });
+  assert.deepStrictEqual(t.setup.groups.map(g => g.name), ['랍스터', '소갈비', '양갈비', '닭갈비'], "12/2 김형준: '시드' 없이 급수 이름만");
   assert.ok(t.setup.groups.every(g => g.format === 'league' && g.handicap === 0), '기본은 모두 리그 1바퀴 · 핸디 0:0 (돼장 12/1)');
   assert.deepStrictEqual(t.setup.groups.map(g => g.court), [1, 2, 3, 3], '기본 코트는 코트 수 안에서');
 });
@@ -262,7 +263,7 @@ test('summary: 끝난 단계 요약 한 줄', () => {
   const t = TA.newTour(); t.setup = SETUP();
   assert.strictEqual(f(1, t, PM), '송년 뚠뚠배 · 12/18 · 풍덕초 · 코트 1·2·3');
   assert.strictEqual(f(2, t, PM), '참가 8명 (게스트 3)');
-  assert.strictEqual(f(3, t, PM), '2개 시드 · 1시드 랍스터 · 2시드');
+  assert.strictEqual(f(3, t, PM), '2개 조 · 1시드 랍스터 · 2시드', '요약 문구도 조 (이름은 돼장이 넣은 그대로)');
   assert.strictEqual(f(4, t, PM), '4팀 · 짝 없음 0');
   t.setup.matches = Tourney.groupMatches(t.setup, { slotMinutes: 15 });
   assert.strictEqual(f(5, t, PM), '2경기');
@@ -461,6 +462,13 @@ test('대진 만들기: 경고 표시, 진행 중 경기가 있으면 버튼 막
   act('t-a-build');
   assert.strictEqual(JSON.stringify(A.t.setup.matches), before, '눌러도 안 바뀜');
   assert.ok(!/data-act="t-a-pair"/.test(html), '진행 중이면 페어 못 바꿈');
+});
+test("12/2 김형준: 관리 화면(새 대회 조 단계)에도 '시드'라는 말 없음", () => {
+  const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
+  const A = TA._A(); A.done = { 1: true, 2: true }; A.t.setup.entrants = SETUP().entrants;
+  const html = TA.render(c, T.st);
+  assert.ok(/id="ta-gname-1"[^>]*value="랍스터"/.test(html), '조 이름 칸');
+  assert.ok(!/시드/.test(html), (html.match(/.{0,40}시드.{0,20}/) || [''])[0]);
 });
 test('시드 화면: 핸디(시작 점수) 칸은 리그 → 4강일 때만, 기본 0', () => {
   const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');

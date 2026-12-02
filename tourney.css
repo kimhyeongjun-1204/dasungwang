@@ -15,7 +15,7 @@
   --tq-live: #247653;    /* 진행 중 테두리·승리 글씨(흰 바탕 5.5:1) */
   --tq-lose: #6B7280;    /* 패배 글씨(흰 바탕 4.8:1) — 빨강은 점수판 오른쪽 팀 색이라 패배엔 안 씀 */
   --font-tq: "Jua", "Noto Sans KR", "Malgun Gothic", sans-serif;
-  /* 시드(조) 포인트: 1~4시드 */
+  /* 조 포인트: 1~4번째 조 */
   --tq-g1: #B8403A; --tq-g2: #8E5A2B; --tq-g3: #2E8B57; --tq-g4: #D2648A;
 }
 .tq { display: grid; gap: var(--sp-3); }
