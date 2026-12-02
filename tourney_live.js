@@ -520,7 +520,7 @@ var TLive = (function () {
       : r.referee ? '심판: ' + esc(playerName(pm, r.referee)) + ' · 보기만 해요' : '심판이 아직 없어요 · 보기만 해요';
     return '<div class="tl-ref ' + r.mode + '"' + (L ? ' data-court="' + L.court + '"' : '') + '>' +
       '<div class="tl-halves">' + halves + '</div>' +
-      '<p class="tl-rot" aria-hidden="true">폰을 가로로 돌려 주세요</p>' + (tab && mine && !tLeft(ctx, m.id) ? posAsk : ask) +
+      '<p class="tl-rot" aria-hidden="true">폰을 가로로 돌려 주세요</p>' + (function (pop) { return pop ? '<div class="tl-dim" aria-hidden="true"></div>' + pop : ''; })(tab && mine && !tLeft(ctx, m.id) ? posAsk : ask) +
       '<div class="tl-rbar">' + close + '<button class="tl-tb" data-act="t-l-swap" aria-pressed="' + A.swap + '">⇄ 코트 바꾸기</button>' +
       '<span class="tl-who">' + (L ? L.court + '코트 · ' : '') + info + ' · ' + who + '</span>' +
       (staff && !mine && r.referee && r.referee !== me ? '<button class="tl-tb" data-act="t-l-claim" data-m="' + esc(m.id) + '">내가 이어서 맡기</button>' : '') +

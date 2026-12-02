@@ -753,4 +753,20 @@ test('12/2 김형준: 점수판 팝업(끝낼지 묻기·팀 위치 확인)은 �
   assert.ok(/top: 50%/.test(rule) && /left: 50%/.test(rule) && /translate\(-50%, -50%\)/.test(rule) && !/bottom:/.test(rule), rule);
 });
 
+test('12/2 김형준: 점수판 팝업(팀 위치 확인·끝낼지 묻기)이 뜨면 뒤 배경은 어둡고 흐리게, 팝업이 없으면 없음', async () => {
+  const c = openTab({ court: 1, away: {} });
+  let html = TA.standalonePage();
+  assert.ok(/팀 위치 확인/.test(html) && /class="tl-dim"/.test(html), '팀 위치 확인 + 배경');
+  TA.onAct('t-l-tpos-ok', el({}), {});
+  html = TA.standalonePage();
+  assert.ok(/data-act="t-l-fin" data-m="1-1"/.test(html) && /class="tl-dim"/.test(html), '21:15 끝낼지 묻기 + 배경');
+  TA.onAct('t-l-ask-no', el({}), {});
+  html = TA.standalonePage();
+  assert.ok(!/class="tl-dim"/.test(html), '팝업 닫으면 배경도 없음');
+  location.hash = '';
+  const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_live.css'), 'utf8');
+  const rule = (css.match(/\.tl-dim \{[^}]*\}/) || [''])[0];
+  assert.ok(/inset: 0/.test(rule) && /backdrop-filter: blur\(/.test(rule) && /background: rgb\(0 0 0/.test(rule), rule);
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });
