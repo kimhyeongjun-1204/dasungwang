@@ -1466,7 +1466,9 @@
         '<div class="lg-groups">' + LG.map(function (g) {
           return '<button class="lg-group g' + g.id + '" data-act="lg-group" data-v="' + g.id + '"><span class="lg-faces" aria-hidden="true">' +
             GROUP_GRADES[g.id].map(function (c) { return '<i class="ch ch-' + c + '"></i>'; }).join('') + '</span><b>' + esc(gname(g.id)) + '</b><small class="num">' + g.members.length + '명</small></button>';
-        }).join('') + '</div></section>';
+        }).join('') + '</div>' +
+        // 12/2 김형준: 대회 날 심판 태블릿(3대)은 회원 로그인 대신 태블릿 PIN으로
+        '<a class="lg-tablet small" href="#tablet">🏸 대회 심판 태블릿으로 들어가기</a></section>';
     }
     var g = LG.filter(function (x) { return x.id === lg.gid; })[0] || { members: [] };
     if (lg.step === 'name' || !lg.pid) {
@@ -1615,7 +1617,7 @@
       [['plan', '참석·편성'], ['members', '회원'], ['seeds', '실력 순위'], ['pred', '예측'], ['settings', '설정']].map(function (s) {
         return '<button data-act="sec" data-v="' + s[0] + '" aria-pressed="' + (ui.sec === s[0]) + '">' + s[1] + '</button>';
       }).join('') + '</div></div>';
-    out += '<button class="card my-rec" data-act="t-admin">🏆 ' + TApp.LABEL + ' 대회 관리 <span class="muted">만들기·명단·시드·대진·공개 ›</span></button>';
+    out += '<button class="card my-rec" data-act="t-admin">🏆 ' + TApp.LABEL + ' 대회 관리 <span class="muted">만들기·명단·조·대진·공개 ›</span></button>';
     if (ui.sec === 'members') return out + viewMembers();
     if (ui.sec === 'seeds') return out + viewSeeds();
     if (ui.sec === 'settings') return out + viewSettings();

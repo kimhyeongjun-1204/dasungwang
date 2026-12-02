@@ -1159,7 +1159,7 @@ create table if not exists public.tournaments (
 create table if not exists public.t_live (
   tournament_id text not null references public.tournaments(id) on delete cascade,
   match_id text not null,
-  status text not null check (status in ('playing', 'done')),
+  status text not null check (status in ('playing', 'done', 'reserved')),
   court int,
   played_court int,              -- 처음 넣은 코트. 끝나도 남김(심판 = 그 코트 직전 경기 이긴 팀)
   score_a int not null default 0,
@@ -1188,6 +1188,23 @@ alter table public.t_score_log enable row level security;
 -- 코트에서 빼기(DELETE)도 tournament_id 필터 Realtime으로 가게 (Supabase: replica identity full이 아니면 DELETE는 필터 못 함)
 alter table public.t_live replica identity full;
 alter table public.t_live add column if not exists played_court int;
+-- 12/2: 'reserved' = 도우미가 그 코트 다음 경기로 예약(아직 시작 전). 운영 DB엔 이미 표가 있어 제약을 다시 만듦
+alter table public.t_live drop constraint if exists t_live_status_check;
+alter table public.t_live add constraint t_live_status_check check (status in ('playing', 'done', 'reserved'));
+-- 코트 태블릿(12/2 김형준): 태블릿 3대를 PIN 하나로 로그인 → 코트 전용 화면에서 점수판. 관리 열쇠(admin_session)와 따로 둬서 다승왕 진행·자리 비움 권한은 없음
+create table if not exists public.t_tablet_secret (
+  id int primary key check (id = 1),
+  pin_hash text,
+  fails int not null default 0,
+  locked_until timestamptz
+);
+create table if not exists public.t_tablet_session (
+  token uuid primary key default gen_random_uuid(),
+  expires_at timestamptz not null
+);
+alter table public.t_tablet_secret enable row level security;
+alter table public.t_tablet_session enable row level security;
+revoke all on public.t_tablet_secret, public.t_tablet_session from anon, authenticated;
 revoke all on public.tournaments, public.t_live, public.t_score_log from anon, authenticated;
 grant select on public.tournaments, public.t_live to anon, authenticated;
 drop policy if exists tournaments_read on public.tournaments;
@@ -1244,7 +1261,7 @@ begin
   end if;
   if cur <> p_expected_rev then raise exception 'conflict'; end if;
   -- 진행·끝난 경기: 경기(팀·목표 점수·시작 점수)와 두 팀의 사람(e)이 그대로여야 함
-  if exists (select 1 from public.t_live l where l.tournament_id = p_id and not exists (
+  if exists (select 1 from public.t_live l where l.tournament_id = p_id and l.status <> 'reserved' and not exists (
       select 1 from jsonb_array_elements(p_setup->'matches') m, jsonb_array_elements((select setup from public.tournaments where id = p_id)->'matches') o
        where m->>'id' = l.match_id and o->>'id' = l.match_id and m->>'a' = o->>'a' and m->>'b' = o->>'b'
          and m->'target' is not distinct from o->'target' and m->'start_a' is not distinct from o->'start_a' and m->'start_b' is not distinct from o->'start_b'
@@ -1263,10 +1280,38 @@ begin
   if not public.admin_check(token) then raise exception 'unauthorized'; end if;
   if p_status is null or p_status not in ('draft', 'published', 'live', 'done') then raise exception 'bad_status'; end if;
   -- 진행·끝난 경기가 있으면 초안(돼장에게도 안 보임)으로 못 돌림
-  if p_status = 'draft' and exists (select 1 from public.t_live where tournament_id = p_id) then raise exception 'match_in_play'; end if;
+  if p_status = 'draft' and exists (select 1 from public.t_live where tournament_id = p_id and status <> 'reserved') then raise exception 'match_in_play'; end if;
   update public.tournaments set status = p_status, updated_at = now() where id = p_id;
   if not found then raise exception 'no_tournament'; end if;
   return p_status;
+end $$;
+
+-- 태블릿 로그인: PIN이 맞으면 하루짜리 토큰. 5번 틀리면 1분 잠김(맞는 PIN도 'locked')
+create or replace function public.tablet_login(p_pin text) returns uuid
+language plpgsql security definer set search_path = public, extensions as $$
+declare r public.t_tablet_secret; t uuid;
+begin
+  select * into r from public.t_tablet_secret where id = 1 for update;
+  if r.pin_hash is null then return null; end if;
+  if r.locked_until is not null and r.locked_until > now() then raise exception 'locked'; end if;
+  if p_pin is null or crypt(p_pin, r.pin_hash) <> r.pin_hash then
+    update public.t_tablet_secret set fails = fails + 1, locked_until = case when fails + 1 >= 5 then now() + interval '1 minute' else null end where id = 1;
+    return null;
+  end if;
+  update public.t_tablet_secret set fails = 0, locked_until = null where id = 1;
+  delete from public.t_tablet_session where expires_at < now();
+  insert into public.t_tablet_session (expires_at) values (now() + interval '1 day') returning token into t;
+  return t;
+end $$;
+-- 돼장만: 태블릿 PIN 바꾸기(4자리 숫자). 바꾸면 태블릿 로그인 모두 끊김
+create or replace function public.admin_set_tablet_pin(token uuid, new_pin text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not public.admin_check(token) then raise exception 'unauthorized'; end if;
+  if new_pin is null or new_pin !~ '^[0-9]{4}$' then raise exception 'bad_pin'; end if;
+  insert into public.t_tablet_secret (id, pin_hash) values (1, crypt(new_pin, gen_salt('bf', 8)))
+    on conflict (id) do update set pin_hash = excluded.pin_hash, fails = 0, locked_until = null;
+  delete from public.t_tablet_session;
 end $$;
 
 -- 경기 진행 한 함수 (토큰은 관리 열쇠(돼장·도우미) 또는 회원 로그인 토큰)
@@ -1290,11 +1335,17 @@ declare
   na int;
   nb int;
   ents text[];
+  tab boolean := false;
 begin
   mgr := coalesce(role in ('admin', 'operator'), false);
   if pid is null and role is not null then select s.player_id into pid from public.admin_session s where s.token = t_action.token; end if;
-  if not mgr and pid is null then raise exception 'unauthorized'; end if;
-  if p_action is null or p_action not in ('start', 'cancel', 'edit', 'claim', 'release', 'point', 'finish') then raise exception 'bad_action'; end if;
+  -- 코트 태블릿: 시작(예약된 코트에서)·점수·끝내기만
+  if role is null and pid is null and exists (select 1 from public.t_tablet_session x where x.token = t_action.token and x.expires_at > now()) then
+    tab := true; role := 'tablet';
+  end if;
+  if not mgr and pid is null and not tab then raise exception 'unauthorized'; end if;
+  if p_action is null or p_action not in ('start', 'cancel', 'edit', 'claim', 'release', 'point', 'finish', 'reserve', 'unreserve') then raise exception 'bad_action'; end if;
+  if tab and p_action not in ('start', 'point', 'finish') then raise exception 'unauthorized'; end if;
   select * into t from public.tournaments where id = p_tid;
   if t.id is null then raise exception 'no_tournament'; end if;
   if t.status not in ('published', 'live') then raise exception 'not_open'; end if;
@@ -1304,10 +1355,26 @@ begin
   perform pg_advisory_xact_lock(hashtext('t_live:' || p_tid));
   select * into l from public.t_live where tournament_id = p_tid and match_id = p_match for update;
 
-  if p_action = 'start' then
+  if p_action in ('reserve', 'unreserve') then
+    -- 도우미·돼장: 그 코트 '다음 경기' 예약(시작은 태블릿에서 심판이 확인 후). 한 코트에 예약은 하나
     if not mgr then raise exception 'unauthorized'; end if;
-    if l.match_id is not null then raise exception 'already_started'; end if;
+    if l.match_id is not null and l.status <> 'reserved' then raise exception 'already_started'; end if;
+    if p_action = 'unreserve' then
+      delete from public.t_live where tournament_id = p_tid and match_id = p_match;
+      return null;
+    end if;
     if p_court is null or not (p_court = any(t.courts)) then raise exception 'bad_court'; end if;
+    delete from public.t_live where tournament_id = p_tid and status = 'reserved' and court = p_court and match_id <> p_match;
+    if l.match_id is null then
+      insert into public.t_live (tournament_id, match_id, status, court, score_a, score_b) values (p_tid, p_match, 'reserved', p_court, sa0, sb0) returning * into l;
+    else
+      update public.t_live set court = p_court, version = version + 1, updated_at = now() where tournament_id = p_tid and match_id = p_match returning * into l;
+    end if;
+  elsif p_action = 'start' then
+    if not mgr and not tab then raise exception 'unauthorized'; end if;
+    if l.match_id is not null and l.status <> 'reserved' then raise exception 'already_started'; end if;
+    if p_court is null or not (p_court = any(t.courts)) then raise exception 'bad_court'; end if;
+    if l.status = 'reserved' and l.court <> p_court then raise exception 'bad_court'; end if;   -- 예약된 경기는 그 코트에서만
     if exists (select 1 from public.t_live x where x.tournament_id = p_tid and x.status = 'playing' and x.court = p_court) then raise exception 'court_busy'; end if;
     -- 같은 선수가 다른 코트에서 뛰는 중이면 거부
     select array_agg(e) into ents from jsonb_array_elements(t.setup->'teams') tm, jsonb_array_elements_text(tm->'e') e where tm->>'id' in (m->>'a', m->>'b');
@@ -1315,7 +1382,13 @@ begin
                 where x.tournament_id = p_tid and x.status = 'playing' and om->>'id' = x.match_id and tm->>'id' in (om->>'a', om->>'b') and e = any(ents)) then
       raise exception 'player_busy';
     end if;
-    insert into public.t_live (tournament_id, match_id, status, court, played_court, score_a, score_b) values (p_tid, p_match, 'playing', p_court, p_court, sa0, sb0) returning * into l;
+    if l.match_id is null then
+      insert into public.t_live (tournament_id, match_id, status, court, played_court, score_a, score_b) values (p_tid, p_match, 'playing', p_court, p_court, sa0, sb0) returning * into l;
+    else
+      update public.t_live set status = 'playing', court = p_court, played_court = p_court, score_a = sa0, score_b = sb0, version = version + 1, started_at = now(), updated_at = now()
+       where tournament_id = p_tid and match_id = p_match returning * into l;
+    end if;
+    delete from public.t_live where tournament_id = p_tid and status = 'reserved' and court = p_court and match_id <> p_match;
     if t.status = 'published' then update public.tournaments set status = 'live' where id = p_tid; end if;
   elsif p_action = 'cancel' then
     if not mgr then raise exception 'unauthorized'; end if;
@@ -1339,10 +1412,10 @@ begin
       update public.t_live set referee = pid, version = version + 1, updated_at = now() where tournament_id = p_tid and match_id = p_match returning * into l;
     elsif p_action = 'release' then
       -- 심판 놓기: 심판 본인 또는 돼장·도우미 (점수만 보려다 맡은 사람이 자리를 떠도 다른 참가자가 이어 맡게)
-      if not mgr and coalesce(l.referee, '') <> pid then raise exception 'not_referee'; end if;
+      if not mgr and (pid is null or coalesce(l.referee, '') <> pid) then raise exception 'not_referee'; end if;
       update public.t_live set referee = null, version = version + 1, updated_at = now() where tournament_id = p_tid and match_id = p_match returning * into l;
     else
-      if not mgr and coalesce(l.referee, '') <> pid then raise exception 'not_referee'; end if;
+      if not mgr and not tab and (pid is null or coalesce(l.referee, '') <> pid) then raise exception 'not_referee'; end if;
       if p_action = 'point' then
         if p_side is null or p_side not in ('a', 'b') then raise exception 'bad_side'; end if;
         if p_delta is null or p_delta not in (1, -1) then raise exception 'bad_delta'; end if;
@@ -1365,6 +1438,7 @@ begin
 end $$;
 revoke all on function public.t_setup_ok(jsonb) from public, anon, authenticated;
 revoke all on function public.admin_tournament_save(uuid, text, text, date, text, int[], jsonb, int), public.admin_tournament_status(uuid, text, text),
-  public.t_action(uuid, text, text, text, int, text, int, int, int, int) from public;
+  public.t_action(uuid, text, text, text, int, text, int, int, int, int), public.tablet_login(text), public.admin_set_tablet_pin(uuid, text) from public;
+grant execute on function public.tablet_login(text), public.admin_set_tablet_pin(uuid, text) to anon, authenticated;
 grant execute on function public.admin_tournament_save(uuid, text, text, date, text, int[], jsonb, int), public.admin_tournament_status(uuid, text, text),
   public.t_action(uuid, text, text, text, int, text, int, int, int, int) to anon, authenticated;

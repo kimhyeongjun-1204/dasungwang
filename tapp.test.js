@@ -44,7 +44,7 @@ function fakeCtx(o) {
 const SETUP = { groups: [{ id: '1', name: '1시드', format: 'league' }], entrants: [{ id: 'e1', player_id: 'p1' }, { id: 'e2', player_id: 'p2' }, { id: 'e3', player_id: 'p3' }, { id: 'e4', player_id: 'p4' }],
   teams: [{ id: 'A', group: '1', e: ['e1', 'e2'] }, { id: 'B', group: '1', e: ['e3', 'e4'] }], matches: [{ id: '1-1', group: '1', stage: 'league', no: 1, a: 'A', b: 'B', start_a: 0, start_b: 0, target: 21 }] };
 const TOUR = (id, date) => ({ id, name: '송년 ' + id, date, venue: '풍덕초', courts: [1, 2, 3], status: 'published', setup: SETUP, rev: 1 });
-function reset(T) { T.st.list = null; T.st.tid = null; T.st.live = {}; T.st.away = {}; T.st.view = null; T.st.ref = null; T.st.busy = {}; T.st.err = ''; T.st.failAt = 0; T.st.liveAt = {}; T.st.back = null; if (T.st.poll) clearInterval(T.st.poll); T.st.poll = null; T.st.watch = null; }
+function reset(T) { T.st.list = null; T.st.tid = null; T.st.live = {}; T.st.res = {}; T.st.away = {}; T.st.view = null; T.st.ref = null; T.st.busy = {}; T.st.err = ''; T.st.failAt = 0; T.st.liveAt = {}; T.st.back = null; if (T.st.poll) clearInterval(T.st.poll); T.st.poll = null; T.st.watch = null; }
 
 console.log('tourney_app.js');
 test('pick: 오늘 이후 가장 가까운 대회, 없으면 가장 최근 대회', () => {
@@ -258,6 +258,86 @@ test('build.js: tourney.js·tourney_app.js·화면 파일 3개·css를 묶음', 
   const order = ['app-logic', 'app-tourney', 'app-tapp', 'app-tadmin', 'app-tview', 'app-tlive', 'app-js'].map(id => build.indexOf("id=\"" + id + "\""));
   assert.ok(order.every(x => x > 0), 'script id');
   assert.deepStrictEqual(order.slice().sort((a, b) => a - b), order, 'app.js보다 먼저');
+});
+
+
+// ---- 12/2 김형준: 태블릿 심판 · 다음 경기 예약 ----
+function memLs() { const m = {}; return { m, get: k => (k in m ? m[k] : null), set: (k, v) => { m[k] = String(v); }, del: k => { delete m[k]; } }; }
+test('12/2 예약: 예약 줄(reserved)은 진행 상태(live)에 안 넣고 st.res(경기 → 코트)로 따로', async () => {
+  const T = need(); reset(T);
+  assert.deepStrictEqual(Object.keys(T.liveMap([{ match_id: 'm1', status: 'reserved', court: 2, version: 1 }, { match_id: 'm2', status: 'playing', court: 1, version: 1 }])), ['m2']);
+  assert.deepStrictEqual(T.resMap([{ match_id: 'm1', status: 'reserved', court: 2 }, { match_id: 'm2', status: 'playing', court: 1 }]), { m1: 2 });
+  const c = fakeCtx({ list: [TOUR('t1', '2026-12-18')], live: [{ match_id: '1-1', status: 'reserved', court: 3, score_a: 0, score_b: 0, version: 1 }] }); T.init(c);
+  await T.load();
+  assert.deepStrictEqual(T.st.res, { '1-1': 3 }); assert.deepStrictEqual(T.st.live, {});
+  reset(T);
+});
+test('12/2 예약: reserve 결과는 st.res로(같은 코트 다른 예약은 지움), unreserve(null)면 빼고, start면 live로 옮기고 그 코트 예약을 지움', async () => {
+  const T = need(); reset(T);
+  let c = fakeCtx({ token: 'op', ui: { op: true }, row: { match_id: '1-1', status: 'reserved', court: 2, score_a: 0, score_b: 0, version: 1 } }); T.init(c);
+  T.st.list = [TOUR('t1', '2026-12-18')]; T.st.tid = 't1'; T.st.live = {}; T.st.res = { x: 2, y: 1 };
+  await T.action('reserve', '1-1', { court: 2 });
+  assert.deepStrictEqual(c.calls.find(x => x[0] === 'tAction').slice(1, 6), ['op', 't1', '1-1', 'reserve', { court: 2 }]);
+  assert.deepStrictEqual(T.st.res, { y: 1, '1-1': 2 }, '2코트 예약은 하나만');
+  assert.ok(!('1-1' in T.st.live));
+  c = fakeCtx({ token: 'op', ui: { op: true }, row: null }); T.init(c);
+  await T.action('unreserve', '1-1');
+  assert.deepStrictEqual(T.st.res, { y: 1 });
+  T.st.res = { '1-1': 1, z: 1 };
+  c = fakeCtx({ token: 'op', ui: { op: true }, row: { match_id: '1-1', status: 'playing', court: 1, score_a: 0, score_b: 0, version: 2 } }); T.init(c);
+  await T.action('start', '1-1', { court: 1 });
+  assert.deepStrictEqual(T.st.res, {}, '시작하면 그 코트 예약 없음');
+  assert.strictEqual(T.st.live['1-1'].status, 'playing');
+  reset(T);
+});
+test('12/2 태블릿: #tablet 은 로그인 없는 화면, 태블릿 열쇠·코트는 이 기기에 기억, 태블릿 화면의 요청은 태블릿 열쇠로', async () => {
+  const T = need(); reset(T);
+  location.hash = '#tablet'; assert.deepStrictEqual(T.standalone(), { kind: 'tablet', court: null });
+  const ls = memLs(), calls = [];
+  const c = fakeCtx({ list: [TOUR('t1', '2026-12-18')] }); c.ls = ls;
+  c.remote().tabletLogin = pin => { calls.push(pin); return Promise.resolve(pin === '1234' ? 'tab-tok' : null); };
+  T.init(c);
+  assert.deepStrictEqual(T.tablet(), { tok: null, court: null });
+  assert.strictEqual(await T.tabletLogin('9999'), false); assert.strictEqual(ls.get('ddw-ttok'), null);
+  assert.strictEqual(await T.tabletLogin('1234'), true);
+  assert.deepStrictEqual(T.tablet(), { tok: 'tab-tok', court: null });
+  T.tabletCourt(2); assert.deepStrictEqual(T.tablet(), { tok: 'tab-tok', court: 2 });
+  T.st.list = [TOUR('t1', '2026-12-18')]; T.st.tid = 't1';
+  await T.action('start', '1-1', { court: 2 });
+  assert.strictEqual(c.calls.find(x => x[0] === 'tAction')[1], 'tab-tok', '태블릿 열쇠');
+  T.tabletCourt(null); assert.strictEqual(T.tablet().court, null, '코트 바꾸기');
+  location.hash = ''; assert.strictEqual(T.tablet(), null, '#tablet 밖에선 태블릿 아님');
+  location.hash = '#board/2'; assert.strictEqual(T.tablet(), null, '#board·#tv(로그인 없는 다른 화면)도 태블릿 아님');
+  location.hash = '';
+  reset(T);
+});
+test('12/2 태블릿: 열쇠가 만료(unauthorized)면 열쇠를 지워 PIN 화면으로', async () => {
+  const T = need(); reset(T);
+  location.hash = '#tablet';
+  const ls = memLs(); ls.set('ddw-ttok', 'old'); ls.set('ddw-tcourt', '1');
+  const c = fakeCtx({ fail: 'unauthorized' }); c.ls = ls; T.init(c);
+  T.st.list = [TOUR('t1', '2026-12-18')]; T.st.tid = 't1'; T.st.live = { '1-1': { status: 'playing', version: 2 } };
+  await T.action('point', '1-1', { side: 'a', delta: 1 }).catch(() => { });
+  assert.strictEqual(T.tablet().tok, null);
+  assert.ok(!c.calls.some(x => x[0] === 'expired'), '관리 열쇠 만료 처리 아님');
+  location.hash = ''; reset(T);
+});
+test('12/2 태블릿: app.js 로그인 화면에 태블릿 들어가기(#tablet)', () => {
+  const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  const lg = app.slice(app.indexOf('function viewLogin'), app.indexOf('function lgPick'));
+  assert.ok(/href="#tablet"/.test(lg), '로그인 화면에 #tablet 링크');
+});
+test('12/2 태블릿: remote.js tabletLogin(PIN) · adminSetTabletPin, 오류 코드 locked', () => {
+  const r = fs.readFileSync(path.join(__dirname, 'remote.js'), 'utf8');
+  assert.ok(/tabletLogin: function \(pin\) \{ return rpc\('tablet_login', \{ p_pin: pin \}\)/.test(r));
+  assert.ok(/adminSetTabletPin: function \(token, pin\) \{ return rpc\('admin_set_tablet_pin', \{ token: token, new_pin: pin \}\)/.test(r));
+  assert.ok(/CODES = \[[^\]]*'locked'/.test(r));
+});
+
+test('12/2 발견: remote.js tLive가 played_court를 읽어야 심판 안내(그 코트 직전 경기 승자)가 실제 서버에서도 나옴', () => {
+  const r = fs.readFileSync(path.join(__dirname, 'remote.js'), 'utf8');
+  const sel = (/from\('t_live'\)\.select\('([^']+)'\)/.exec(r) || [])[1] || '';
+  assert.ok(sel.split(',').indexOf('played_court') >= 0, 'select: ' + sel);
 });
 
 Promise.all(pending).then(() => { console.log(`\n${passed} passed`); process.exit(); });

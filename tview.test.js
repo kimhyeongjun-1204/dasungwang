@@ -155,14 +155,14 @@ test('myMatches: 내 팀 경기만, 진행 중 → 대기(번호 순) → 끝(�
   assert.deepStrictEqual(ys.map(x => x.m.id + x.side), ['1-1b', '1-4a', '1-6a']);
   assert.deepStrictEqual(V.myMatches(s, live, 'p99'), [], '참가자 아니면 빈 목록');
 });
-test('myLine: 내 쪽 기준 문구 — 대기 / 지금 N코트 + 내 점수:상대 / 이김·짐 + 내 점수:상대', () => {
+test('myLine: 내 쪽 기준 문구 — 대기 / 지금 N코트 + 내 점수:상대 / 승리·패배 + 내 점수:상대 (12/2 김형준: 이김·짐 → 승리·패배)', () => {
   const s = mkSetup();
   const [x] = V.myMatches(s, { '1-1': P(3, 7, 9) }, 'p04');   // p04는 1-1의 b쪽
   assert.deepStrictEqual(need('myLine')(x), { kind: 'playing', tag: '지금 3코트', score: '9 : 7' });
   const [y] = V.myMatches(s, { '1-1': D(17, 21) }, 'p04').filter(z => z.m.id === '1-1');
-  assert.deepStrictEqual(V.myLine(y), { kind: 'done', tag: '이김', score: '21 : 17', win: true });
+  assert.deepStrictEqual(V.myLine(y), { kind: 'done', tag: '승리', score: '21 : 17', win: true });
   const [z] = V.myMatches(s, { '1-1': D(21, 17) }, 'p04').filter(q => q.m.id === '1-1');
-  assert.deepStrictEqual(V.myLine(z), { kind: 'done', tag: '짐', score: '17 : 21', win: false });
+  assert.deepStrictEqual(V.myLine(z), { kind: 'done', tag: '패배', score: '17 : 21', win: false });
   const w = V.myMatches(s, {}, 'p04')[0];
   assert.deepStrictEqual(V.myLine(w), { kind: 'wait', tag: '대기', score: '' });
 });
@@ -286,17 +286,17 @@ test('pickGroup: 고른 시드 → 내 시드 → 첫 시드', () => {
 
 // ================= 화면 =================
 console.log('화면: 대회 홈');
-test('home(참가자): 내 팀·순위·내 경기 먼저, 진행 중 코트 카드는 심판 하기(t-ref data-m)', () => {
+test('home(참가자): 내 팀 → 실시간(코트) → 내 경기 (12/2 김형준: \'지금 코트\' → \'실시간\', 내 경기 위로). 회원 폰 심판 하기는 없앰(태블릿)', () => {
   const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p03' } });   // p03 = 1t2
   assert.ok(html.includes('내 팀'), '내 팀 칸');
   assert.ok(html.includes('박세찬·최네오'), '내 팀 이름');
   assert.ok(html.includes('내 경기'));
-  assert.ok(html.indexOf('내 경기') < html.indexOf('지금 코트'), '내 경기가 코트보다 먼저');
-  assert.ok(/data-act="t-ref" data-m="1-2"/.test(html), '1코트 진행 중 경기 → 심판');
-  assert.ok(/data-act="t-ref" data-m="2-1"/.test(html), '2코트 진행 중 경기 → 심판');
-  assert.ok(html.includes('심판 하기'));
+  assert.ok(!html.includes('지금 코트') && /<h2>실시간<\/h2>/.test(html), '실시간');
+  assert.ok(html.indexOf('<h2>실시간</h2>') < html.indexOf('<h2>내 경기</h2>'), '실시간이 내 경기보다 먼저');
+  assert.ok(html.indexOf('내 팀') < html.indexOf('<h2>실시간</h2>'), '내 팀 칸은 맨 위 그대로');
+  assert.ok(!html.includes('data-act="t-ref"') && !html.includes('심판 하기'), '심판 하기 없음');
   assert.ok(/class="num tv-pa">14<\/b>[\s\S]*?class="num tv-pb">11<\/b>/.test(html), '진행 중 점수(코트 카드)');
-  assert.ok(html.includes('짐') && html.includes('17 : 21'), '내 끝난 경기(1-1 b쪽) 짐 17:21');
+  assert.ok(html.includes('패배') && html.includes('17 : 21'), '내 끝난 경기(1-1 b쪽) 패배 17:21');
   assert.ok(html.includes('17:30'), '시작 시각');
   assert.ok(html.includes('풍덕초 체육관'));
 });
@@ -313,6 +313,14 @@ test('home: 이름은 esc로', () => {
   assert.ok(!html.includes('<b>손님</b>') && html.includes('&lt;b&gt;손님'));
 });
 
+test('12/2 김형준: \'시드\'라는 말은 화면 어디에도 없음(이름 앞 "1시드"도 떼고 랍스터·소갈비처럼만)', () => {
+  for (const v of ['home', 'bracket', 'standings']) for (const me of ['p03', 'p99']) {
+    const { html } = draw(v, { live: LIVE_MID, ui: { me }, g: '1' });
+    assert.ok(!/시드/.test(html), v + '/' + me + ': ' + (html.match(/.{0,40}시드.{0,20}/) || [''])[0]);
+  }
+  const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p03' } });
+  assert.ok(html.includes('랍스터'), '이름은 그대로');
+});
 console.log('화면: 대진');
 test('bracket: 시드 칩(t-v-g), 팀 목록, 리그 표, 경기 목록. 고른 시드만', () => {
   const { html } = draw('bracket', { live: LIVE_MID, ui: { me: 'p99' }, g: '2' });

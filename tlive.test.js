@@ -80,7 +80,7 @@ function mkLive() {
 }
 const AWAY = { p5: { status: 'late', until: NOW + 10 * 60e3 } };
 const TOUR = () => ({ id: 't1', name: '송년 뚠뚠배', date: '2026-12-18', venue: '풍덕초', courts: [1, 2, 3], status: 'live', setup: mkSetup(), rev: 1 });
-function reset() { const s = TA.st; s.list = null; s.tid = null; s.live = {}; s.away = {}; s.view = null; s.ref = null; s.busy = {}; s.err = ''; s.back = null; if (TL && TL.A) TL.resetState(); }
+function reset() { const s = TA.st; s.list = null; s.tid = null; s.live = {}; s.res = {}; s.away = {}; s.view = null; s.ref = null; s.busy = {}; s.err = ''; s.back = null; if (TL && TL.A) TL.resetState(); }
 function open(o) {
   reset(); const c = fakeCtx(o); TA.init(c);
   TA.st.list = [TOUR()]; TA.st.tid = 't1'; TA.st.live = o && o.live || mkLive(); TA.st.away = o && o.away || AWAY;
@@ -129,29 +129,29 @@ test('whyLines: 코트에서 뛰는 팀은 \'N코트에서 뛰는 중\', 자리 
   const dup = { m: s.matches[0], why: [{ kind: 'away', player: 'p1', status: 'out', until: null }, { kind: 'away', player: 'p1', status: 'out', until: null }] };
   assert.deepStrictEqual(f(dup, s, PM), ['강하나 못 옴'], '같은 문구는 한 번');
 });
-test('progressModel: 코트 칸(경과 분·오래 걸림·끝낼 수 있나), 빈 코트 추천은 기본 코트 시드 먼저·사람 겹치면 다음', () => {
+test('progressModel: 코트 칸(경과 분·오래 걸림·끝낼 수 있나) + 코트마다 다음 경기(12/2: 그 코트 예약, 없으면 그 코트 순서)', () => {
   const f = need('progressModel'), s = mkSetup();
   const p = f(s, mkLive(), AWAY, { courts: [1, 2, 3], now: NOW });
   assert.deepStrictEqual(p.cards.map(c => [c.no, c.m && c.m.id, c.min, c.long, c.canFinish]), [[1, '1-1', 30, true, true], [2, null, null, false, false], [3, null, null, false, false]]);
   assert.deepStrictEqual(p.board.ready.map(r => r.m.id), ['2-2', '2-3']);
-  assert.strictEqual(p.cards[1].suggest && p.cards[1].suggest.id, '2-2', '2코트는 2시드 맨 위');
-  assert.strictEqual(p.cards[2].suggest, null, '2-3은 2-2와 2t3이 겹쳐 같이 못 넣음');
-  // 1코트가 비면: 1코트엔 1시드 경기(번호 같으면 기본 코트 시드), 3코트엔 나머지 맨 위
-  const live2 = mkLive(); delete live2['1-1'];
-  const p2 = f(s, live2, {}, { courts: [1, 2, 3], now: NOW });
-  assert.strictEqual(p2.cards[0].suggest.id, '1-1');
-  assert.strictEqual(p2.cards[1].suggest.id, '2-2');
-  assert.strictEqual(p2.cards[2].suggest, null, '남은 경기(1-2·1-3·2-3)는 모두 1·2코트 추천과 사람이 겹침');
-  const used = [p2.cards[0].suggest, p2.cards[1].suggest, p2.cards[2].suggest].filter(Boolean).map(m => m.id);
-  assert.strictEqual(new Set(used).size, used.length, '같은 경기를 두 코트에 추천 안 함');
+  assert.deepStrictEqual(p.cards.map(c => c.next && [c.next.m.id, c.next.reserved]), [null, ['2-2', false], null], '1코트 남은 1시드 경기는 최다섯 늦음으로 못 함, 3코트는 기본 시드 없음');
+  const p2 = f(s, mkLive(), AWAY, { courts: [1, 2, 3], now: NOW, res: { '2-3': 3 } });
+  assert.deepStrictEqual(p2.cards.map(c => c.next && [c.next.m.id, c.next.reserved]), [null, ['2-2', false], ['2-3', true]]);
 });
-test('pickSuggest: 기본 코트 시드는 맨 위 번호와 같을 때만 먼저(번호가 더 크면 맨 위 경기)', () => {
-  const f = need('pickSuggest'), s = mkSetup();
-  const ready = [{ m: s.matches[0] }, { m: s.matches[4] }];   // 1-1(no1), 2-2(no2)
-  assert.strictEqual(f(s, ready, 2, {}).id, '1-1', '2시드 경기는 번호가 커서 맨 위 1-1');
-  assert.strictEqual(f(s, [{ m: s.matches[0] }, { m: s.matches[3] }], 2, {}).id, '2-1', '번호 같으면 2코트 기본 시드');
-  assert.strictEqual(f(s, ready, 1, { e1: 1 }).id, '2-2', '이미 추천한 사람과 겹치면 건너뜀');
-  assert.strictEqual(f(s, [], 1, {}), null);
+test('12/2 nextOn: 그 코트 다음 경기 = 그 코트 예약 경기, 없으면 그 코트가 기본인 시드의 바로 가능한 경기 중 번호 순(못 하는 경기는 건너뜀)', () => {
+  const f = need('nextOn'), s = mkSetup(), o = { courts: [1, 2, 3], now: NOW };
+  const id = x => x && [x.m.id, x.reserved];
+  assert.deepStrictEqual(id(f(s, mkLive(), {}, {}, 1, o)), ['1-2', false], '1코트 1경기(진행 중) 다음은 1코트 2경기 — 지금 뛰는 팀이어도 그 코트 경기가 끝난 뒤로 봄');
+  assert.deepStrictEqual(id(f(s, mkLive(), {}, { p1: { status: 'out' } }, 1, o)), ['1-3', false], '2경기에 못 오는 사람이 있으면 3경기');
+  assert.deepStrictEqual(id(f(s, mkLive(), {}, {}, 2, o)), ['2-2', false]);
+  assert.strictEqual(f(s, mkLive(), {}, {}, 3, o), null, '3코트가 기본인 시드 없음 → 예약만');
+  assert.deepStrictEqual(id(f(s, mkLive(), { '2-3': 1 }, {}, 1, o)), ['2-3', true], '도우미가 1코트에 예약한 경기가 먼저');
+  assert.deepStrictEqual(id(f(s, mkLive(), { '2-2': 3 }, {}, 2, o)), ['2-3', false], '다른 코트에 예약된 경기는 건너뜀');
+  assert.deepStrictEqual(id(f(s, mkLive(), { '2-2': 3 }, {}, 3, o)), ['2-2', true]);
+  const blk = f(s, mkLive(), { '1-2': 3 }, { p1: { status: 'out' } }, 3, o);
+  assert.deepStrictEqual(id(blk), ['1-2', true], '예약은 못 하는 사람이 있어도 보여 줌');
+  assert.ok(blk.why && blk.why.length, '대신 이유를 같이');
+  assert.strictEqual(f(s, mkLive(), { '2-1': 2 }, {}, 2, o).m.id, '2-2', '이미 끝난 경기 예약 줄은 무시');
 });
 test('canFinish: 한쪽만 목표 점수일 때만', () => {
   const f = need('canFinish'), m = { target: 21, start_a: 0, start_b: 0 };
@@ -190,12 +190,6 @@ test('refModel: 심판 없음→claim, 내가 심판→누르기, 남이 심판�
   assert.deepStrictEqual([p2.a, p2.ask, p2.canFinish], [20, false, false], '서버는 21점이어도 −1 보내는 중이면 끝내기 막힘');
   const d = f(m, L({ status: 'done', court: null, score_a: 15, score_b: 21 }), { me: 'p3' });
   assert.strictEqual(d.mode, 'done'); assert.strictEqual(d.winner, 'b');
-});
-test('nextFor: 그 코트가 기본인 시드의 아직 안 한 경기 중 번호가 가장 작은 것', () => {
-  const f = need('nextFor'), s = mkSetup(), live = mkLive();
-  assert.strictEqual(f(s, live, 1).id, '1-2');
-  assert.strictEqual(f(s, live, 2).id, '2-2');
-  assert.strictEqual(f(s, live, 3), null, '3코트가 기본인 시드 없음');
 });
 test('tvModel: 코트마다 진행 중 경기·다음 경기, 시드마다 순위·끝난 경기 수', () => {
   const f = need('tvModel'), t = TOUR();
@@ -243,13 +237,13 @@ function mkBig() {
   live[first('2')[1].id] = { status: 'playing', court: 2, score_a: 9, score_b: 12, referee: null, version: 22, started_at: NOW - 8 * 60e3 };
   return { setup, live };
 }
-test('40경기 모양(4시드×5팀, 코트 3): 빈 3코트엔 3시드 2번째 추천, 바로 가능 번호 순, 빔은 시드 4칸×5줄', () => {
+test('40경기 모양(4시드×5팀, 코트 3): 빈 3코트 다음은 3시드 2번째, 바로 가능 번호 순, 빔은 시드 4칸×5줄', () => {
   const { setup, live } = mkBig();
   assert.strictEqual(setup.matches.length, 40);
   const p = need('progressModel')(setup, live, {}, { courts: [1, 2, 3], now: NOW });
   assert.deepStrictEqual(p.cards.map(c => !!c.m), [true, true, false]);
-  const sg = p.cards[2].suggest;
-  assert.ok(sg && sg.group === '3' && sg.no === 2, '3코트 추천: 번호 가장 작은 2번째 중 3코트가 기본인 3시드 먼저 (' + (sg && sg.id) + ')');
+  const sg = p.cards[2].next && p.cards[2].next.m;
+  assert.ok(sg && sg.group === '3' && sg.no === 2, '3코트 다음: 번호 가장 작은 2번째 중 3코트가 기본인 3시드 먼저 (' + (sg && sg.id) + ')');
   const nos = p.board.ready.map(r => r.m.no);
   assert.deepStrictEqual(nos, nos.slice().sort((a, b) => a - b), '바로 가능은 번호 오름차순');
   assert.ok(p.board.blocked.every(x => x.why.length), '지금 못 함은 모두 이유가 있음');
@@ -287,19 +281,38 @@ test('경기 진행: 회원은 못 봄, 돼장·도우미는 코트 칸·오래 
   html = TL.views.progress(c, TA.st);
   assert.ok(!/data-act="t-l-fin-ask"/.test(html), '점수가 규칙에 안 맞으면 끝내기 숨김');
 });
-test('경기 진행: 경기 누르면 빈 코트 고르기(빈 코트만 누를 수 있음, 기본 코트 표시) → start', async () => {
-  const c = open({ ui: { op: true }, token: 'op' });
+test('12/2 경기 진행: 경기 누르면 코트 고르기 → 그 코트 다음 경기로 예약(reserve, 경기 중인 코트도 됨, 기본 코트 표시)', async () => {
+  const c = open({ ui: { op: true }, token: 'op', row: { match_id: '2-3', status: 'reserved', court: 1, score_a: 0, score_b: 0, version: 1 } });
   TA.onAct('t-l-pick', el({ 'data-m': '2-3' }), {});
-  const html = TL.views.progress(c, TA.st);
-  const btn = n => (html.match(new RegExp('<button[^>]*data-act="t-l-start" data-m="2-3" data-c="' + n + '"[^>]*>[\\s\\S]*?</button>')) || [''])[0];
-  assert.ok(btn(1) && / disabled/.test(btn(1)), '1코트는 경기 중 → 막힘');
-  assert.ok(btn(2) && !/ disabled/.test(btn(2)) && /기본/.test(btn(2)), '2코트는 2시드 기본');
-  assert.ok(btn(3) && !/ disabled/.test(btn(3)) && !/기본/.test(btn(3)));
-  TA.onAct('t-l-start', el({ 'data-m': '2-3', 'data-c': '3' }), {});
+  let html = TL.views.progress(c, TA.st);
+  const btn = n => (html.match(new RegExp('<button[^>]*data-act="t-l-res" data-m="2-3" data-c="' + n + '"[^>]*>[\\s\\S]*?</button>')) || [''])[0];
+  assert.ok(btn(1) && !/ disabled/.test(btn(1)), '1코트는 경기 중이어도 다음 경기로 예약 가능');
+  assert.ok(btn(2) && /기본/.test(btn(2)), '2코트는 2시드 기본');
+  assert.ok(btn(3));
+  assert.ok(!/data-act="t-l-start" data-m="2-3"/.test(html), '고르기에서 바로 시작 X (심판이 태블릿에서 확인하고 시작)');
+  TA.onAct('t-l-res', el({ 'data-m': '2-3', 'data-c': '1' }), {});
   await tick();
   const call = c.calls.find(x => x[0] === 'tAction');
-  assert.deepStrictEqual([call[1], call[3], call[4], call[5].court], ['op', '2-3', 'start', 3]);
-  assert.strictEqual(TL.A.pick, null, '넣으면 고르기 닫힘');
+  assert.deepStrictEqual([call[1], call[3], call[4], call[5].court], ['op', '2-3', 'reserve', 1]);
+  assert.strictEqual(TL.A.pick, null, '예약하면 고르기 닫힘');
+  assert.deepStrictEqual(TA.st.res, { '2-3': 1 });
+  html = TL.views.progress(c, TA.st);
+  const c1 = html.slice(html.indexOf('<b class="tl-cn">1코트'), html.indexOf('<b class="tl-cn">2코트'));
+  assert.ok(/다음/.test(c1) && /예약/.test(c1) && /data-act="t-l-unres" data-m="2-3"/.test(c1), '1코트 칸에 예약된 다음 경기 + 예약 취소');
+  assert.ok(/class="chip tl-resv"[^>]*>1코트 예약/.test(html), '바로 가능 줄에 예약 표시');
+});
+test('12/2 경기 진행: 빈 코트 칸은 그 코트 다음 경기(자동)와 [바로 시작](태블릿이 없을 때), 예약 취소는 unreserve', async () => {
+  const c = open({ ui: { op: true }, token: 'op', row: null });
+  TA.st.res = { '2-3': 3 };
+  const html = TL.views.progress(c, TA.st);
+  const c2 = html.slice(html.indexOf('<b class="tl-cn">2코트'), html.indexOf('<b class="tl-cn">3코트'));
+  assert.ok(/자동/.test(c2) && /data-act="t-l-start" data-m="2-2" data-c="2"/.test(c2), '2코트: 자동 다음 2-2 + 바로 시작');
+  const c3 = html.slice(html.indexOf('<b class="tl-cn">3코트'), html.indexOf('</section>', html.indexOf('<b class="tl-cn">3코트')));
+  assert.ok(/예약/.test(c3) && /data-act="t-l-start" data-m="2-3" data-c="3"/.test(c3));
+  TA.onAct('t-l-unres', el({ 'data-m': '2-3' }), {});
+  await tick();
+  assert.strictEqual(c.calls.find(x => x[0] === 'tAction')[4], 'unreserve');
+  assert.deepStrictEqual(TA.st.res, {});
 });
 test('경기 진행: 코트에서 빼기는 한 번 더 묻고 cancel, 끝내기도 묻고 finish', async () => {
   const c = open({ ui: { op: true }, token: 'op', row: null });
@@ -576,4 +589,168 @@ test('리뷰 반영: 심판 놓기 누르면 release 요청', async () => {
   assert.deepStrictEqual(c.calls.filter(x => x[0] === 'tAction').map(x => x[4]), ['release']);
   assert.strictEqual(TA.st.live['1-1'].referee, null);
 });
+test('12/2 빔·전자 점수판의 "다음"도 예약을 따름', () => {
+  const t = TOUR();
+  assert.deepStrictEqual(need('tvModel')(t, mkLive(), { '2-3': 3 }, {}).courts.map(c => c.next && c.next.id), ['1-2', '2-2', '2-3']);
+  assert.strictEqual(need('boardModel')(t, mkLive(), 2, { '2-3': 2 }).next.id, '2-3');
+});
+test('12/2 refModel: 태블릿은 심판 없이도 바로 누르는 쪽(mine), 자동 맡기 없음', () => {
+  const f = need('refModel'), m = { target: 21, start_a: 0, start_b: 0 };
+  const r = f(m, { status: 'playing', score_a: 3, score_b: 2, referee: null, version: 4 }, { tablet: true });
+  assert.deepStrictEqual([r.mode, r.auto, r.plus.a, r.minus.b], ['mine', false, true, true]);
+});
+// 태블릿 화면 열기: #tablet, 이 기기 기억(열쇠·코트)
+function openTab(o) {
+  o = o || {};
+  const c = open(o), m = {};
+  if (o.tok !== null) m['ddw-ttok'] = o.tok || 'tab-tok';
+  if (o.court) m['ddw-tcourt'] = String(o.court);
+  c.ls = { get: k => (k in m ? m[k] : null), set: (k, v) => { m[k] = String(v); }, del: k => { delete m[k]; } };
+  c.mem = m;
+  c.remote().tabletLogin = pin => { c.calls.push(['tabletLogin', pin]); return o.loginFail ? Promise.reject({ code: o.loginFail }) : Promise.resolve(pin === '1234' ? 'tab-tok' : null); };
+  TA.init(c); location.hash = '#tablet';
+  return c;
+}
+test('12/2 태블릿: PIN 화면(숫자 버튼) → 4자리 누르면 tabletLogin, 틀리면 안내하고 지움, 맞으면 코트 고르기', async () => {
+  const c = openTab({ tok: null });
+  let html = TA.standalonePage();
+  assert.ok(/심판 태블릿/.test(html) && /data-act="t-l-pin" data-v="1"/.test(html) && /data-act="t-l-pin" data-v="0"/.test(html));
+  ['9', '9', '9'].forEach(d => TA.onAct('t-l-pin', el({ 'data-v': d }), {}));
+  assert.ok(!c.calls.some(x => x[0] === 'tabletLogin'), '3자리까진 안 보냄');
+  TA.onAct('t-l-pin', el({ 'data-v': '9' }), {});
+  await tick(); await tick();
+  assert.deepStrictEqual(c.calls.filter(x => x[0] === 'tabletLogin').map(x => x[1]), ['9999']);
+  html = TA.standalonePage();
+  assert.ok(/PIN이 틀렸어요/.test(html) && TL.A.pin === '');
+  ['1', '2', '3', '4'].forEach(d => TA.onAct('t-l-pin', el({ 'data-v': d }), {}));
+  await tick(); await tick();
+  html = TA.standalonePage();
+  assert.ok(/코트를 선택하세요/.test(html));
+  [1, 2, 3].forEach(n => assert.ok(new RegExp('data-act="t-l-tcourt" data-c="' + n + '"[^>]*>' + n + '번코트').test(html), n + '번코트'));
+  TA.onAct('t-l-tcourt', el({ 'data-c': '2' }), {});
+  assert.strictEqual(c.mem['ddw-tcourt'], '2');
+  location.hash = '';
+});
+test('12/2 태블릿: 5번 틀려 잠기면(locked) 1분 뒤 다시', async () => {
+  const c = openTab({ tok: null, loginFail: 'locked' });
+  ['1', '1', '1', '1'].forEach(d => TA.onAct('t-l-pin', el({ 'data-v': d }), {}));
+  await tick(); await tick();
+  assert.ok(/1분 뒤/.test(TA.standalonePage()));
+  location.hash = '';
+});
+test('12/2 태블릿: 코트 전용 — 진행 중 경기 없으면 그 코트 다음 경기 카드 [이 경기 시작] → start(그 코트), 심판 안내는 안 보임', async () => {
+  const c = openTab({ court: 2, row: { match_id: '2-2', status: 'playing', court: 2, score_a: 0, score_b: 0, version: 1 } });
+  let html = TA.standalonePage();
+  assert.ok(/2번코트/.test(html) && /다음 경기/.test(html) && /2번째/.test(html));
+  assert.ok(html.includes(PM.p7.name) && html.includes(PM.p11.name), '2-2 = 2t1(p7·p8) vs 2t3(p11·p12) 이름');
+  assert.ok(/data-act="t-l-tstart" data-m="2-2"/.test(html));
+  assert.ok(!/tl-refhint/.test(html) && !/심판 [^<]*·/.test(html), '심판 안내는 돼장·도우미만');
+  assert.ok(/data-act="t-l-tcourt" data-c=""/.test(html), '코트 바꾸기');
+  TA.onAct('t-l-tstart', el({ 'data-m': '2-2' }), {});
+  await tick();
+  const call = c.calls.find(x => x[0] === 'tAction');
+  assert.deepStrictEqual([call[1], call[3], call[4], call[5].court], ['tab-tok', '2-2', 'start', 2]);
+  html = TA.standalonePage();
+  assert.ok(/data-act="t-l-pt" data-side="a" data-d="1"/.test(html), '시작하면 바로 점수판');
+  location.hash = '';
+});
+test('12/2 태블릿: 진행 중이면 점수판(심판 맡기 없이 바로 누름, 닫기·심판 놓기 없음), 끝내기 → 다음 경기 카드', async () => {
+  const live = mkLive(); live['1-1'].referee = null; live['1-1'].score_a = 20;
+  const c = openTab({ court: 1, live, away: {}, row: (mid, act, opt) => act === 'point' ? { match_id: mid, status: 'playing', court: 1, score_a: 21, score_b: 15, version: 38 } : { match_id: mid, status: 'done', court: null, played_court: 1, score_a: 21, score_b: 15, version: 39, finished_at: new Date(NOW).toISOString() } });
+  let html = TA.standalonePage();
+  assert.ok(/data-act="t-l-pt" data-side="a" data-d="1"/.test(html) && !/data-act="t-l-pt"[^>]*disabled/.test(html.replace(/data-d="-1"[^>]*disabled/g, '')), '+1 누를 수 있음');
+  assert.ok(!/t-ref-close|t-l-claim|t-l-release/.test(html));
+  await tick();
+  assert.ok(!c.calls.some(x => x[0] === 'tAction' && x[4] === 'claim'), '심판 맡기 요청 없음');
+  TA.onAct('t-l-tpos-ok', el({}), {});
+  TA.onAct('t-l-pt', el({ 'data-side': 'a', 'data-d': '1' }), {});
+  for (let i = 0; i < 4; i++) await tick();
+  assert.strictEqual(c.calls.find(x => x[0] === 'tAction')[1], 'tab-tok');
+  html = TA.standalonePage();
+  assert.ok(/data-act="t-l-fin" data-m="1-1"/.test(html), '21점 → 끝낼지 묻기');
+  TA.onAct('t-l-fin', el({ 'data-m': '1-1' }), {});
+  for (let i = 0; i < 3; i++) await tick();
+  html = TA.standalonePage();
+  assert.ok(/방금 끝남/.test(html) && /21 : 15/.test(html), '방금 끝난 경기');
+  assert.ok(/data-act="t-l-tstart" data-m="1-2"/.test(html), '1코트 1경기 다음은 1코트 2경기');
+  location.hash = '';
+});
+test('12/2 태블릿: 할 경기가 없으면 "다음 경기 없음 · 도우미가 배정할 때까지 기다려요", 도우미가 예약하면 그 경기', () => {
+  const c = openTab({ court: 3 });
+  let html = TA.standalonePage();
+  assert.ok(/다음 경기 없음/.test(html) && /도우미가 배정할 때까지 기다려요/.test(html));
+  TA.st.res = { '2-3': 3 };
+  html = TA.standalonePage();
+  assert.ok(/data-act="t-l-tstart" data-m="2-3"/.test(html) && /예약/.test(html));
+  location.hash = '';
+});
+test('12/2 태블릿: 코트 고르기 화면에서 나가기(태블릿 열쇠 지움)', () => {
+  const c = openTab({});
+  assert.ok(/코트를 선택하세요/.test(TA.standalonePage()));
+  TA.onAct('t-l-tout', el({}), {});
+  assert.ok(!('ddw-ttok' in c.mem));
+  location.hash = '';
+});
+
+test('12/2 김형준: 경기 날 화면 어디에도 \'시드\'라는 말 없음(옛 이름 "1시드 랍스터"는 랍스터로)', async () => {
+  let c = open({ ui: { op: true }, token: 'op' });
+  TA.onAct('t-l-pick', el({ 'data-m': '2-2' }), {});
+  const htmls = { progress: TL.views.progress(c, TA.st), tv: TL.views.tv(c, TA.st) };
+  TA.st.ref = '1-1'; htmls.ref = TL.views.ref(c, TA.st);
+  location.hash = '#board/2'; htmls.board = TL.views.board(c, TA.st);
+  c = openTab({ court: 2 }); htmls.tablet = TA.standalonePage();
+  TA.onAct('t-l-edit', el({ 'data-m': '2-1' }), {}); htmls.score = TL.views.score(c, TA.st);
+  location.hash = '';
+  for (const k of Object.keys(htmls)) assert.ok(!/시드/.test(htmls[k]), k + ': ' + (htmls[k].match(/.{0,40}시드.{0,20}/) || [''])[0]);
+  assert.ok(/랍스터/.test(htmls.tv) && /소갈비/.test(htmls.tablet));
+});
+
+test('12/2 김형준: 태블릿 점수판을 처음 열면 "팀 위치 확인"(왼쪽·오른쪽 팀) — 다르면 ⇄ 바꾸기, 맞아요 누르기 전엔 점수 안 눌림', async () => {
+  let ver = 1;
+  const c = openTab({ court: 2, row: (mid, act, opt) => ({ match_id: mid, status: 'playing', court: 2, score_a: act === 'point' ? 1 : 0, score_b: 0, version: ++ver }) });
+  TA.onAct('t-l-tstart', el({ 'data-m': '2-2' }), {});
+  await tick();
+  assert.deepStrictEqual(c.calls.filter(x => x[0] === 'tAction').map(x => [x[3], x[4], x[5].court]), [['2-2', 'start', 2]], '시작은 바로');
+  let html = TA.standalonePage();
+  const pos = h => { const m = h.match(/tl-tpos"[\s\S]*?<\/div><\/div>/); return m ? m[0] : ''; };
+  assert.ok(/팀 위치 확인/.test(html), '처음 열면 확인');
+  assert.ok(pos(html).indexOf(PM.p7.name) < pos(html).indexOf(PM.p11.name), '처음엔 파랑(2t1)이 왼쪽');
+  assert.ok(/data-act="t-l-tpos-ok"/.test(html) && /data-act="t-l-swap"/.test(html));
+  TA.onAct('t-l-pt', el({ 'data-side': 'a', 'data-d': '1' }), {});
+  await tick();
+  assert.ok(!c.calls.some(x => x[0] === 'tAction' && x[4] === 'point'), '확인 전엔 점수 안 보냄');
+  TA.onAct('t-l-swap', el({}), {});
+  html = TA.standalonePage();
+  assert.ok(/팀 위치 확인/.test(html), '바꿔도 확인 칸은 남음(바뀐 모습을 보고 맞아요)');
+  assert.ok(pos(html).indexOf(PM.p11.name) < pos(html).indexOf(PM.p7.name), '바꾸면 빨강(2t3)이 왼쪽');
+  TA.onAct('t-l-tpos-ok', el({}), {});
+  html = TA.standalonePage();
+  assert.ok(!/팀 위치 확인/.test(html), '맞아요 → 닫힘');
+  assert.ok(html.indexOf('data-side="b" data-d="1"') < html.indexOf('data-side="a" data-d="1"'), '점수판도 빨강이 왼쪽');
+  assert.strictEqual(c.mem['ddw-tleft'], '2-2:b', '이 기기에 기억');
+  TL.resetState();
+  html = TA.standalonePage();
+  assert.ok(!/팀 위치 확인/.test(html) && html.indexOf('data-side="b" data-d="1"') < html.indexOf('data-side="a" data-d="1"'), '새로 고쳐도 다시 안 묻고 그 쪽 그대로');
+  TA.onAct('t-l-pt', el({ 'data-side': 'a', 'data-d': '1' }), {});
+  for (let i = 0; i < 3; i++) await tick();
+  assert.ok(c.calls.some(x => x[0] === 'tAction' && x[4] === 'point'), '확인 뒤엔 누름');
+  // 도우미가 코트에서 뺐다가 다시 넣으면 다시 확인
+  delete TA.st.live['2-2']; TA.standalonePage();
+  TA.onAct('t-l-tstart', el({ 'data-m': '2-2' }), {});
+  await tick();
+  html = TA.standalonePage();
+  assert.ok(/팀 위치 확인/.test(html) && pos(html).indexOf(PM.p7.name) < pos(html).indexOf(PM.p11.name), '같은 경기를 다시 시작하면 다시 확인(처음 모양부터)');
+  location.hash = '';
+});
+test('12/2: 팀 위치 확인은 태블릿에서만 — 돼장·도우미가 폰으로 여는 점수판은 그대로', () => {
+  const c = open({ ui: { op: true, me: 'p9' }, token: 'op' }); TA.st.ref = '1-1';
+  assert.ok(!/팀 위치 확인/.test(TL.views.ref(c, TA.st)));
+});
+
+test('12/2 김형준: 점수판 팝업(끝낼지 묻기·팀 위치 확인)은 화면 가운데', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_live.css'), 'utf8');
+  const rule = (css.match(/\.tl-ask \{[^}]*\}/) || [''])[0];
+  assert.ok(/top: 50%/.test(rule) && /left: 50%/.test(rule) && /translate\(-50%, -50%\)/.test(rule) && !/bottom:/.test(rule), rule);
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });

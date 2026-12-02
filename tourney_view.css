@@ -55,7 +55,7 @@ button.tv-ct { cursor: pointer; min-height: 44px; }
 button.tv-ct:hover { border-color: var(--tv-plum); }
 .tv-ct-h { display: flex; align-items: center; gap: 8px; }
 .tv-cno { font-weight: 900; color: var(--tv-plum); }
-.tv-refgo { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--tv-plum); white-space: nowrap; }
+
 .tv-ct-r { display: flex; align-items: center; gap: 8px; }
 .tv-ct-n { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-pa, .tv-pb { min-width: 38px; text-align: center; border-radius: 6px; color: #fff; font-size: 17px; font-weight: 900; padding: 1px 6px; }

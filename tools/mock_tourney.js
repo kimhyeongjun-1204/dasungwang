@@ -6,6 +6,9 @@ const T = require('../tourney.js');
 function create(ctx) {
   // ctx: { players(), roleOf(token) → 'admin'|'operator'|null, staffPid(token), memberOf(token), now(), send, fail }
   const S = { tournaments: [], live: [], log: [] };
+  // 심판 태블릿(12/2): 가짜 서버 PIN은 MOCK_TABLET_PIN(기본 1234 — 개발용 가짜). 5번 틀리면 1분 잠김, 열쇠는 하루
+  const TB = { pin: process.env.MOCK_TABLET_PIN || '1234', fails: 0, lockedUntil: 0, sessions: new Map() };
+  const tabletOk = tok => { const x = TB.sessions.get(tok); return !!x && x > ctx.now(); };
   const iso = () => new Date(ctx.now()).toISOString();
   const tour = id => S.tournaments.find(t => t.id === id);
   const liveOf = (tid, mid) => S.live.find(l => l.tournament_id === tid && l.match_id === mid);
@@ -21,6 +24,22 @@ function create(ctx) {
   }
 
   const rpc = {
+    tablet_login: (a, res) => {
+      if (TB.lockedUntil > ctx.now()) return ctx.fail(res, 'locked');
+      if (String(a.p_pin || '') !== TB.pin) {
+        if (++TB.fails >= 5) { TB.fails = 0; TB.lockedUntil = ctx.now() + 60e3; }
+        return ctx.send(res, 200, 'null');
+      }
+      TB.fails = 0;
+      const tok = require('crypto').randomUUID();
+      TB.sessions.set(tok, ctx.now() + 864e5);
+      ctx.send(res, 200, JSON.stringify(tok));
+    },
+    admin_set_tablet_pin: (a, res) => {
+      if (ctx.roleOf(a.token) !== 'admin') return ctx.fail(res, 'unauthorized');
+      if (!/^\d{4}$/.test(String(a.new_pin || ''))) return ctx.fail(res, 'bad_pin');
+      TB.pin = a.new_pin; TB.sessions.clear(); ctx.send(res, 200, 'null');
+    },
     admin_tournament_save: (a, res) => {
       if (ctx.roleOf(a.token) !== 'admin') return ctx.fail(res, 'unauthorized');
       if (!a.p_id || !/^[A-Za-z0-9_-]{1,40}$/.test(a.p_id) || !a.p_name || !a.p_date) return ctx.fail(res, 'bad_input');
@@ -32,7 +51,7 @@ function create(ctx) {
         return ctx.send(res, 200, '1');
       }
       if (cur.rev !== a.p_expected_rev) return ctx.fail(res, 'conflict');
-      const inPlay = S.live.filter(l => l.tournament_id === cur.id).some(l => {
+      const inPlay = S.live.filter(l => l.tournament_id === cur.id && l.status !== 'reserved').some(l => {
         const o = cur.setup.matches.find(m => m.id === l.match_id), n = a.p_setup.matches.find(m => m.id === l.match_id);
         if (!o || !n || o.a !== n.a || o.b !== n.b) return true;
         if (o.target !== n.target || o.start_a !== n.start_a || o.start_b !== n.start_b) return true;
@@ -41,6 +60,7 @@ function create(ctx) {
         return [o.a, o.b].some(id => te(cur.setup, id) !== te(a.p_setup, id));
       });
       if (inPlay) return ctx.fail(res, 'match_in_play');
+      S.live = S.live.filter(l => !(l.tournament_id === cur.id && l.status === 'reserved' && !a.p_setup.matches.some(m => m.id === l.match_id)));   // 빠진 경기 예약은 지움
       Object.assign(cur, { name: a.p_name, date: a.p_date, venue: a.p_venue || null, courts: a.p_courts || cur.courts, setup: a.p_setup, rev: cur.rev + 1, updated_at: iso() });
       ctx.send(res, 200, String(cur.rev));
     },
@@ -48,14 +68,18 @@ function create(ctx) {
       if (ctx.roleOf(a.token) !== 'admin') return ctx.fail(res, 'unauthorized');
       if (!['draft', 'published', 'live', 'done'].includes(a.p_status)) return ctx.fail(res, 'bad_status');
       const t = tour(a.p_id); if (!t) return ctx.fail(res, 'no_tournament');
-      if (a.p_status === 'draft' && S.live.some(l => l.tournament_id === t.id)) return ctx.fail(res, 'match_in_play');
+      if (a.p_status === 'draft' && S.live.some(l => l.tournament_id === t.id && l.status !== 'reserved')) return ctx.fail(res, 'match_in_play');
       t.status = a.p_status; t.updated_at = iso(); ctx.send(res, 200, JSON.stringify(a.p_status));
     },
     t_action: (a, res) => {
-      const role = ctx.roleOf(a.token), mgr = role === 'admin' || role === 'operator';
+      let role = ctx.roleOf(a.token);
+      const mgr = role === 'admin' || role === 'operator';
       const pid = ctx.memberOf(a.token) || (role ? ctx.staffPid(a.token) : null);
-      if (!mgr && !pid) return ctx.fail(res, 'unauthorized');
-      if (!['start', 'cancel', 'edit', 'claim', 'release', 'point', 'finish'].includes(a.p_action)) return ctx.fail(res, 'bad_action');
+      const tab = !role && !pid && tabletOk(a.token);
+      if (tab) role = 'tablet';
+      if (!mgr && !pid && !tab) return ctx.fail(res, 'unauthorized');
+      if (!['start', 'cancel', 'edit', 'claim', 'release', 'point', 'finish', 'reserve', 'unreserve'].includes(a.p_action)) return ctx.fail(res, 'bad_action');
+      if (tab && !['start', 'point', 'finish'].includes(a.p_action)) return ctx.fail(res, 'unauthorized');
       const t = tour(a.p_tid); if (!t) return ctx.fail(res, 'no_tournament');
       if (!['published', 'live'].includes(t.status)) return ctx.fail(res, 'not_open');
       const m = t.setup.matches.find(x => x.id === a.p_match); if (!m) return ctx.fail(res, 'no_match');
@@ -63,18 +87,32 @@ function create(ctx) {
       let l = liveOf(t.id, m.id);
       const logIt = (action, x) => S.log.push({ tournament_id: t.id, match_id: m.id, action, score_a: x.score_a, score_b: x.score_b, by_player: pid, by_role: role, at: iso() });
       const ok = () => ctx.send(res, 200, JSON.stringify(row(l)));
-      if (a.p_action === 'start') {
+      const dropRes = (court, keep) => { S.live = S.live.filter(x => !(x.tournament_id === t.id && x.status === 'reserved' && x.court === court && x.match_id !== keep)); };
+      if (a.p_action === 'reserve' || a.p_action === 'unreserve') {
         if (!mgr) return ctx.fail(res, 'unauthorized');
-        if (l) return ctx.fail(res, 'already_started');
+        if (l && l.status !== 'reserved') return ctx.fail(res, 'already_started');
+        if (a.p_action === 'unreserve') { if (l) S.live.splice(S.live.indexOf(l), 1); return ctx.send(res, 200, 'null'); }
         if (a.p_court == null || !t.courts.includes(a.p_court)) return ctx.fail(res, 'bad_court');
+        dropRes(a.p_court, m.id);
+        if (!l) { l = { tournament_id: t.id, match_id: m.id, status: 'reserved', court: a.p_court, played_court: null, score_a: sa0, score_b: sb0, referee: null, version: 1, started_at: iso(), finished_at: null, updated_at: iso() }; S.live.push(l); }
+        else Object.assign(l, { court: a.p_court, version: l.version + 1, updated_at: iso() });
+        return ok();
+      }
+      if (a.p_action === 'start') {
+        if (!mgr && !tab) return ctx.fail(res, 'unauthorized');
+        if (l && l.status !== 'reserved') return ctx.fail(res, 'already_started');
+        if (a.p_court == null || !t.courts.includes(a.p_court)) return ctx.fail(res, 'bad_court');
+        if (l && l.court !== a.p_court) return ctx.fail(res, 'bad_court');
         const playing = S.live.filter(x => x.tournament_id === t.id && x.status === 'playing');
         if (playing.some(x => x.court === a.p_court)) return ctx.fail(res, 'court_busy');
         const ents = tm => ((t.setup.teams.find(x => x.id === tm) || {}).e || []);
         const mine = new Set([...ents(m.a), ...ents(m.b)]);
         const busy = playing.some(x => { const om = t.setup.matches.find(y => y.id === x.match_id); return om && [...ents(om.a), ...ents(om.b)].some(e => mine.has(e)); });
         if (busy) return ctx.fail(res, 'player_busy');
-        l = { tournament_id: t.id, match_id: m.id, status: 'playing', court: a.p_court, played_court: a.p_court, score_a: sa0, score_b: sb0, referee: null, version: 1, started_at: iso(), finished_at: null, updated_at: iso() };
-        S.live.push(l); if (t.status === 'published') t.status = 'live';
+        if (l) Object.assign(l, { status: 'playing', court: a.p_court, played_court: a.p_court, score_a: sa0, score_b: sb0, version: l.version + 1, started_at: iso(), updated_at: iso() });
+        else { l = { tournament_id: t.id, match_id: m.id, status: 'playing', court: a.p_court, played_court: a.p_court, score_a: sa0, score_b: sb0, referee: null, version: 1, started_at: iso(), finished_at: null, updated_at: iso() }; S.live.push(l); }
+        dropRes(a.p_court, m.id);
+        if (t.status === 'published') t.status = 'live';
         return ok();
       }
       if (a.p_action === 'cancel') {
@@ -99,7 +137,7 @@ function create(ctx) {
         Object.assign(l, { referee: pid, version: l.version + 1, updated_at: iso() });
         return ok();
       }
-      if (!mgr && (l.referee || '') !== pid) return ctx.fail(res, 'not_referee');
+      if (!mgr && !tab && (pid == null || (l.referee || '') !== pid)) return ctx.fail(res, 'not_referee');
       if (a.p_action === 'release') { Object.assign(l, { referee: null, version: l.version + 1, updated_at: iso() }); return ok(); }
       if (a.p_action === 'point') {
         if (a.p_side !== 'a' && a.p_side !== 'b') return ctx.fail(res, 'bad_side');
@@ -131,7 +169,7 @@ function create(ctx) {
     const setup = { groups: [], entrants: [], teams: [], matches: [] };
     let k = 0;
     G.forEach(([id, name, format], gi) => {
-      setup.groups.push({ id, name: id + '시드 ' + name, format, target: 21, poTarget: 21, handicap: 3, court: gi < 3 ? gi + 1 : 3 });
+      setup.groups.push({ id, name: name, format, target: 21, poTarget: 21, handicap: 3, court: gi < 3 ? gi + 1 : 3 });
       for (let i = 0; i < 5; i++) {
         const e = [];
         for (let j = 0; j < 2; j++) {

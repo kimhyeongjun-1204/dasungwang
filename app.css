@@ -929,6 +929,7 @@ button.lv-row:disabled { cursor: default; opacity: .7; }
 .lg-faces .ch { --chh: 50px; margin-bottom: 0; }
 .lg-faces .ch + .ch { margin-left: -10px; }
 .lg-back { justify-self: start; }
+.lg-tablet { justify-self: center; min-height: 44px; display: inline-flex; align-items: center; padding: 0 12px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
 .lg-names { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .lg-names button { min-height: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); font-size: 16px; font-weight: 700; }
 .lg-form { display: grid; gap: 10px; }
