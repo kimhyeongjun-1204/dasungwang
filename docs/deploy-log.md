@@ -2040,3 +2040,10 @@ $ node logic.test.js; node deploy.test.js   (테스트 먼저 FAIL 2건 확인 �
   - 가짜 서버(가짜 이름) 1024×768: 시작 → 확인 칸 '왼쪽 박채원·임로운 / 오른쪽 안지호·최윤서' → ⇄ → 좌우 바뀜 → 맞아요 → 점수판 왼쪽 안지호·최윤서, 새로 고쳐도 같고 다시 안 물음, 페이지 오류 0
 - (같은 PR 추가, 12/2 16:07 김형준 "팝업창 가운데에 좀 둬라 앞으로도") 점수판 팝업(끝낼지 묻기·팀 위치 확인)을 화면 아래쪽 → 가운데(위아래·좌우), 글자·버튼도 가운데 정렬. 테스트 먼저 FAIL 1 → 통과(tlive 50). 가짜 서버 1024×768 팝업 가운데 (512, 384), 390×844 (195, 422) — 화면 가운데와 같음, 페이지 오류 0
 - (운영 작업, 12/2 16:2x, 김형준 "돼장 아이디로 진행해도 됨") 운영 앱(Chrome, 돼장 김성곤 로그인)에서 다승왕 → 관리 → 설정 → 진행 도우미에 최서연(p031) 추가. 안내 '진행 도우미로 정했어요' 확인, 새로 고친 뒤에도 목록에 최서연. 운영 SQL·PR 머지는 아직
+- (운영 SQL, 12/2 16:3x, 김형준 "진행") Supabase SQL 편집기(Chrome, 돼장 계정)
+  - 실행 전: 공개 API tablet_login 404(없음)
+  - GitHub raw(9187863)의 migrations_2026-12-02_tourney_tablet.sql을 넣고 브라우저에서 SHA-256 1f2682fa…2470 확인(3초 뒤 다시, 같음) → 실행(파괴 경고 = drop constraint/policy if exists·revoke) → Success. No rows returned
+  - 태블릿 PIN: 편집기에서 한 번만 넣음(bcrypt 해시, 저장소에 없음) → 편집기 내용은 안내 주석으로 바꿔 PIN 글자가 남지 않게 함
+  - SQL 확인: t_live_status_check = playing·done·reserved, 함수 5개(admin_set_tablet_pin·admin_tournament_save·admin_tournament_status·t_action·tablet_login), PIN 해시 있음, 익명 t_tablet_secret·t_tablet_session 읽기 false, 익명 tablet_login 실행 true, 태블릿 세션 0
+  - 공개 API: tablet_login(틀린 PIN) 200 null · t_live(played_court 포함) 200 [] · t_tablet_secret 401 · t_action reserve(가짜 토큰) unauthorized. 맞는 PIN으로 열쇠를 만드는 건 운영에 세션이 생겨서 안 해 봄 — 대회 전 태블릿에서 처음 넣을 때 확인
+  - ※ 편집기가 새 쿼리로 열렸는데 이미 4644자가 들어 있었고 그 위에 덮어씀(되돌리기로 원래 내용 못 찾음). 111번 때처럼 예전 저장 쿼리였을 수 있음
