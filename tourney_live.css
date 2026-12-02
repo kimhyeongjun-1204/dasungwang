@@ -121,9 +121,9 @@ button.tl-row:hover { background: var(--surface-2); }
 .tl-tb[disabled] { opacity: .4; cursor: default; }
 .tl-tb.tl-fin { margin-left: auto; background: #fff; border-color: #fff; color: #141414; }
 .tl-who { flex: 1; min-width: 0; font-size: 12px; color: #BDBDBD; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tl-ask { position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%); z-index: 2; display: grid; gap: 8px; width: max-content; max-width: calc(100% - 24px); padding: 12px 14px; border-radius: 12px; background: #fff; color: #141414; box-shadow: 0 10px 30px rgb(0 0 0 / .4); }
+.tl-ask { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2; display: grid; gap: 10px; justify-items: center; text-align: center; width: max-content; max-width: calc(100% - 24px); padding: 16px 18px; border-radius: 12px; background: #fff; color: #141414; box-shadow: 0 10px 30px rgb(0 0 0 / .4); }
 .tl-ask p { margin: 0; font-size: 15px; }
-.tl-ask-b { display: flex; flex-wrap: wrap; gap: 8px; }
+.tl-ask-b { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .tl-ask-b .btn { min-height: 44px; }
 .tl-rot { display: none; }
 .tl-ref-msg, .tl-ref-done { align-items: center; justify-content: center; gap: 12px; padding: 24px 16px; text-align: center; }
@@ -254,7 +254,7 @@ button.tl-row:hover { background: var(--surface-2); }
 .tl-tnext.none p { color: rgb(255 255 255 / .85); }
 @media (max-width: 560px) { .tl-tn-vs { grid-template-columns: 1fr; } .tl-keys { grid-template-columns: repeat(3, 76px); } }
 /* 태블릿 점수판 처음: 팀 위치 확인 (12/2) */
-.tl-tpos-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 10px; }
+.tl-tpos-row { justify-self: stretch; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 10px; }
 .tl-tpos-tm { display: grid; gap: 2px; padding: 12px 8px; border-radius: 12px; color: #fff; font-size: clamp(18px, 3vw, 30px); font-weight: 900; word-break: keep-all; }
 .tl-tpos-tm small { font-size: 13px; font-weight: 700; opacity: .85; }
 .tl-tpos-tm.s-a { background: var(--tq-blue); }

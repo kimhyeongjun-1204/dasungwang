@@ -747,4 +747,10 @@ test('12/2: 팀 위치 확인은 태블릿에서만 — 돼장·도우미가 폰
   assert.ok(!/팀 위치 확인/.test(TL.views.ref(c, TA.st)));
 });
 
+test('12/2 김형준: 점수판 팝업(끝낼지 묻기·팀 위치 확인)은 화면 가운데', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_live.css'), 'utf8');
+  const rule = (css.match(/\.tl-ask \{[^}]*\}/) || [''])[0];
+  assert.ok(/top: 50%/.test(rule) && /left: 50%/.test(rule) && /translate\(-50%, -50%\)/.test(rule) && !/bottom:/.test(rule), rule);
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });
