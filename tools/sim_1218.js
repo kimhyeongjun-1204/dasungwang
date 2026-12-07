@@ -81,7 +81,7 @@ function runOnce(r, opt) {
     if (opt.home) { const h = cands.filter(m => opt.home[m.g] === c || (opt.extra && (opt.extra[m.g] || []).includes(c))); if (h.length) cands = h; else if (opt.strict) cands = cands.filter(m => m.g === 'sp' || opt.home[m.g] == null); }
     if (!cands.length) {
       const nexts = events.map(e => e[0]).concat(Object.values(late)).filter(x => x > t);
-      if (!nexts.length) break;
+      if (!nexts.length) { cAt[c] = Infinity; if (courts.every(x => cAt[x] === Infinity)) break; continue; }   // 이 코트는 더 넣을 경기 없음
       cAt[c] = Math.min(...nexts); continue;
     }
     const key = m => {
@@ -91,9 +91,11 @@ function runOnce(r, opt) {
     };
     cands.sort((a, b) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; });
     const m = cands[0], pl = m.players || poPlayers(m);
-    const base = m.target === 25 ? normal(r, 15.5, 3.5) : normal(r, 13, 3);
-    const warm = started[c] ? 0 : 5 + r() * 5; started[c] = true;
-    const d = Math.min(25, Math.max(8, base)) + 2 + r() * 3 + warm;
+    // D: 경기 시간 가정 — 기본(처음 가정) 또는 opt.dur(다승왕 12/2 실제 기록 등)
+    const D = opt.dur || { m21: 13, sd21: 3, m25: 15.5, sd25: 3.5, gap: [2, 5], warm: [5, 10] };
+    const base = m.target === 25 ? normal(r, D.m25, D.sd25) : normal(r, D.m21, D.sd21);
+    const warm = started[c] ? 0 : D.warm[0] + r() * (D.warm[1] - D.warm[0]); started[c] = true;
+    const d = Math.min(25, Math.max(8, base)) + D.gap[0] + r() * (D.gap[1] - D.gap[0]) + warm;
     m.on = true; m.pl = pl; m.end = t + d; pl.forEach(p => { busy[p] = true; freeAt[p] = t + d; played[p] = (played[p] || 0) + 1; });
     cAt[c] = t + d; events.push([t + d, c, m]); finish = Math.max(finish, t + d); n++;
     if (opt.trace) opt.trace.push([Math.round(t), c, m.id, Math.round(d)]);
@@ -118,7 +120,9 @@ if (require.main === module) {
   const N = +process.argv[2] || 2000;
   const H4 = { cav: 1, sog: 2, queen: 3, yd: 4 };
   const out = {
-    '4코트 · 스페셜을 중간중간(빈 코트·사람 쉴 때)': run(N, { courts: 4, home: H4 }),
+    '★★ 돼장 확정 코트·순서 고정 + 다승왕 12/2 실제 경기 시간(21점 13.6±3.1분, 교대 0.5~1.5분, 25점은 21점의 25/21배)': run(N, { courts: 4, home: { yd: 1, sp: 1, queen: 2, cav: 3, sog: 4 }, strict: true, dur: { m21: 13.6, sd21: 3.1, m25: 13.6 * 25 / 21, sd25: 3.1 * 25 / 21, gap: [0.5, 1.5], warm: [5, 10] } }),
+        '★ 돼장 확정(12/7): 1코트 양갈비닭갈비+스페셜, 2코트 퀸데이, 3코트 캐비어, 4코트 소갈비, 코트 고정·순서 고정': run(N, { courts: 4, home: { yd: 1, sp: 1, queen: 2, cav: 3, sog: 4 }, strict: true }),
+        '4코트 · 스페셜을 중간중간(빈 코트·사람 쉴 때)': run(N, { courts: 4, home: H4 }),
     '4코트 · 스페셜을 맨 끝에': run(N, { courts: 4, home: H4, spLast: true }),
     '4코트 · 코트 안 정하고 남은 경기 많은 조부터(퀸데이를 여러 코트로)': run(N, { courts: 4 }),
     '4코트 · 퀸데이만 2코트(3·4), 양갈비닭갈비는 캐비어 끝난 뒤 1코트': run(N, { courts: 4, home: { cav: 1, sog: 2, queen: 3, yd: 4 }, extra: { queen: [3, 4] } }),
