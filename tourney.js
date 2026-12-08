@@ -373,6 +373,52 @@ var Tourney = (function () {
     return { m: m, why: why };
   }
 
+  // 한 경기 걸리는 시간(분) — 같은 코트에서 연달아 시작한 간격(교대 시간 포함)의 평균. 60분 넘는 간격은 쉬는 시간으로 뺌
+  // 간격이 2개 안 되면 추정: 12/2 다승왕 실측 21점 13.6분 + 교대 약 1분 → 15분, 25점은 25/21배 → 17분 (docs/sim-order.md)
+  var DEF_CYCLE = { 21: 15, 25: 17, 15: 11 };
+  function cycleMin(setup, live, target) {
+    live = live || {}; target = target || 21;
+    var byC = {};
+    (setup.matches || []).forEach(function (m) {
+      var L = live[m.id], c = L && (L.played_court != null ? L.played_court : L.court);
+      if (!L || L.started_at == null || c == null) return;
+      (byC[c] = byC[c] || []).push({ t: L.started_at, target: m.target || 21 });
+    });
+    var gaps = [];
+    Object.keys(byC).forEach(function (c) {
+      var xs = byC[c].sort(function (a, b) { return a.t - b.t; });
+      for (var i = 1; i < xs.length; i++) {
+        var d = (xs[i].t - xs[i - 1].t) / 60000;
+        if (xs[i - 1].target === target && d > 0 && d <= 60) gaps.push(d);
+      }
+    });
+    if (gaps.length >= 2) return { min: Math.round(gaps.reduce(function (a, b) { return a + b; }, 0) / gaps.length), measured: true, n: gaps.length };
+    return { min: DEF_CYCLE[target] || Math.round(15 * target / 21), measured: false, n: 0 };
+  }
+  // 내 팀 다음 경기(12/8 김형준): 그 코트 고정 순서에서 앞에 남은 경기 수(진행 중 포함)와 약 몇 분 뒤.
+  // 진행 중 경기는 평균에서 지난 분을 뺌(0 밑으로 안 감). 내가 뛰는 중이면 playing, 남은 경기 없으면 null
+  function myNext(setup, live, tid, now) {
+    live = live || {};
+    var mine = (setup.matches || []).filter(function (m) { return m.a === tid || m.b === tid; });
+    var playing = mine.filter(function (m) { return live[m.id] && live[m.id].status === 'playing'; })[0];
+    if (playing) return { kind: 'playing', m: playing, court: live[playing.id].court };
+    var best = null;
+    mine.filter(function (m) { return !live[m.id]; }).forEach(function (m) {
+      var g = groupOf(setup, m.group), court = g && g.court;
+      if (court == null) return;
+      var q = courtQueue(setup, court), idx = q.indexOf(m), ahead = 0, min = 0;
+      q.slice(0, idx).forEach(function (x) {
+        var L = live[x.id];
+        if (L && L.status === 'done') return;
+        var c = cycleMin(setup, live, x.target).min;
+        ahead++;
+        min += L && L.status === 'playing' && L.started_at != null ? Math.max(0, Math.round(c - (now - L.started_at) / 60000)) : c;
+      });
+      if (!best || min < best.min || (min === best.min && ahead < best.ahead)) best = { kind: 'wait', m: m, court: court, ahead: ahead, min: min, at: now + min * 60000 };
+    });
+    return best;
+  }
+
   // 경기 진행 보드 (다승왕 진행 화면과 같은 틀): 코트 칸 / 바로 가능(번호 오름차순) / 지금 못 함(이유) / 완료 / 빈 코트 추천
   // away: availability { player_id: {status:'late'|'away'|'out', until} }
   // opt: { courts:[번호], now(ms), restMs: 방금 끝낸 팀 쉬는 시간, restBlock: true면 쉬는 팀 경기는 지금 못 함(기본은 경고만) }
@@ -432,6 +478,6 @@ var Tourney = (function () {
   }
 
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
-    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName };
+    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;

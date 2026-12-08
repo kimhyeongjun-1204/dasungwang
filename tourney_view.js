@@ -219,6 +219,18 @@ var TView = (function () {
   }
 
   // ---- 대회 홈 ----
+  // 내 다음 경기(12/8 김형준): 몇 코트 · 몇 경기 뒤 · 약 몇 분 뒤. 경기 시간은 오늘 기록 평균(없으면 추정)
+  function nextBox(ctx, s, live, tid) {
+    var esc = ctx.esc, pm = ctx.pm(), now = Date.now(), n = TT().myNext(s, live, tid, now);
+    if (!n) return '';
+    var opp = esc(teamName(s, n.m.a === tid ? n.m.b : n.m.a, pm));
+    if (n.kind === 'playing') return '<div class="tv-next now"><b>지금 ' + n.court + '코트에서 경기 중</b><div class="small">vs ' + opp + '</div></div>';
+    var cy = TT().cycleMin(s, live, n.m.target), hm = hhmm(n.at);
+    var main = n.ahead === 0 ? '곧 내 차례 · <span class="num">' + n.court + '</span>코트로 와 주세요'
+      : '<span class="num">' + n.court + '</span>코트 · <span class="num">' + n.ahead + '</span>경기 뒤 · 약 <span class="num">' + n.min + '</span>분' + (hm ? ' <small>(' + hm + '쯤)</small>' : '');
+    return '<div class="tv-next"><span class="tv-next-t">다음 경기</span><b>' + main + '</b><div class="small">vs ' + opp + ' · ' + esc(noLabel(n.m)) +
+      '<span class="muted"> · 한 경기 평균 ' + cy.min + '분 기준 ' + (cy.measured ? '(오늘 기록)' : '예상') + '</span></div></div>';
+  }
   function viewHome(ctx, st) {
     var t = TApp.cur(), s = t.setup, pm = ctx.pm(), esc = ctx.esc, live = st.live || {};
     var me = TApp.me(), mine = teamOf(s, me);
@@ -230,7 +242,7 @@ var TView = (function () {
         '<div class="tv-me-rk"><b class="num">' + sm.rank + '위</b><small>' + sm.n + '팀 중</small></div></div>' +
         '<div class="tv-stats"><div><b class="num">' + sm.w + '승 ' + sm.l + '패</b><small>전적</small></div>' +
         '<div><b class="num ' + (sm.diff > 0 ? 'up' : sm.diff < 0 ? 'down' : '') + '">' + fmtDiff(sm.diff) + '</b><small>득실</small></div>' +
-        '<div><b class="num">' + sm.left + '경기</b><small>남음</small></div></div></section>';
+        '<div><b class="num">' + sm.left + '경기</b><small>남음</small></div></div>' + nextBox(ctx, s, live, mine.id) + '</section>';
     } else {
       out += '<section class="card tv-guest"><b>이번 대회 참가자가 아니에요</b><span class="small muted">경기와 순위는 함께 볼 수 있어요.</span></section>';
     }
