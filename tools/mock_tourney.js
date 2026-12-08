@@ -163,7 +163,7 @@ function create(ctx) {
 
   // 가짜 대회: 활성 회원 앞에서부터 시드마다 10명(5팀), 모두 풀리그 1바퀴(12/18 돼장 방식: 40명, 플레이오프 없음)
   // MOCK_TOURNEY=1218 → 12/7 돼장 대진 모양(캐비어 4팀 2바퀴 25점 3코트 · 소갈비 5팀 계단식 4코트 · 퀸데이 6팀 6강 2코트 · 양닭 5팀 계단식 1코트 · 스페셜 4경기 1코트)
-  // 이름은 모두 가짜(게스트 이름). 리그 몇 경기 끝 + 코트 1·2·3 진행 중
+  // 이름은 모두 가짜(게스트 이름). 리그 몇 경기 끝 + 코트 1·2·3 진행 중(1코트 17:16 박빙, 3코트 캐비어 24:24 골든 포인트)
   function seed1218() {
     const FAKE = '가람 나래 다온 라온 마루 바다 사랑 아라 자람 차오 카이 타래 파랑 하늘 한결 그루 노을 두리 마음 별하 새봄 솔빛 아름 여울 은솔 조아 지음 초롱 푸름 해솔 가온 누리 단비 미르 보라 슬기 온새 이든 찬솔 한울 하랑 다솜 라희 미소 빛나 서아 윤슬 하린 도담 소담'.split(' ');
     const G = [['1', '캐비어', 'league2', 25, 3, 4, 0], ['2', '소갈비', 'ladder', 21, 4, 5, 3], ['3', '퀸데이', 'q6', 21, 2, 6, 3], ['4', '양갈비·닭갈비', 'ladder', 21, 1, 5, 3], ['5', '스페셜', 'special', 21, 1, 0, 0]];
@@ -185,7 +185,7 @@ function create(ctx) {
     [[4, 1, 3], [3, 2, 2], [1, 3, 2], [2, 4, 3]].forEach(([g, court, nDone]) => {
       const q = T.courtQueue(t.setup, court);
       q.slice(0, nDone).forEach((m, i) => S.live.push({ tournament_id: t.id, match_id: m.id, status: 'done', court: null, played_court: court, score_a: i % 2 ? 17 : m.target, score_b: i % 2 ? m.target : 15, referee: null, version: 30, started_at: at(60 - i * 15), finished_at: at(46 - i * 15), updated_at: at(46 - i * 15) }));
-      if (court <= 3) { const m = q[nDone]; S.live.push({ tournament_id: t.id, match_id: m.id, status: 'playing', court, played_court: court, score_a: 11 + court, score_b: 9, referee: null, version: 21, started_at: at(7), finished_at: null, updated_at: at(1) }); }
+      if (court <= 3) { const m = q[nDone]; S.live.push({ tournament_id: t.id, match_id: m.id, status: 'playing', court, played_court: court, score_a: [17, 13, 24][court - 1], score_b: [16, 9, 24][court - 1], referee: null, version: 21, started_at: at(7), finished_at: null, updated_at: at(1) }); }
     });
   }
   function seed(mode) {

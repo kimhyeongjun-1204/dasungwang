@@ -178,6 +178,13 @@ button.tl-row:hover { background: var(--surface-2); }
 .tlv-cg { font-size: 1.25vw; font-weight: 700; color: var(--tq-plum); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
 .tlv-cg.idle { color: var(--text-2); font-weight: 500; }
 .tlv-on { margin-left: auto; display: inline-flex; align-items: center; gap: 0.4vw; font-size: 1.05vw; font-weight: 700; color: #B42F2F; white-space: nowrap; }
+/* 박빙(12/8): 금색으로 꽉 찬 두꺼운 테두리 + 두 팀 사이 큰 불꽃. 20:20(골든 포인트)은 빨강. 글자 없음, 들어갈 때 한 번만 커졌다 돌아옴 */
+.tlv-court.hot, .tlv-court.golden { --hot: #EF9F27; --hot-bg: #FFF6E6; border: 0.45vw solid var(--hot); border-top-width: 0.45vw; box-shadow: 0 0 0 0.35vw var(--hot-bg); animation: tlv-hot-in .6s ease-out 1; }
+.tlv-court.golden { --hot: #E24B4A; --hot-bg: #FDECEC; }
+.tlv-fire { position: relative; z-index: 1; align-self: center; display: grid; place-items: center; width: 5.2vw; height: 5.2vw; margin: -2.2vw 0; border-radius: 50%; background: var(--hot); color: #fff; border: 0.4vw solid #fff; }
+.tlv-fire svg { width: 3.4vw; height: 3.4vw; display: block; }
+@keyframes tlv-hot-in { 0% { transform: scale(1); } 40% { transform: scale(1.03); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .tlv-court.hot, .tlv-court.golden { animation: none; } }
 .tlv-tm { display: flex; align-items: center; gap: 0.8vw; padding: 0.5vw 0.95vw; border-radius: 0.75vw; background: #F8F4F6; }
 .tlv-tm.lead { background: #FBEEEF; background: color-mix(in srgb, var(--gc, #B8403A) 12%, #fff); }
 .tlv-n { flex: 1; min-width: 0; font-size: 1.75vw; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

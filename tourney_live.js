@@ -9,6 +9,8 @@ var TLive = (function () {
   var START_HM = '17:30';       // 대회 시작(도착 시각 arrive는 이때부터 몇 분 뒤)
   var QMAX = 6;                 // 심판 점수판: 서버로 보내는 중인 누름을 이만큼까지 쌓음
   var AWAY = { late: '늦음', away: '레슨', out: '못 옴' };
+  // 꽉 찬 불꽃(Tabler Icons 'flame-filled', MIT) — 빔 박빙 표시
+  var FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 2c0 -.88 1.056 -1.331 1.692 -.722c1.958 1.876 3.096 5.995 1.75 9.12l-.08 .174l.012 .003c.625 .133 1.203 -.43 2.303 -2.173l.14 -.224a1 1 0 0 1 1.582 -.153c1.334 1.435 2.601 4.377 2.601 6.27c0 4.265 -3.591 7.705 -8 7.705s-8 -3.44 -8 -7.706c0 -2.252 1.022 -4.716 2.632 -6.301l.247 -.237c.982 -.911 1.375 -1.29 1.948 -2.192c.669 -1.054 1.07 -2.341 1.07 -3.885z"/></svg>';
   var GRADES = ['돼지갈비', '캐비어', '랍스터', '소갈비', '양갈비', '닭갈비'];   // 조 이름에서 급수 찾기(긴 것 먼저)
 
   // ================= 순수 함수 =================
@@ -507,11 +509,12 @@ var TLive = (function () {
       var m = c.m, L = c.L, gid = m ? m.group : c.next ? c.next.group : null;
       var tm = function (k) {
         var sc = k === 'a' ? L.score_a : L.score_b, o = k === 'a' ? L.score_b : L.score_a;
-        return '<div class="tlv-tm' + (sc > o ? ' lead' : '') + '"><span class="tlv-n">' + esc(teamName(s, pm, m[k], ' · ')) + '</span><b class="tlv-s num">' + sc + '</b></div>';
+        return '<div class="tlv-tm' + (sc > o || (sc === o && sc > 0) ? ' lead' : '') + '"><span class="tlv-n">' + esc(teamName(s, pm, m[k], ' · ')) + '</span><b class="tlv-s num">' + sc + '</b></div>';
       };
-      return '<div class="tlv-court' + (m ? '' : ' idle') + '"' + (gid ? ' style="' + gVar(s, gid) + '"' : '') + '><div class="tlv-ch"><b class="tlv-cno">' + c.no + '코트</b>' +
+      var hot = m ? TT().closeLevel(m, L) : null;
+      return '<div class="tlv-court' + (m ? '' : ' idle') + (hot ? ' ' + hot : '') + '"' + (gid ? ' style="' + gVar(s, gid) + '"' : '') + '><div class="tlv-ch"><b class="tlv-cno">' + c.no + '코트</b>' +
         (m ? gFace(ctx, s, m.group) + '<span class="tlv-cg">' + esc(gLabel(s, m.group)) + ' · ' + stageLabel(m) + '</span><span class="tlv-on"><i></i>진행 중</span>' : '<span class="tlv-cg idle">쉬는 중</span>') + '</div>' +
-        (m ? tm('a') + tm('b') : '<div class="tlv-empty">다음 경기를 준비하고 있어요</div>') +
+        (m ? tm('a') + (hot ? '<div class="tlv-fire" role="img" aria-label="' + (hot === 'golden' ? '골든 포인트' : '박빙') + '">' + FLAME + '</div>' : '') + tm('b') : '<div class="tlv-empty">다음 경기를 준비하고 있어요</div>') +
         '<div class="tlv-nx">' + (c.next ? '다음 · ' + stageLabel(c.next) + ' ' + vs(ctx, s, c.next) : '다음 경기 없음') + '</div></div>';
     }).join('');
     var sts = v.groups.map(function (gr) {
