@@ -173,9 +173,9 @@ button.tl-row:hover { background: var(--surface-2); }
 .tlv-court, .tlv-st { display: flex; flex-direction: column; min-width: 0; background: #fff; border: 1px solid #E6DDE2; border-radius: 1vw; box-shadow: 0 0.1vw 0.3vw rgb(42 22 49 / .06); }
 .tlv-court { gap: 0.75vw; padding: 1.15vw 1.35vw; border-top: 0.35vw solid var(--gc, #E6DDE2); }
 .tlv-ch { display: flex; align-items: center; gap: 0.6vw; min-width: 0; }
-.tlv-cno { font-family: var(--font-tq); font-weight: 400; font-size: 2.3vw; line-height: 1; color: var(--tq-night); }
+.tlv-cno { font-family: var(--font-tq); font-weight: 400; font-size: 2.3vw; line-height: 1; color: var(--tq-night); white-space: nowrap; flex: none; }
 .tlv-ch .face { width: 2.5vw; height: 2.5vw; }
-.tlv-cg { font-size: 1.25vw; font-weight: 700; color: var(--tq-plum); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tlv-cg { font-size: 1.25vw; font-weight: 700; color: var(--tq-plum); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
 .tlv-cg.idle { color: var(--text-2); font-weight: 500; }
 .tlv-on { margin-left: auto; display: inline-flex; align-items: center; gap: 0.4vw; font-size: 1.05vw; font-weight: 700; color: #B42F2F; white-space: nowrap; }
 .tlv-tm { display: flex; align-items: center; gap: 0.8vw; padding: 0.5vw 0.95vw; border-radius: 0.75vw; background: #F8F4F6; }
@@ -259,3 +259,5 @@ button.tl-row:hover { background: var(--surface-2); }
 .tl-tpos-tm small { font-size: 13px; font-weight: 700; opacity: .85; }
 .tl-tpos-tm.s-a { background: var(--tq-blue); }
 .tl-tpos-tm.s-b { background: var(--tq-red); }
+/* 팝업 뒤 배경: 어둡고 흐리게 (12/2) */
+.tl-dim { position: absolute; inset: 0; z-index: 1; background: rgb(0 0 0 / .45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
