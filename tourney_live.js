@@ -507,9 +507,14 @@ var TLive = (function () {
     tickOn(ctx);
     var courts = v.courts.map(function (c) {
       var m = c.m, L = c.L, gid = m ? m.group : c.next ? c.next.group : null;
+      // 지금 조 순위(12/8 김형준 "작게라도 각 순위") — 그 조 리그 경기가 하나라도 끝났을 때만, 스페셜은 순위 없음
+      var rk = {};
+      if (m && gOf(s, m.group).format !== 'special' && s.matches.some(function (x) { return x.group === m.group && !TT().isPo(x) && st.live[x.id] && st.live[x.id].status === 'done'; }))
+        TT().standings(s, st.live, m.group).forEach(function (r) { rk[r.team] = r.rank; });
       var tm = function (k) {
         var sc = k === 'a' ? L.score_a : L.score_b, o = k === 'a' ? L.score_b : L.score_a;
-        return '<div class="tlv-tm' + (sc > o || (sc === o && sc > 0) ? ' lead' : '') + '"><span class="tlv-n">' + esc(teamName(s, pm, m[k], ' · ')) + '</span><b class="tlv-s num">' + sc + '</b></div>';
+        return '<div class="tlv-tm' + (sc > o || (sc === o && sc > 0) ? ' lead' : '') + '"><span class="tlv-nb">' + (rk[m[k]] ? '<span class="tlv-rk num">' + rk[m[k]] + '위</span>' : '') +
+          '<span class="tlv-n">' + esc(teamName(s, pm, m[k], ' · ')) + '</span></span><b class="tlv-s num">' + sc + '</b></div>';
       };
       var hot = m ? TT().closeLevel(m, L) : null;
       return '<div class="tlv-court' + (m ? '' : ' idle') + (hot ? ' ' + hot : '') + '"' + (gid ? ' style="' + gVar(s, gid) + '"' : '') + '><div class="tlv-ch"><b class="tlv-cno">' + c.no + '코트</b>' +

@@ -464,6 +464,19 @@ test('빔프로젝터: 코트 3칸(점수·다음 경기)과 시드별 순위, �
   assert.ok(/>21</.test(html) && />15</.test(html));
   assert.ok(!/data-act="t-l-/.test(html), '누르는 것 없음');
 });
+test('12/8 빔: 코트 칸 팀 이름 앞에 지금 조 순위를 작게(끝난 리그 경기가 있을 때만)', () => {
+  const c = open({ ui: { me: null } });
+  const s = TA.st.list[0].setup, m = s.matches.find(x => x.id === '1-1');
+  let html = TL.views.tv(c, TA.st);
+  assert.ok(!/class="tlv-rk/.test(html), '끝난 경기 없으면 순위 안 씀');
+  const other = s.matches.find(x => x.group === m.group && x.id !== '1-1' && !TA.st.live[x.id]);
+  TA.st.live[other.id] = { status: 'done', score_a: 21, score_b: 10 };
+  html = TL.views.tv(c, TA.st);
+  const rk = {}; Tourney.standings(s, TA.st.live, m.group).forEach(r => { rk[r.team] = r.rank; });
+  const card = (html.match(/<div class="tlv-court[\s\S]*?class="tlv-nx/) || [''])[0];
+  assert.deepStrictEqual([...card.matchAll(/class="tlv-rk num">(\d+)위</g)].map(x => +x[1]), [rk[m.a], rk[m.b]], '두 팀 순위');
+  delete TA.st.live[other.id];
+});
 test('12/8 빔 박빙: 15점 넘어 2점 차 이하면 코트 칸 hot(금색 테두리 + 두 팀 사이 꽉 찬 불꽃), 20:20이면 golden, 글자 표시는 없음', () => {
   let c = open({ ui: { me: null } });
   let html = TL.views.tv(c, TA.st);
