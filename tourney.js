@@ -419,6 +419,15 @@ var Tourney = (function () {
     return best;
   }
 
+  // 빔 박빙 표시(12/8 김형준): 진행 중이고 앞선 팀이 목표−6점(21점→15, 25점→19) 이상, 2점 차 이하 → 'hot'
+  // 둘 다 목표−1(20:20, 듀스 없어 다음 점수로 끝) → 'golden'. 아니면 null
+  function closeLevel(m, L) {
+    if (!m || !L || L.status !== 'playing') return null;
+    var t = m.target || 21, a = L.score_a, b = L.score_b;
+    if (a === t - 1 && b === t - 1) return 'golden';
+    return Math.max(a, b) >= t - 6 && Math.abs(a - b) <= 2 && Math.max(a, b) < t ? 'hot' : null;
+  }
+
   // 경기 진행 보드 (다승왕 진행 화면과 같은 틀): 코트 칸 / 바로 가능(번호 오름차순) / 지금 못 함(이유) / 완료 / 빈 코트 추천
   // away: availability { player_id: {status:'late'|'away'|'out', until} }
   // opt: { courts:[번호], now(ms), restMs: 방금 끝낸 팀 쉬는 시간, restBlock: true면 쉬는 팀 경기는 지금 못 함(기본은 경고만) }
@@ -478,6 +487,6 @@ var Tourney = (function () {
   }
 
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
-    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext };
+    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;

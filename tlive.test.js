@@ -464,6 +464,21 @@ test('빔프로젝터: 코트 3칸(점수·다음 경기)과 시드별 순위, �
   assert.ok(/>21</.test(html) && />15</.test(html));
   assert.ok(!/data-act="t-l-/.test(html), '누르는 것 없음');
 });
+test('12/8 빔 박빙: 15점 넘어 2점 차 이하면 코트 칸 hot(금색 테두리 + 두 팀 사이 꽉 찬 불꽃), 20:20이면 golden, 글자 표시는 없음', () => {
+  let c = open({ ui: { me: null } });
+  let html = TL.views.tv(c, TA.st);
+  assert.ok(!/tlv-court[^"]*\b(hot|golden)\b/.test(html) && !/tlv-fire/.test(html), '21:15는 표시 없음');
+  TA.st.live['1-1'].score_a = 17; TA.st.live['1-1'].score_b = 16;
+  html = TL.views.tv(c, TA.st);
+  const card = (html.match(/<div class="tlv-court[^"]*hot[\s\S]*?class="tlv-nx/) || [''])[0];
+  assert.ok(card, 'hot 칸');
+  assert.ok(/class="tlv-fire"[\s\S]*?<svg[\s\S]*?<path/.test(card) && card.indexOf('tlv-fire') > card.indexOf('tlv-tm') && card.lastIndexOf('tlv-tm') > card.indexOf('tlv-fire'), '불꽃은 두 팀 사이');
+  assert.ok(!/박빙|골든/.test(html.replace(/aria-label="[^"]*"/g, '')), '화면 글자 없음(읽어 주기용 aria-label만)');
+  assert.ok(/aria-label="박빙"/.test(card));
+  TA.st.live['1-1'].score_a = 20; TA.st.live['1-1'].score_b = 20;
+  html = TL.views.tv(c, TA.st);
+  assert.ok(/class="tlv-court[^"]*\bgolden\b/.test(html) && !/class="tlv-court[^"]*\bhot\b/.test(html), 'golden 하나만');
+});
 test('전자 점수판: #board/1은 그 코트 점수만(누르는 것 없음), 경기 없으면 다음 경기', () => {
   const c = open({ ui: { me: null } });
   location.hash = '#board/1';

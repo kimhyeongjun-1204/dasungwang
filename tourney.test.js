@@ -579,4 +579,22 @@ test('myNext: 25점 조는 25점 평균, 코트가 비어 있고 맨 앞이면 0
   assert.strictEqual(r2.min % 17, 0, '25점 17분 단위');
 });
 
+// ===== 12/8 빔 박빙 표시 =====
+console.log('closeLevel');
+test('closeLevel: 앞선 팀이 목표−6점(21점이면 15) 이상이고 2점 차 이하면 hot, 둘 다 목표−1(20:20, 듀스 없음)이면 golden, 아니면 null', () => {
+  const f = need('closeLevel'), m = { target: 21 }, m25 = { target: 25 };
+  const L = (a, b, st) => ({ status: st || 'playing', score_a: a, score_b: b });
+  assert.strictEqual(f(m, L(15, 13)), 'hot');
+  assert.strictEqual(f(m, L(14, 13)), null, '15점 전');
+  assert.strictEqual(f(m, L(15, 12)), null, '3점 차');
+  assert.strictEqual(f(m, L(19, 20)), 'hot', '한 팀만 20');
+  assert.strictEqual(f(m, L(20, 20)), 'golden');
+  assert.strictEqual(f(m25, L(18, 17)), null, '25점은 19부터');
+  assert.strictEqual(f(m25, L(19, 18)), 'hot');
+  assert.strictEqual(f(m25, L(24, 24)), 'golden');
+  assert.strictEqual(f(m, L(21, 20, 'done')), null, '끝난 경기는 없음');
+  assert.strictEqual(f(m, L(17, 16, 'done')), null, '목표 전에 끝낸(고친) 경기도 없음');
+  assert.strictEqual(f(m, null), null);
+});
+
 console.log('\n' + passed + ' passed');
