@@ -405,4 +405,119 @@ test('리뷰 반영(12/1): 설정에서 뺀 코트라도 경기가 진행 중이
   assert.deepStrictEqual(b.freeCourts, [1, 2]);
 });
 
+// ===== 12/18 대진 (2026-12-08): 계단식 · 6강 · 스페셜 · 코트별 고정 순서 =====
+// 앞 번호 팀이 항상 이기는 리그 → 순위 = t0, t1, t2 ...
+const RANKED = (t, n) => { const r = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) r.push([t(i), t(j), 21, 10 + j]); return r; };
+const doneAs = (live, m, a, b) => { live[m.id] = { status: 'done', score_a: a, score_b: b }; };
+console.log('계단식 플레이오프 (ladder)');
+test('5팀 리그 끝 → 4위 vs 5위(4위 +3)만 먼저, 번호는 리그 다음', () => {
+  const s = mkSetup([{ id: '2', n: 5, format: 'ladder', handicap: 3 }]); const t = i => '2t' + i;
+  const live = play(s, RANKED(t, 5));
+  const po = T.buildPlayoff(s, live, '2');
+  assert.strictEqual(po.length, 1);
+  assert.deepStrictEqual([po[0].stage, po[0].a, po[0].b, po[0].start_a, po[0].start_b, po[0].no], ['l1', t(3), t(4), 3, 0, 11]);
+});
+test('계단 한 칸씩: 이긴 팀이 다음 순위 팀과(위 순위 +3), 4칸 뒤 끝, 이미 만든 칸은 다시 안 만듦', () => {
+  const s = mkSetup([{ id: '2', n: 5, format: 'ladder', handicap: 3 }]); const t = i => '2t' + i;
+  const live = play(s, RANKED(t, 5));
+  let po = T.buildPlayoff(s, live, '2'); s.matches.push(...po);
+  assert.deepStrictEqual(T.buildPlayoff(s, live, '2'), [], '1칸 진행 중엔 다음 칸 없음');
+  doneAs(live, po[0], 18, 21);                                   // 5위 승
+  po = T.buildPlayoff(s, live, '2'); s.matches.push(...po);
+  assert.deepStrictEqual([po[0].stage, po[0].a, po[0].b, po[0].start_a], ['l2', t(2), t(4), 3]);
+  doneAs(live, po[0], 21, 15);                                   // 3위 승
+  po = T.buildPlayoff(s, live, '2'); s.matches.push(...po);
+  assert.deepStrictEqual([po[0].stage, po[0].a, po[0].b], ['l3', t(1), t(2)]);
+  doneAs(live, po[0], 20, 21);                                   // 3위 승
+  po = T.buildPlayoff(s, live, '2'); s.matches.push(...po);
+  assert.deepStrictEqual([po[0].stage, po[0].a, po[0].b, po[0].no], ['l4', t(0), t(2), 14]);
+  doneAs(live, po[0], 21, 19);
+  assert.deepStrictEqual(T.buildPlayoff(s, live, '2'), []);
+});
+test('돼장이 칸의 팀을 바꿔 두었으면 바꾼 팀의 승자를 다음 칸으로', () => {
+  const s = mkSetup([{ id: '2', n: 5, format: 'ladder', handicap: 3 }]); const t = i => '2t' + i;
+  const live = play(s, RANKED(t, 5));
+  const po = T.buildPlayoff(s, live, '2'); po[0].b = t(1); s.matches.push(...po);  // 돼장이 5위 대신 2위를 넣음(가정)
+  doneAs(live, po[0], 10, 21);
+  const nx = T.buildPlayoff(s, live, '2');
+  assert.deepStrictEqual([nx[0].a, nx[0].b], [t(2), t(1)]);
+});
+console.log('6강 플레이오프 (q6)');
+test('6팀 리그 끝 → 6강 4위-5위 · 3위-6위 (위 순위 +3)', () => {
+  const s = mkSetup([{ id: 'q', n: 6, format: 'q6', handicap: 3 }]); const t = i => 'qt' + i;
+  const live = play(s, RANKED(t, 6));
+  const po = T.buildPlayoff(s, live, 'q');
+  assert.deepStrictEqual(po.map(m => [m.stage, m.a, m.b, m.start_a, m.start_b]), [['qf1', t(3), t(4), 3, 0], ['qf2', t(2), t(5), 3, 0]]);
+  assert.deepStrictEqual(po.map(m => m.no), [16, 17]);
+});
+test('6강 둘 끝 → 준결승 1위 vs 4·5위 승자, 2위 vs 3·6위 승자 → 둘 끝 → 결승(리그 순위 높은 팀 +3), 3·4위전 없음', () => {
+  const s = mkSetup([{ id: 'q', n: 6, format: 'q6', handicap: 3 }]); const t = i => 'qt' + i;
+  const live = play(s, RANKED(t, 6));
+  const qf = T.buildPlayoff(s, live, 'q'); s.matches.push(...qf);
+  doneAs(live, qf[0], 15, 21); assert.deepStrictEqual(T.buildPlayoff(s, live, 'q'), [], '6강 하나 남으면 준결승 없음');
+  doneAs(live, qf[1], 21, 17);
+  const sf = T.buildPlayoff(s, live, 'q'); s.matches.push(...sf);
+  assert.deepStrictEqual(sf.map(m => [m.stage, m.a, m.b, m.start_a]), [['sf1', t(0), t(4), 3], ['sf2', t(1), t(2), 3]]);
+  doneAs(live, sf[0], 19, 21); doneAs(live, sf[1], 18, 21);
+  const f = T.buildPlayoff(s, live, 'q');
+  assert.deepStrictEqual(f.map(m => [m.stage, m.a, m.b, m.start_a, m.start_b]), [['final', t(2), t(4), 3, 0]]);
+  s.matches.push(...f);
+  assert.deepStrictEqual(T.buildPlayoff(s, live, 'q'), []);
+});
+test('계단식·6강 경기는 리그 순위에 안 섞임', () => {
+  const s = mkSetup([{ id: 'q', n: 6, format: 'q6' }]); const t = i => 'qt' + i;
+  const live = play(s, RANKED(t, 6));
+  s.matches.push({ id: 'x', group: 'q', stage: 'qf1', no: 16, a: t(5), b: t(0), start_a: 0, start_b: 0, target: 21 }, { id: 'y', group: 'q', stage: 'l1', no: 17, a: t(5), b: t(0), start_a: 0, start_b: 0, target: 21 });
+  live.x = { status: 'done', score_a: 21, score_b: 0 }; live.y = { status: 'done', score_a: 21, score_b: 0 };
+  assert.deepStrictEqual(T.standings(s, live, 'q').map(r => r.team), [0, 1, 2, 3, 4, 5].map(t));
+});
+console.log('스페셜 매치 (special)');
+test('스페셜 조는 팀을 두 개씩 묶어 한 경기(1-2, 3-4 …), 리그·플레이오프 없음', () => {
+  const s = mkSetup([{ id: 's', n: 5, format: 'special' }]); const t = i => 'st' + i;
+  const ms = T.groupMatches(s);
+  assert.deepStrictEqual(ms.map(m => [m.stage, m.no, m.a, m.b]), [['special', 1, t(0), t(1)], ['special', 2, t(2), t(3)]], '짝 없는 5번째 팀은 경기 없음');
+  s.matches = ms;
+  const live = {}; ms.forEach(m => doneAs(live, m, 21, 10));
+  assert.deepStrictEqual(T.buildPlayoff(s, live, 's'), []);
+});
+console.log('courtQueue · 코트별 고정 순서');
+function courtSetup() {
+  const s = mkSetup([{ id: 'y', n: 3 }, { id: 'sp', n: 2, format: 'special' }, { id: 'q', n: 3 }]);
+  s.groups.find(g => g.id === 'y').court = 1; s.groups.find(g => g.id === 'sp').court = 1; s.groups.find(g => g.id === 'q').court = 2;
+  s.teams.find(x => x.id === 'spt0').e = ['y0x', 'q0x'];   // 스페셜 팀에 다른 조 사람이 섞임
+  s.matches = T.groupMatches(s);
+  return s;
+}
+test('코트 순서 = 리그(조 순서·번호) → 스페셜 → 플레이오프, 그 코트 조만', () => {
+  const s = courtSetup();
+  s.matches.push({ id: 'y-l1', group: 'y', stage: 'l1', no: 4, a: 'yt0', b: 'yt1', start_a: 3, start_b: 0, target: 21 });
+  const q = need('courtQueue')(s, 1);
+  const yNo = s.matches.filter(m => m.group === 'y' && m.stage === 'league').sort((a, b) => a.no - b.no).map(m => m.id);
+  assert.deepStrictEqual(q.map(m => m.id), [...yNo, 'sp-1', 'y-l1']);
+  assert.deepStrictEqual(T.courtQueue(s, 2).map(m => m.group), ['q', 'q', 'q']);
+});
+test('다음 경기는 고정 순서의 첫 남은 경기 — 사람이 다른 코트에 있어도 건너뛰지 않고 이유만', () => {
+  const s = courtSetup();
+  const live = {};
+  ['y-1', 'y-2', 'y-3'].forEach(id => doneAs(live, { id }, 21, 5));
+  const q1 = s.matches.find(m => m.group === 'q' && (m.a === 'qt0' || m.b === 'qt0'));
+  live[q1.id] = { status: 'playing', court: 2, score_a: 3, score_b: 1 };
+  const n = need('nextFixed')(s, live, {}, 1, {});
+  assert.strictEqual(n.m.id, 'sp-1');
+  assert.deepStrictEqual(n.why, [{ kind: 'playing', team: 'spt0', court: 2 }]);
+  const n2 = T.nextFixed(s, live, {}, 2, {});
+  assert.strictEqual(n2.m.id, T.courtQueue(s, 2).filter(m => m.id !== q1.id)[0].id, '진행 중 경기는 빼고 그다음');
+  assert.deepStrictEqual(n2.why, [], '같은 코트에서 뛰는 중인 건 이유가 아님');
+  T.courtQueue(s, 2).forEach(m => { if (!live[m.id]) doneAs(live, m, 21, 3); });
+  assert.strictEqual(T.nextFixed(s, live, {}, 2, {}), null, '남은 경기 없으면 null');
+});
+test('늦음·레슨 회원이 있으면 이유에 넣되 순서는 그대로', () => {
+  const s = courtSetup();
+  const first = T.courtQueue(s, 1)[0];
+  const pid = 'p' + s.teams.find(t => t.id === first.a).e[0];
+  const n = T.nextFixed(s, {}, { [pid]: { status: 'late', until: null } }, 1, {});
+  assert.strictEqual(n.m.id, first.id);
+  assert.deepStrictEqual(n.why.map(w => w.kind), ['away']);
+});
+
 console.log('\n' + passed + ' passed');

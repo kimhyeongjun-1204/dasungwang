@@ -162,8 +162,34 @@ function create(ctx) {
   };
 
   // 가짜 대회: 활성 회원 앞에서부터 시드마다 10명(5팀), 모두 풀리그 1바퀴(12/18 돼장 방식: 40명, 플레이오프 없음)
+  // MOCK_TOURNEY=1218 → 12/7 돼장 대진 모양(캐비어 4팀 2바퀴 25점 3코트 · 소갈비 5팀 계단식 4코트 · 퀸데이 6팀 6강 2코트 · 양닭 5팀 계단식 1코트 · 스페셜 4경기 1코트)
+  // 이름은 모두 가짜(게스트 이름). 리그 몇 경기 끝 + 코트 1·2·3 진행 중
+  function seed1218() {
+    const FAKE = '가람 나래 다온 라온 마루 바다 사랑 아라 자람 차오 카이 타래 파랑 하늘 한결 그루 노을 두리 마음 별하 새봄 솔빛 아름 여울 은솔 조아 지음 초롱 푸름 해솔 가온 누리 단비 미르 보라 슬기 온새 이든 찬솔 한울 하랑 다솜 라희 미소 빛나 서아 윤슬 하린 도담 소담'.split(' ');
+    const G = [['1', '캐비어', 'league2', 25, 3, 4, 0], ['2', '소갈비', 'ladder', 21, 4, 5, 3], ['3', '퀸데이', 'q6', 21, 2, 6, 3], ['4', '양갈비·닭갈비', 'ladder', 21, 1, 5, 3], ['5', '스페셜', 'special', 21, 1, 0, 0]];
+    const setup = { groups: [], entrants: [], teams: [], matches: [] };
+    let k = 0;
+    const ent = () => { const id = 'e' + (++k); setup.entrants.push({ id, player_id: null, guest: FAKE[(k - 1) % FAKE.length], arrive: null }); return id; };
+    G.forEach(([id, name, format, target, court, n, h]) => {
+      setup.groups.push({ id, name, format, target, poTarget: 21, handicap: h, court });
+      for (let i = 0; i < n; i++) setup.teams.push({ id: id + 't' + (i + 1), group: id, e: [ent(), ent()], name: null });
+    });
+    // 스페셜: 다른 조 사람 + 새 사람(가짜) — 두 팀씩 한 경기
+    const extra = ent();
+    [['e1', extra], ['e30', 'e31'], ['e3', extra], ['e40', 'e41'], ['e5', extra], ['e10', 'e11'], ['e7', extra], ['e20', 'e21']].forEach((e, i) => setup.teams.push({ id: '5t' + (i + 1), group: '5', e, name: null }));
+    setup.matches = T.groupMatches(setup, { slotMinutes: 15 });
+    const day = new Date(ctx.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    S.tournaments.push({ id: 'ddb2026', name: '송년 뚠뚠배', date: day, venue: '풍덕초 체육관', courts: [1, 2, 3, 4], status: 'live', setup, rev: 1, updated_at: iso() });
+    const t = S.tournaments[0], at = n => new Date(ctx.now() - n * 60e3).toISOString();
+    [[4, 1, 3], [3, 2, 2], [1, 3, 2], [2, 4, 3]].forEach(([g, court, nDone]) => {
+      const q = T.courtQueue(t.setup, court);
+      q.slice(0, nDone).forEach((m, i) => S.live.push({ tournament_id: t.id, match_id: m.id, status: 'done', court: null, played_court: court, score_a: i % 2 ? 17 : m.target, score_b: i % 2 ? m.target : 15, referee: null, version: 30, started_at: at(60 - i * 15), finished_at: at(46 - i * 15), updated_at: at(46 - i * 15) }));
+      if (court <= 3) { const m = q[nDone]; S.live.push({ tournament_id: t.id, match_id: m.id, status: 'playing', court, played_court: court, score_a: 11 + court, score_b: 9, referee: null, version: 21, started_at: at(7), finished_at: null, updated_at: at(1) }); }
+    });
+  }
   function seed(mode) {
     if (!mode) return;
+    if (mode === '1218') return seed1218();
     const ps = ctx.players().filter(p => p.active !== false);
     const G = [['1', '랍스터', 'league'], ['2', '소갈비', 'league'], ['3', '양갈비', 'league'], ['4', '닭갈비', 'league']];
     const setup = { groups: [], entrants: [], teams: [], matches: [] };

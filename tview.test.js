@@ -406,4 +406,50 @@ test('t-v-g: 시드 고르면 상태에 담고 다시 그림', () => {
   assert.ok(c.calls.includes('render'));
 });
 
+console.log('12/8 계단식·6강·스페셜 (회원 화면)');
+function poSetup2(fmt, n) {
+  const groups = [{ id: 'g', name: '소갈비', format: fmt, target: 21, poTarget: 21, handicap: 3, court: 4 }], entrants = [], teams = [];
+  for (let i = 0; i < n; i++) { entrants.push({ id: 'x' + i, player_id: null, guest: 'A' + i, arrive: null }, { id: 'y' + i, player_id: null, guest: 'B' + i, arrive: null }); teams.push({ id: 't' + i, group: 'g', e: ['x' + i, 'y' + i] }); }
+  const s = { groups, entrants, teams, matches: [] };
+  s.matches = TT.groupMatches(s);
+  const live = {}; s.matches.forEach(m => { const aw = +m.a.slice(1) < +m.b.slice(1); live[m.id] = { status: 'done', score_a: aw ? 21 : 10, score_b: aw ? 10 : 21 }; });
+  return { s, live };
+}
+const runPo = (s, live, winA) => { for (let k = 0; k < 9; k++) { const po = TT.buildPlayoff(s, live, 'g'); if (!po.length) break; s.matches.push(...po); po.forEach(m => { live[m.id] = { status: 'done', score_a: winA(m) ? 21 : 15, score_b: winA(m) ? 15 : 21 }; }); } };
+test('podium 계단식: 리그 끝·계단 중엔 po(리그 순위 전부), 계단 끝나면 최종 = 마지막 승자 → 진 팀을 뒤 칸부터', () => {
+  const { s, live } = poSetup2('ladder', 5);
+  const p1 = V.podium(s, live, 'g');
+  assert.deepStrictEqual([p1.state, p1.top], ['po', ['t0', 't1', 't2', 't3', 't4']]);
+  runPo(s, live, m => m.stage !== 'l1');   // l1은 5위가 이기고, 그 뒤는 기다린 팀이 이김
+  const p2 = V.podium(s, live, 'g');
+  assert.deepStrictEqual([p2.state, p2.top], ['po_done', ['t0', 't1', 't2', 't4', 't3']]);
+});
+test('podium 6강: 결승 끝나면 1·2위, 준결승 진 팀은 공동 3위', () => {
+  const { s, live } = poSetup2('q6', 6);
+  runPo(s, live, () => true);
+  const p = V.podium(s, live, 'g');
+  assert.deepStrictEqual([p.state, p.top], ['po_done', ['t0', 't1', 't2', 't3']]);
+  assert.deepStrictEqual(p.sub, ['결승 승자', '결승 패자', '준결승 패자', '준결승 패자']);
+});
+test('대진 화면: 계단식은 플레이오프 칸 목록(계단 1~4), 스페셜은 리그 표·순위 없이 경기 목록만', () => {
+  const { s, live } = poSetup2('ladder', 5);
+  runPo(s, live, () => true);
+  assert.deepStrictEqual(s.matches.filter(m => TT.isPo(m)).map(m => V.noLabel(m)), ['계단 1', '계단 2', '계단 3', '계단 4']);
+  assert.strictEqual(V.formatText({ format: 'ladder' }), '리그 → 계단식');
+  assert.strictEqual(V.formatText({ format: 'special' }), '스페셜(순위 없음)');
+  const sp = poSetup2('special', 4);
+  assert.deepStrictEqual(V.podium(sp.s, sp.live, 'g'), { state: 'special', top: [] });
+});
+
+test('화면: 계단식 대진은 플레이오프 칸 목록, 스페셜 대진은 경기 목록만(리그 표 X)·순위는 "순위 없는 경기"', () => {
+  const lad = poSetup2('ladder', 5); runPo(lad.s, lad.live, () => true);
+  let { html } = draw('bracket', { setup: lad.s, live: lad.live, g: 'g' });
+  assert.ok(/꼴찌 두 팀부터/.test(html) && /계단 4/.test(html), '계단식 안내 + 칸');
+  const sp = poSetup2('special', 4);
+  html = draw('bracket', { setup: sp.s, live: sp.live, g: 'g' }).html;
+  assert.ok(!/class="tv-mx"/.test(html) && /순위 없음/.test(html) && (html.match(/class="tv-lrow/g) || []).length === 2, '스페셜 2경기 목록');
+  html = draw('standings', { setup: sp.s, live: sp.live, g: 'g' }).html;
+  assert.ok(/순위 없는 경기/.test(html) && !/class="tv-tb"/.test(html));
+});
+
 console.log(`\n${passed} passed`);

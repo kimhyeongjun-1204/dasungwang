@@ -152,7 +152,13 @@ var Tourney = (function () {
   // ================= 2026-12-01: 시드(조)별 대진 번호 · 진행 보드 · 점수 · 순위 · 플레이오프 =================
   // 설정(setup) = 대회 하나의 편성: groups(시드·조) / entrants(참가자, 도착 분) / teams(고정 페어) / matches(대진, 조 안 번호 no)
   // 진행 상태(live) = 경기 id → { status:'playing'|'done', court, score_a, score_b, finished_at(ms) } (서버 t_live 한 줄씩)
-  var STAGE_PO = { sf: 1, final: 1, third: 1 };
+  var STAGE_PO = { sf: 1, final: 1, third: 1, l1: 1, l2: 1, l3: 1, l4: 1, l5: 1, qf1: 1, qf2: 1, sf1: 1, sf2: 1 };
+  // 플레이오프 방식(12/8): league_po 4강 / ladder 계단식(꼴찌부터 한 칸씩) / q6 6강→준결승(1·2위 직행)→결승
+  var PO_FORMATS = { league_po: 4, ladder: 3, q6: 6 };
+  var STAGE_NAME = { sf: '4강', final: '결승', third: '3·4위전', l1: '계단 1', l2: '계단 2', l3: '계단 3', l4: '계단 4', l5: '계단 5', qf1: '6강', qf2: '6강', sf1: '준결승', sf2: '준결승' };   // 스페셜은 'N번째'(조 이름이 이미 스페셜)
+  var FORMAT_NAME = { league: '리그 1바퀴', league2: '리그 2바퀴', league_po: '리그 → 4강', ladder: '리그 → 계단식', q6: '리그 → 6강', special: '스페셜(순위 없음)' };
+  function isPo(m) { return !!(m && STAGE_PO[m.stage]); }
+  function stageName(m) { return (m && STAGE_NAME[m.stage]) || ((m && m.no || 0) + '번째'); }
   function teamsOf(setup, gid) { return (setup.teams || []).filter(function (t) { return t.group === gid; }); }
   function groupOf(setup, gid) { return (setup.groups || []).filter(function (g) { return g.id === gid; })[0] || null; }
   function gIndex(setup, gid) { var i = (setup.groups || []).map(function (g) { return g.id; }).indexOf(gid); return i < 0 ? 99 : i; }
@@ -164,6 +170,11 @@ var Tourney = (function () {
     (setup.entrants || []).forEach(function (e) { ent[e.id] = { arrive: e.arrive == null ? null : e.arrive }; });
     (setup.groups || []).forEach(function (g) {
       var ts = teamsOf(setup, g.id), laps = g.format === 'league2' ? 2 : 1;
+      if (g.format === 'special') {   // 스페셜(12/8): 팀을 두 개씩 묶어 한 경기, 순위 없음
+        for (var si = 0; si + 1 < ts.length; si += 2)
+          out.push({ id: g.id + '-' + (si / 2 + 1), group: g.id, stage: 'special', no: si / 2 + 1, a: ts[si].id, b: ts[si + 1].id, start_a: 0, start_b: 0, target: g.target || 21 });
+        return;
+      }
       var pairs = roundRobin(ts.map(function (t) { return t.id; }), laps);
       var ms = pairs.map(function (p, i) { return { id: g.id + '-' + (i + 1), group: g.id, a: p[0], b: p[1] }; });
       if (!ms.length) return;
@@ -210,7 +221,7 @@ var Tourney = (function () {
     var rows = {}, order = [], res = [];
     teamsOf(setup, gid).forEach(function (t) { rows[t.id] = { team: t.id, w: 0, l: 0, pf: 0, pa: 0, diff: 0, rank: 0, tie: null }; order.push(t.id); });
     (setup.matches || []).forEach(function (m) {
-      if (m.group !== gid || STAGE_PO[m.stage]) return;
+      if (m.group !== gid || (m.stage && m.stage !== 'league')) return;
       var L = live && live[m.id];
       if (!L || L.status !== 'done' || !rows[m.a] || !rows[m.b]) return;
       var A = rows[m.a], B = rows[m.b], aw = L.score_a > L.score_b;
@@ -256,11 +267,12 @@ var Tourney = (function () {
   // 리그 → 플레이오프: 리그가 다 끝나면 4강(1-4, 2-3, 순위 높은 팀 핸디), 4강이 다 끝나면 결승·3·4위전. 새로 만들 경기만 돌려줌
   function buildPlayoff(setup, live, gid, opt) {
     var g = groupOf(setup, gid);
-    if (!g || g.format !== 'league_po' || teamsOf(setup, gid).length < 4) return [];
+    if (!g || !PO_FORMATS[g.format] || teamsOf(setup, gid).length < PO_FORMATS[g.format]) return [];
     var ms = (setup.matches || []).filter(function (m) { return m.group === gid; });
     var done = function (m) { var L = live && live[m.id]; return L && L.status === 'done'; };
     var league = ms.filter(function (m) { return !STAGE_PO[m.stage]; });
     if (!league.length || !league.every(done)) return [];
+    if (g.format === 'ladder' || g.format === 'q6') return buildPo2(g, ms, live, standings(setup, live, gid, opt), done);
     var st = standings(setup, live, gid, opt), top = st.slice(0, 4);
     var rankOf = {}; st.forEach(function (r, i) { rankOf[r.team] = i; });
     var maxNo = ms.reduce(function (x, m) { return Math.max(x, m.no || 0); }, 0);
@@ -284,6 +296,81 @@ var Tourney = (function () {
     var f = mk('final', '', win(sfs[0]), win(sfs[1])), t3 = mk('third', '', lose(sfs[0]), lose(sfs[1]));
     t3.no = maxNo + 1; f.no = maxNo + 2;
     return [f, t3];
+  }
+
+  // 계단식·6강 (12/8 돼장 대진). 경기 칸마다 a = 핸디(start_a) 받는 쪽.
+  //  ladder: l1 = (n-1)위 vs n위, l2 = (n-2)위 vs l1 승자 … 마지막 = 1위 vs 승자. 기다린 위 순위 팀이 a(+핸디)
+  //  q6: qf1 4위-5위, qf2 3위-6위 → sf1 1위 vs qf1 승자, sf2 2위 vs qf2 승자 → 결승(리그 순위 높은 팀 +핸디)
+  //  이미 만든 칸의 팀은 돼장이 바꿨을 수 있으니 승자는 실제 경기 결과에서 읽음. 새로 만들 칸만 돌려줌
+  function buildPo2(g, ms, live, st, done) {
+    var n = g.format === 'q6' ? 6 : st.length, gid = g.id;
+    for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) if (st[i].rank === st[j].rank) return [];   // 추첨 안 끝남
+    var rankOf = {}; st.forEach(function (r, k) { rankOf[r.team] = k; });
+    var h = g.handicap == null ? 3 : g.handicap, tgt = g.poTarget || g.target || 21;
+    var maxNo = ms.reduce(function (x, m) { return Math.max(x, m.no || 0); }, 0);
+    var by = {}; ms.forEach(function (m) { if (m.stage) by[m.stage] = m; });
+    var win = function (m) { var L = live[m.id]; return L.score_a > L.score_b ? m.a : m.b; };
+    var no = maxNo;
+    var mk = function (stage, a, b) { return { id: gid + '-' + stage, group: gid, stage: stage, no: ++no, a: a, b: b, start_a: h, start_b: 0, target: tgt }; };
+    if (g.format === 'ladder') {
+      var steps = n - 1;
+      for (var k = 1; k <= steps; k++) {
+        var m = by['l' + k];
+        if (m) { if (!done(m)) return []; continue; }
+        var waiting = st[n - 1 - k].team, other = k === 1 ? st[n - 1].team : win(by['l' + (k - 1)]);
+        return [mk('l' + k, waiting, other)];
+      }
+      return [];
+    }
+    if (!by.qf1 && !by.qf2) return [mk('qf1', st[3].team, st[4].team), mk('qf2', st[2].team, st[5].team)];
+    if (!by.qf1 || !by.qf2 || !done(by.qf1) || !done(by.qf2)) return [];
+    if (!by.sf1 && !by.sf2) return [mk('sf1', st[0].team, win(by.qf1)), mk('sf2', st[1].team, win(by.qf2))];
+    if (!by.sf1 || !by.sf2 || !done(by.sf1) || !done(by.sf2) || by.final) return [];
+    var x = win(by.sf1), y = win(by.sf2), hi = rankOf[x] <= rankOf[y] ? x : y;
+    return [mk('final', hi, hi === x ? y : x)];
+  }
+
+  // 코트별 고정 순서(12/7 돼장: "고정시켜버려"): 그 코트가 기본인 조의 경기를 리그(조 순서·번호) → 스페셜 → 플레이오프 순으로
+  function courtQueue(setup, court) {
+    var gs = (setup.groups || []).filter(function (g) { return +g.court === +court; }).map(function (g) { return g.id; });
+    var tier = function (m) { return !m.stage || m.stage === 'league' ? 0 : m.stage === 'special' ? 1 : 2; };
+    return (setup.matches || []).filter(function (m) { return gs.indexOf(m.group) >= 0; }).slice().sort(function (x, y) {
+      return tier(x) - tier(y) || (tier(x) === 2 ? 0 : gs.indexOf(x.group) - gs.indexOf(y.group)) || (x.no || 0) - (y.no || 0) || gs.indexOf(x.group) - gs.indexOf(y.group);
+    });
+  }
+  // 그 코트 다음 경기: 고정 순서에서 아직 안 한(진행 중도 아닌) 첫 경기. 건너뛰지 않고 이유만 붙임
+  // 이유: 다른 코트에서 뛰는 중(playing) / 늦음·레슨·오늘 못 함(away). 같은 코트에서 뛰는 중인 건 이유가 아님
+  function nextFixed(setup, live, away, court, opt) {
+    live = live || {}; away = away || {}; opt = opt || {};
+    var m = courtQueue(setup, court).filter(function (x) { return !live[x.id]; })[0];
+    if (!m) return null;
+    var teamOf = {}, entOf = {}, busy = {};
+    (setup.teams || []).forEach(function (t) { teamOf[t.id] = t; });
+    (setup.entrants || []).forEach(function (e) { entOf[e.id] = e; });
+    (setup.matches || []).forEach(function (x) {
+      var L = live[x.id];
+      if (L && L.status === 'playing' && +L.court !== +court) [x.a, x.b].forEach(function (tid) { ((teamOf[tid] || {}).e || []).forEach(function (eid) { busy[eid] = L.court; }); });
+    });
+    var why = [];
+    [m.a, m.b].forEach(function (tid) {
+      var es = (teamOf[tid] || {}).e || [], c = null;
+      es.forEach(function (eid) { if (busy[eid] != null && c == null) c = busy[eid]; });
+      if (c != null) why.push({ kind: 'playing', team: tid, court: c });
+    });
+    [m.a, m.b].forEach(function (tid) {
+      ((teamOf[tid] || {}).e || []).forEach(function (eid) {
+        var pid = entOf[eid] && entOf[eid].player_id, a = pid && away[pid];
+        if (a && a.status === 'away' && a.until != null && a.until <= (opt.now || 0)) a = null;
+        if (a) why.push({ kind: 'away', player: pid, status: a.status, until: a.until == null ? null : a.until });
+      });
+    });
+    if (opt.startMs != null) [m.a, m.b].forEach(function (tid) {   // 도착 시각(시작부터 몇 분 뒤) 전
+      ((teamOf[tid] || {}).e || []).forEach(function (eid) {
+        var e = entOf[eid], at = e && e.arrive ? opt.startMs + e.arrive * 60000 : null;
+        if (at != null && (opt.now || 0) < at) why.push({ kind: 'arrive', entrant: eid, at: at });
+      });
+    });
+    return { m: m, why: why };
   }
 
   // 경기 진행 보드 (다승왕 진행 화면과 같은 틀): 코트 칸 / 바로 가능(번호 오름차순) / 지금 못 함(이유) / 완료 / 빈 코트 추천
@@ -345,6 +432,6 @@ var Tourney = (function () {
   }
 
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
-    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard };
+    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;

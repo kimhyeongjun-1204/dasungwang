@@ -73,17 +73,16 @@ function SETUP() {
 }
 
 console.log('tourney_admin.js — 순수 함수');
-test('tourId·newTour: 기본값 송년 뚠뚠배 · 2026-12-18 · 풍덕초 · 코트 1·2·3·4(12/2 김형준: 4개 조라 4코트) · id ddb+날짜 · rev 0 · 4개 조', () => {
+test('tourId·newTour: 기본값 송년 뚠뚠배 · 2026-12-18 · 풍덕초 · 코트 1~4 · 12/7 돼장 대진(5개 조)', () => {
   assert.strictEqual(need('tourId')('2026-12-18'), 'ddb20261218');
   assert.strictEqual(TA.tourId('2027-01-05'), 'ddb20270105');
   const t = need('newTour')();
   assert.deepStrictEqual([t.id, t.name, t.date, t.venue, t.courts, t.status, t.rev], ['ddb20261218', '송년 뚠뚠배', '2026-12-18', '풍덕초', [1, 2, 3, 4], 'draft', 0]);
   assert.deepStrictEqual(Object.keys(t.setup).sort(), ['entrants', 'groups', 'matches', 'teams']);
-  assert.strictEqual(t.setup.groups.length, 4, '기본 4시드');
-  assert.deepStrictEqual(t.setup.groups[0], { id: '1', name: '랍스터', format: 'league', target: 21, poTarget: 21, handicap: 0, court: 1 });
-  assert.deepStrictEqual(t.setup.groups.map(g => g.name), ['랍스터', '소갈비', '양갈비', '닭갈비'], "12/2 김형준: '시드' 없이 급수 이름만");
-  assert.ok(t.setup.groups.every(g => g.format === 'league' && g.handicap === 0), '기본은 모두 리그 1바퀴 · 핸디 0:0 (돼장 12/1)');
-  assert.deepStrictEqual(t.setup.groups.map(g => g.court), [1, 2, 3, 4], '조마다 자기 코트');
+  // 12/7 돼장: 1코트 양갈비·닭갈비 + 스페셜, 2코트 퀸데이, 3코트 캐비어, 4코트 소갈비 / 캐비어 2바퀴 25점 플옵 없음, 나머지 플옵 +3
+  assert.deepStrictEqual(t.setup.groups.map(g => [g.name, g.format, g.target, g.court, g.handicap]), [
+    ['캐비어', 'league2', 25, 3, 0], ['소갈비', 'ladder', 21, 4, 3], ['퀸데이', 'q6', 21, 2, 3], ['양갈비·닭갈비', 'ladder', 21, 1, 3], ['스페셜', 'special', 21, 1, 0]]);
+  assert.deepStrictEqual(t.setup.groups.map(g => g.id), ['1', '2', '3', '4', '5']);
 });
 test('cleanRoster: 밴드 목록 머리표(-, •, ·, 이모지 번호) 떼기, 이름(급수)는 그대로', () => {
   const s = need('cleanRoster')('- 유성준(캐비어)\n• 이제영\n· 최신웅 (소갈비)\n3) 김건율');
@@ -128,7 +127,7 @@ test('setGroupCount: 1~4로 늘리고 줄이기. 줄이면 그 시드 팀·경�
   const s1 = TA.setGroupCount(s, 1, [1, 2, 3]);
   assert.deepStrictEqual(s1.groups.map(g => g.id), ['1']);
   assert.deepStrictEqual(s1.teams.map(t => t.id), ['1t1', '1t2'], '2시드 팀 지움');
-  assert.strictEqual(TA.setGroupCount(s, 9, [1]).groups.length, 4);
+  assert.strictEqual(TA.setGroupCount(s, 9, [1]).groups.length, 6, '12/8: 최대 6(4개 조 + 스페셜)');
   assert.strictEqual(TA.setGroupCount(s, 0, [1]).groups.length, 1);
   assert.strictEqual(TA.setGroupCount(s, 4, [1]).groups[3].court, 1, '코트가 하나면 1');
 });
@@ -467,20 +466,21 @@ test("12/2 김형준: 관리 화면(새 대회 조 단계)에도 '시드'라는 
   const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
   const A = TA._A(); A.done = { 1: true, 2: true }; A.t.setup.entrants = SETUP().entrants;
   const html = TA.render(c, T.st);
-  assert.ok(/id="ta-gname-1"[^>]*value="랍스터"/.test(html), '조 이름 칸');
+  assert.ok(/id="ta-gname-1"[^>]*value="캐비어"/.test(html), '조 이름 칸');
   assert.ok(!/시드/.test(html), (html.match(/.{0,40}시드.{0,20}/) || [''])[0]);
 });
-test('시드 화면: 핸디(시작 점수) 칸은 리그 → 4강일 때만, 기본 0', () => {
+test('조 화면: 핸디(시작 점수) 칸은 플레이오프 방식일 때만, 12/8 기본 대진은 캐비어 2바퀴(칸 없음) · 소갈비 계단식(+3)', () => {
   const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
   const A = TA._A(); A.done = { 1: true, 2: true }; A.t.setup.entrants = SETUP().entrants;
   let html = TA.render(c, T.st);
-  assert.ok(/id="ta-gname-1"/.test(html), '시드 단계 열림');
-  assert.ok(!/id="ta-hcap-/.test(html), '리그 1바퀴엔 핸디 칸 없음');
-  assert.ok(/data-act="t-a-g" data-g="1" data-k="format" data-v="league" aria-pressed="true"/.test(html), '기본 리그 1바퀴 선택');
-  act('t-a-g', { 'data-g': '2', 'data-k': 'format', 'data-v': 'league_po' });
+  assert.ok(/id="ta-gname-1"/.test(html), '조 단계 열림');
+  assert.ok(!/id="ta-hcap-1"/.test(html), '캐비어(리그 2바퀴)엔 핸디 칸 없음');
+  assert.ok(/data-act="t-a-g" data-g="1" data-k="format" data-v="league2" aria-pressed="true"/.test(html), '캐비어 리그 2바퀴 선택');
+  assert.ok(/id="ta-hcap-2"[^>]*value="3"/.test(html), '소갈비 계단식 → 핸디 3');
+  assert.ok(!/id="ta-hcap-5"/.test(html), '스페셜엔 핸디 칸 없음');
+  act('t-a-g', { 'data-g': '1', 'data-k': 'format', 'data-v': 'league_po' });
   html = TA.render(c, T.st);
-  assert.ok(/id="ta-hcap-2"[^>]*value="0"/.test(html), '4강 방식 → 핸디 칸(기본 0)');
-  assert.ok(!/id="ta-hcap-1"/.test(html));
+  assert.ok(/id="ta-hcap-1"[^>]*value="3"/.test(html), '4강으로 바꾸면 핸디 칸(+3)');
 });
 test('대진 화면: 5팀 리그는 경고 없이 "10경기 · 팀당 4경기 · 라운드마다 한 팀 쉬어요" 안내, 총 경기 수', () => {
   const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
@@ -586,6 +586,22 @@ test('공개된 대회 열기: 그 rev로 이어서 고침, 플레이오프 추�
   assert.strictEqual(sv[3], 5, '그 rev로');
   assert.deepStrictEqual(sv[4].matches.filter(m => m.stage === 'sf').map(m => m.id), ['1-sf1', '1-sf2']);
   assert.strictEqual(A.t.rev, 6);
+  // 12/8 플레이오프 칸 고치기: 아직 안 한 칸은 팀 고르기·시작 점수
+  html = TA.render(c, T.st);
+  assert.ok(/id="ta-slot-a-1-sf1"/.test(html) && /id="ta-sst-a-1-sf1"[^>]*value="3"/.test(html), '칸마다 팀 고르기·시작 점수');
+  T.onInput({ target: { id: 'ta-slot-b-1-sf1', value: '1t3' } });
+  assert.strictEqual(A.t.setup.matches.find(m => m.id === '1-sf1').b, '1t3', '팀 바꿈');
+  T.onInput({ target: { id: 'ta-sst-a-1-sf1', value: '0' } });
+  assert.strictEqual(A.t.setup.matches.find(m => m.id === '1-sf1').start_a, 0, '시작 점수 바꿈');
+  T.onInput({ target: { id: 'ta-slot-a-1-sf1', value: '1t3' } });
+  assert.strictEqual(A.t.setup.matches.find(m => m.id === '1-sf1').a, '1t1', '같은 팀 두 번은 안 바뀜');
+  assert.ok(/같은 팀이 양쪽에 있어요/.test(TA.render(c, T.st)));
+  T.st.live['1-sf2'] = { status: 'playing', court: 1, score_a: 3, score_b: 0 };
+  html = TA.render(c, T.st);
+  assert.ok(!/id="ta-slot-a-1-sf2"/.test(html) && /진행 중/.test(html), '시작한 칸은 못 고침');
+  delete T.st.live['1-sf2'];
+  act('t-a-save'); await tick(); await tick();
+  assert.strictEqual(c.calls.filter(x => x[0] === 'tSave').pop()[4].matches.find(m => m.id === '1-sf1').b, '1t3', '고친 칸 저장');
   // 추첨 칸: 모두 21:15 같은 점수로 바꾸면 동률(4팀 각 1.5승은 안 되니 3팀 리그로)
   const s3 = JSON.parse(JSON.stringify(SETUP())); s3.groups = [Object.assign(s3.groups[0], { format: 'league_po' })];
   s3.teams = [{ id: '1t1', group: '1', e: ['e1', 'e2'] }, { id: '1t2', group: '1', e: ['e3', 'e4'] }, { id: '1t3', group: '1', e: ['e5', 'e6'] }];
@@ -598,6 +614,67 @@ test('공개된 대회 열기: 그 rev로 이어서 고침, 플레이오프 추�
   act('t-a-lot', { 'data-v': '1t3', 'data-g': '1', 'data-d': '-1' });
   act('t-a-lot-ok', { 'data-g': '1' });
   assert.deepStrictEqual(TA._A().t.setup.groups[0].lots, ['1t1', '1t3', '1t2']);
+});
+
+console.log('12/8 계단식·6강·스페셜');
+function SP() {   // 소갈비(계단식 3팀) + 스페셜: e1이 두 스페셜 팀에, e2는 소갈비 팀에도
+  const s = SETUP();
+  s.groups = [{ id: '1', name: '소갈비', format: 'ladder', target: 21, poTarget: 21, handicap: 3, court: 1 }, { id: '2', name: '스페셜', format: 'special', target: 21, poTarget: 21, handicap: 0, court: 1 }];
+  s.teams = [{ id: '1t1', group: '1', e: ['e1', 'e2'], name: null }, { id: '1t2', group: '1', e: ['e3', 'e4'], name: null }, { id: '1t3', group: '1', e: ['e5', 'e6'], name: null }];
+  return s;
+}
+test('setGroup: 계단식·6강·스페셜 방식을 고를 수 있고, 플레이오프 방식으로 바꿀 때 핸디가 0이면 3으로', () => {
+  let s = SETUP(); s.groups[0].handicap = 0;
+  s = TA.setGroup(s, '1', 'format', 'ladder');
+  assert.deepStrictEqual([s.groups[0].format, s.groups[0].handicap], ['ladder', 3]);
+  s = TA.setGroup(s, '1', 'handicap', '0'); s = TA.setGroup(s, '1', 'format', 'q6');
+  assert.deepStrictEqual([s.groups[0].format, s.groups[0].handicap], ['q6', 3]);
+  s = TA.setGroup(s, '1', 'handicap', '5'); s = TA.setGroup(s, '1', 'format', 'ladder');
+  assert.strictEqual(s.groups[0].handicap, 5, '돼장이 넣은 핸디는 그대로');
+  assert.strictEqual(TA.setGroup(s, '1', 'format', 'special').groups[0].format, 'special');
+  assert.strictEqual(TA.setGroup(TA.setGroup(s, '1', 'format', 'special'), '1', 'format', 'bogus').groups[0].format, 'special', '모르는 방식은 무시');
+  assert.strictEqual(TA.setGroupCount(SETUP(), 5, [1, 2, 3, 4]).groups.length, 5, '스페셜까지 5개 조');
+  assert.strictEqual(TA.setGroupCount(SETUP(), 9, [1]).groups.length, 6, '최대 6');
+});
+test('스페셜 조 페어: 다른 조 팀에 있는 사람도, 다른 스페셜 팀에 있는 사람도 넣을 수 있음. 일반 조는 일반 팀에 있는 사람만 막음', () => {
+  let s = SP();
+  let r = TA.pairTap(s, '2', null, 'e2'); r = TA.pairTap(r.setup, '2', r.pick, 'e7');
+  assert.ok(!r.err && r.setup.teams.some(t => t.group === '2' && t.e.join() === 'e2,e7'), '소갈비 팀 e2 + 게스트 e7');
+  r = TA.pairTap(r.setup, '2', null, 'e2'); r = TA.pairTap(r.setup, '2', r.pick, 'e8');
+  assert.ok(!r.err && r.setup.teams.filter(t => t.group === '2').length === 2, 'e2가 스페셜 두 팀에');
+  const s2 = r.setup;
+  r = TA.pairTap(s2, '1', null, 'e7');
+  assert.ok(!r.err && r.pick === 'e7', '스페셜에만 있는 e7은 일반 조에 넣을 수 있음');
+  r = TA.pairTap(s2, '1', null, 'e2');
+  assert.strictEqual(r.err, 'taken', '일반 팀에 있는 e2는 일반 조에 또 못 넣음');
+  const ws = TA.warnings(s2).map(w => w.kind);
+  assert.ok(!ws.includes('double'), '스페셜 겹침은 두 팀 경고 아님');
+  assert.ok(!ws.includes('unpaired'), '스페셜에만 있는 사람은 짝 없음 아님 — ' + ws);
+  assert.deepStrictEqual(TA.groupInfo(s2, '2'), { teams: 2, matches: 1, perTeam: 1, rest: false });
+  const s3 = TA.pairTap(TA.pairTap(s2, '2', null, 'e1').setup, '2', 'e1', 'e3').setup;
+  assert.ok(TA.warnings(s3).some(w => w.kind === 'special_odd' && w.gid === '2' && w.n === 3), '스페셜 팀이 홀수면 경고');
+  const b = TA.buildBracket(s2, {});
+  assert.ok(b.ok && b.setup.matches.filter(m => m.group === '2').length === 1);
+  assert.strictEqual(TA.matchesStale(b.setup), false, '스페셜 포함 대진은 최신');
+});
+test('poNew: 계단식 조도 리그가 끝나면 첫 칸', () => {
+  const s = TA.buildBracket(SP(), {}).setup, live = {};
+  s.matches.forEach(m => { live[m.id] = { status: 'done', score_a: m.a < m.b ? 21 : 10, score_b: m.a < m.b ? 10 : 21 }; });
+  const po = TA.poNew(s, live);
+  assert.deepStrictEqual(po.map(m => [m.stage, m.a, m.b, m.start_a]), [['l1', '1t2', '1t3', 3]]);
+});
+test('setPoSlot: 플레이오프 칸의 팀·시작 점수만 바꿈(돼장 "플옵은 명단만 수정"), 시작한 경기·리그 경기·다른 조 팀·같은 팀 두 번은 안 됨', () => {
+  const s = TA.buildBracket(SP(), {}).setup;
+  s.matches.push({ id: '1-l1', group: '1', stage: 'l1', no: 4, a: '1t2', b: '1t3', start_a: 3, start_b: 0, target: 21 });
+  const f = need('setPoSlot');
+  const n = f(s, {}, '1-l1', { a: '1t1', b: '1t3', start_a: 0, start_b: 3 });
+  assert.deepStrictEqual(['a', 'b', 'start_a', 'start_b'].map(k => n.setup.matches.find(m => m.id === '1-l1')[k]), ['1t1', '1t3', 0, 3]);
+  assert.strictEqual(s.matches.find(m => m.id === '1-l1').a, '1t2', '원본은 그대로');
+  assert.strictEqual(f(s, { '1-l1': { status: 'playing' } }, '1-l1', { a: '1t1' }).err, 'in_play');
+  assert.strictEqual(f(s, {}, s.matches[0].id, { a: '1t1' }).err, 'not_po');
+  assert.strictEqual(f(s, {}, '1-l1', { a: '1t3' }).err, 'same_team');
+  assert.strictEqual(f(s, {}, '1-l1', { a: 'zz' }).err, 'bad_team');
+  assert.strictEqual(f(s, {}, '1-l1', { start_a: 30 }).err, 'bad_start');
 });
 
 Promise.all(pending).then(() => { console.log(`\n${passed} passed`); process.exit(); });

@@ -4,7 +4,6 @@ var TView = (function () {
   'use strict';
   var S = { g: null };   // 대진·순위에서 고른 시드
   var START = '17:30';
-  var STAGE = { sf: '4강', final: '결승', third: '3·4위전' };
   var DOW = ['일', '월', '화', '수', '목', '금', '토'];
   function TT() { return typeof Tourney !== 'undefined' ? Tourney : window.Tourney; }
 
@@ -45,7 +44,7 @@ var TView = (function () {
     var n = splitGroupName(g.name);
     return n[1] || (n[0] ? n[0].replace(/\s*시드/, '조') : '');
   }
-  function formatText(g) { return g.format === 'league2' ? '리그 2바퀴' : g.format === 'league_po' ? '리그 → 4강·결승' : '리그 1바퀴'; }
+  function formatText(g) { return g.format === 'league_po' ? '리그 → 4강·결승' : TT().FORMAT_NAME[g.format] || '리그 1바퀴'; }
   function fmtDiff(n) { return n > 0 ? '+' + n : n < 0 ? '−' + (-n) : '0'; }
   function hhmm(ms) { if (!ms) return ''; return new Date(ms + 9 * 3600e3).toISOString().slice(11, 16); }
 
@@ -56,7 +55,7 @@ var TView = (function () {
     if (L.status === 'playing') return { kind: 'playing', court: L.court, sa: L.score_a, sb: L.score_b, win: null };
     return { kind: 'done', court: null, sa: L.score_a, sb: L.score_b, win: L.score_a > L.score_b ? 'a' : 'b' };
   }
-  function noLabel(m) { return STAGE[m.stage] || m.no + '번째'; }
+  function noLabel(m) { return TT().stageName(m); }
   function teamOf(setup, pid) {
     if (!pid) return null;
     var e = (setup.entrants || []).filter(function (x) { return x.player_id === pid; }).map(function (x) { return x.id; });
@@ -98,7 +97,7 @@ var TView = (function () {
   }
 
   // ---- 대진 ----
-  function isPo(m) { return !!STAGE[m.stage]; }
+  function isPo(m) { return TT().isPo(m); }
   function leagueList(setup, live, gid) {
     return (setup.matches || []).filter(function (m) { return m.group === gid && !isPo(m); }).sort(function (x, y) { return (x.no || 0) - (y.no || 0); });
   }
@@ -148,7 +147,10 @@ var TView = (function () {
   function podium(setup, live, gid, lots) {
     var lg = leagueList(setup, live, gid);
     if (!lg.length || !lg.every(function (m) { return mState(m, live).kind === 'done'; })) return { state: 'running', top: [] };
-    var st = stand(setup, live, gid, lots), g = groupById(setup, gid);
+    var g = groupById(setup, gid);
+    if (g && g.format === 'special') return { state: 'special', top: [] };
+    var st = stand(setup, live, gid, lots);
+    if (g && (g.format === 'ladder' || g.format === 'q6')) return podium2(setup, live, g, st);
     var po = g && g.format === 'league_po' && st.length >= 4;
     var top = st.slice(0, po ? 4 : 3);
     var open = top.some(function (r) { return st.some(function (o) { return o !== r && o.rank === r.rank; }); });
@@ -160,6 +162,29 @@ var TView = (function () {
       return { state: 'po_done', top: [w(tr.final, true), w(tr.final, false), w(tr.third, true), w(tr.third, false)] };
     }
     return { state: 'po', top: top.map(function (r) { return r.team; }) };
+  }
+  // 계단식·6강 최종 순위(12/8). 리그 끝 → po(리그 순위 전부), 마지막 경기 끝 → po_done
+  //  계단식: 마지막 칸 승자 1위, 그다음은 진 팀을 뒤 칸부터(l4 패자 2위, l3 패자 3위 …)
+  //  6강: 결승 승자·패자, 준결승 진 두 팀 공동 3위(3·4위전 없음)
+  function podium2(setup, live, g, st) {
+    var open = st.some(function (r) { return st.some(function (o) { return o !== r && o.rank === r.rank; }); });
+    if (open) return { state: 'lots', top: [] };
+    var ms = (setup.matches || []).filter(function (m) { return m.group === g.id && isPo(m); }), by = {};
+    ms.forEach(function (m) { by[m.stage] = m; });
+    var done = function (m) { return m && mState(m, live).kind === 'done'; };
+    var win = function (m) { return mState(m, live).win === 'a' ? m.a : m.b; }, lose = function (m) { return win(m) === m.a ? m.b : m.a; };
+    var all = { state: 'po', top: st.map(function (r) { return r.team; }) };
+    if (g.format === 'ladder') {
+      var last = 'l' + (st.length - 1);
+      if (!done(by[last])) return all;
+      var top = [win(by[last])], sub = ['계단 우승'];
+      for (var k = st.length - 1; k >= 1; k--) if (by['l' + k]) { top.push(lose(by['l' + k])); sub.push(TT().stageName(by['l' + k]) + ' 패'); }
+      return { state: 'po_done', top: top, sub: sub };
+    }
+    if (!done(by.final) || !done(by.sf1) || !done(by.sf2)) return all;
+    var rk = {}; st.forEach(function (r, i) { rk[r.team] = i; });
+    var thirds = [lose(by.sf1), lose(by.sf2)].sort(function (x, y) { return rk[x] - rk[y]; });   // 공동 3위는 리그 순위 순으로 보여 줌
+    return { state: 'po_done', top: [win(by.final), lose(by.final)].concat(thirds), sub: ['결승 승자', '결승 패자', '준결승 패자', '준결승 패자'] };
   }
   function pickGroup(setup, sel, myGid) {
     var ids = (setup.groups || []).map(function (g) { return g.id; });
@@ -270,6 +295,11 @@ var TView = (function () {
     var c = curGroup(ctx, t), g = c.g;
     if (!g) return '<section class="card empty"><b>아직 대진이 없어요.</b></section>';
     var gid = g.id, mx = matrix(s, live, gid), myId = c.mine && c.mine.id;
+    if (g.format === 'special') {   // 스페셜(12/8): 순위·리그 표 없이 경기만
+      var sp = leagueList(s, live, gid);
+      return chips(ctx, s, gid) + '<section class="card tv-list" style="--g:' + gColor(s, gid) + '"><div class="tv-h"><h2>' + esc(gn(g)) + '</h2><span class="small muted">' + (g.court ? g.court + '코트 · ' : '') + (g.target || 21) + '점 · 순위 없음</span></div>' +
+        (sp.length ? sp.map(function (m) { return listRow(ctx, s, m, live, myId); }).join('') : '<p class="small muted">아직 경기가 없어요.</p>') + '</section>';
+    }
     var letter = {}; mx.teams.forEach(function (id, i) { letter[id] = LETTER[i] || '?'; });
     var out = chips(ctx, s, gid);
     out += '<section class="card tv-grp" style="--g:' + gColor(s, gid) + '"><div class="tv-gh">' + faceHtml(ctx, gFace(ctx, g), 'tv-gface') +
@@ -291,6 +321,7 @@ var TView = (function () {
     out += '<section class="card tv-list"><div class="tv-h"><h2>경기 순서</h2><span class="small muted">' + (g.court ? g.court + '코트 기본' : '') + '</span></div>' +
       (ms.length ? ms.map(function (m) { return listRow(ctx, s, m, live, myId); }).join('') : '<p class="small muted">아직 경기가 없어요.</p>') + '</section>';
     if (g.format === 'league_po') out += poCard(ctx, s, live, g, myId);
+    else if (g.format === 'ladder' || g.format === 'q6') out += poList(ctx, s, live, g, myId);
     return out;
   }
   function listRow(ctx, s, m, live, myId) {
@@ -299,6 +330,13 @@ var TView = (function () {
     var stTxt = x.kind === 'wait' ? '<span class="tv-ls wait">대기</span>' : x.kind === 'playing' ? '<span class="tv-ls now">지금 ' + x.court + '코트 <b class="num">' + x.sa + ':' + x.sb + '</b></span>'
       : '<span class="tv-ls done">끝 <b class="num">' + x.sa + ':' + x.sb + '</b></span>';
     return '<div class="tv-lrow ' + x.kind + '"><span class="tv-no num">' + esc(noLabel(m)) + '</span><span class="tv-lvs">' + nm('a') + ' <i>vs</i> ' + nm('b') + '</span>' + stTxt + '</div>';
+  }
+  // 계단식·6강 플레이오프: 칸 목록(이미 만든 칸) + 방식 안내
+  function poList(ctx, s, live, g, myId) {
+    var h = g.handicap == null ? 3 : g.handicap, ms = (s.matches || []).filter(function (m) { return m.group === g.id && isPo(m); }).sort(function (x, y) { return (x.no || 0) - (y.no || 0); });
+    var how = g.format === 'ladder' ? '꼴찌 두 팀부터: 이긴 팀이 다음 순위 팀과 붙어 1위까지 올라가요.' : '6강 4위-5위 · 3위-6위 → 준결승(1·2위 직행) → 결승.';
+    return '<section class="card tv-list tv-pocard" style="--g:' + gColor(s, g.id) + '"><div class="tv-h"><h2>플레이오프</h2><span class="small muted">위 순위 팀 ' + h + ':0 시작 · ' + (g.poTarget || g.target || 21) + '점</span></div>' +
+      '<p class="small muted">' + how + '</p>' + (ms.length ? ms.map(function (m) { return listRow(ctx, s, m, live, myId); }).join('') : '<p class="small muted">리그가 다 끝나면 첫 경기가 나와요.</p>') + '</section>';
   }
   function poBox(ctx, s, b, empty) {
     var esc = ctx.esc, pm = ctx.pm();
@@ -340,10 +378,17 @@ var TView = (function () {
     // 확정 순위
     var MED = ['1위', '2위', '3위', '4위'];
     if (pd.state === 'final' || pd.state === 'po_done') {
-      var sub = pd.state === 'po_done' ? ['결승 승자', '결승 패자', '3·4위전 승자', '3·4위전 패자'] : ['', '', ''];
+      var sub = pd.sub || (pd.state === 'po_done' ? ['결승 승자', '결승 패자', '3·4위전 승자', '3·4위전 패자'] : ['', '', '']);
+      var co3 = g.format === 'q6';   // 6강: 준결승 진 두 팀 공동 3위
       out += '<section class="card tv-final"><div class="tv-h"><h2>' + (pd.state === 'po_done' ? '최종 순위' : '리그 끝 · 1~3위 확정') + '</h2></div>' + pd.top.map(function (id, i) {
-        return '<div class="tv-fr"><span class="tv-rk r' + (i + 1) + ' num">' + (i + 1) + '</span><b>' + esc(teamName(s, id, pm)) + '</b>' + (sub[i] ? '<span class="small muted">' + sub[i] + '</span>' : '') + '</div>';
+        var no = co3 && i > 2 ? 3 : i + 1;
+        return '<div class="tv-fr"><span class="tv-rk r' + no + ' num">' + no + '</span><b>' + esc(teamName(s, id, pm)) + '</b>' + (sub[i] ? '<span class="small muted">' + sub[i] + '</span>' : '') + '</div>';
       }).join('') + '</section>';
+    } else if (pd.state === 'special') {
+      return out + '<section class="card empty"><b>' + esc(gn(g)) + '은 순위 없는 경기예요.</b><span class="small muted">대진에서 경기 순서를 볼 수 있어요.</span></section>';
+    } else if (pd.state === 'po' && g.format !== 'league_po') {
+      out += '<section class="card tv-final"><div class="tv-h"><h2>리그 끝 · 플레이오프 중</h2></div><p class="small muted">리그 순위대로 플레이오프에 나가요. 최종 순위는 플레이오프가 끝나면 정해져요.</p>' +
+        '<button class="btn sm" data-act="t-go" data-v="bracket">플레이오프 보기 ›</button></section>';
     } else if (pd.state === 'po') {
       out += '<section class="card tv-final"><div class="tv-h"><h2>리그 끝 · 4강 진출</h2></div>' + pd.top.map(function (id, i) {
         return '<div class="tv-fr"><span class="tv-rk r' + (i + 1) + ' num">' + (i + 1) + '</span><b>' + esc(teamName(s, id, pm)) + '</b><span class="small muted">리그 ' + MED[i] + '</span></div>';
