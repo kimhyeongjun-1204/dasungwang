@@ -169,7 +169,8 @@ function create(ctx) {
     const G = [['1', '캐비어', 'league2', 25, 3, 4, 0], ['2', '소갈비', 'ladder', 21, 4, 5, 3], ['3', '퀸데이', 'q6', 21, 2, 6, 3], ['4', '양갈비·닭갈비', 'ladder', 21, 1, 5, 3], ['5', '스페셜', 'special', 21, 1, 0, 0]];
     const setup = { groups: [], entrants: [], teams: [], matches: [] };
     let k = 0;
-    const ent = () => { const id = 'e' + (++k); setup.entrants.push({ id, player_id: null, guest: FAKE[(k - 1) % FAKE.length], arrive: null }); return id; };
+    // MOCK_ME=p001 → 소갈비 2번 팀 한 자리를 그 회원으로(내 팀·다음 경기 화면 확인용). 나머지는 가짜 게스트 이름
+    const ent = () => { const id = 'e' + (++k); setup.entrants.push(id === 'e11' && process.env.MOCK_ME ? { id, player_id: process.env.MOCK_ME, guest: null, arrive: null } : { id, player_id: null, guest: FAKE[(k - 1) % FAKE.length], arrive: null }); return id; };
     G.forEach(([id, name, format, target, court, n, h]) => {
       setup.groups.push({ id, name, format, target, poTarget: 21, handicap: h, court });
       for (let i = 0; i < n; i++) setup.teams.push({ id: id + 't' + (i + 1), group: id, e: [ent(), ent()], name: null });

@@ -24,6 +24,13 @@
 .tv-me-rk { display: grid; justify-items: end; }
 .tv-me-rk b { font-size: 22px; font-weight: 900; color: var(--tv-me-text); line-height: 1; }
 .tv-me-rk small { font-size: 12px; color: var(--text-2); }
+/* 내 다음 경기(12/8): 몇 코트 · 몇 경기 뒤 · 약 몇 분 */
+.tv-next { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--g, var(--tq-g1)) 10%, var(--surface, #fff)); border: 1px solid color-mix(in srgb, var(--g, var(--tq-g1)) 30%, transparent); }
+.tv-next-t { display: block; font-size: 12px; font-weight: 700; color: var(--text-2); }
+.tv-next b { display: block; font-size: 17px; font-weight: 900; color: var(--tv-me-text); line-height: 1.35; word-break: keep-all; }
+.tv-next b small { font-size: 13px; font-weight: 700; color: var(--text-2); }
+.tv-next .small { margin-top: 2px; word-break: keep-all; }
+.tv-next.now { background: color-mix(in srgb, #FF5A5A 10%, var(--surface, #fff)); border-color: color-mix(in srgb, #FF5A5A 35%, transparent); }
 .tv-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tv-stats div { display: grid; justify-items: center; background: var(--tv-me); border-radius: 8px; padding: 8px 4px; }
 .tv-stats b { font-size: 17px; font-weight: 900; white-space: nowrap; }

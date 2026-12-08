@@ -452,4 +452,16 @@ test('화면: 계단식 대진은 플레이오프 칸 목록, 스페셜 대진�
   assert.ok(/순위 없는 경기/.test(html) && !/class="tv-tb"/.test(html));
 });
 
+test('home 12/8: 내 팀 칸에 다음 경기 — 몇 코트 · 몇 경기 뒤 · 약 몇 분 뒤(평균 기준 예상), 뛰는 중이면 지금 N코트', () => {
+  let { html } = draw('home', { live: LIVE_MID, ui: { me: 'p03' } });   // 1t2: 1코트 순서 1-1 끝 · 1-2 진행 · 1-3 대기 · 1-4 내 경기
+  const box = ((html.match(/<div class="tv-next[\s\S]*?<\/div><\/div>/) || [''])[0]).replace(/<[^>]+>/g, '');
+  assert.ok(/1코트/.test(box) && /2경기 뒤/.test(box) && /약 30분/.test(box), box);
+  assert.ok(/평균 15분 기준 예상/.test(box), '기록 없을 땐 추정이라고 밝힘');
+  html = draw('home', { live: LIVE_MID, ui: { me: 'p05' } }).html;   // 1t3는 1-2(1코트) 뛰는 중
+  assert.ok(/class="tv-next now"/.test(html) && /지금 1코트에서 경기 중/.test(html));
+  html = draw('home', { live: {}, ui: { me: 'p01' } }).html;   // 1t1은 1코트 맨 앞
+  const t = html.replace(/<[^>]+>/g, '');
+  assert.ok(/곧 내 차례/.test(t) && /1코트로/.test(t));
+});
+
 console.log(`\n${passed} passed`);

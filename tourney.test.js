@@ -520,4 +520,63 @@ test('늦음·레슨 회원이 있으면 이유에 넣되 순서는 그대로', 
   assert.deepStrictEqual(n.why.map(w => w.kind), ['away']);
 });
 
+// ===== 12/8 내 다음 경기: 몇 경기 뒤 · 약 몇 분 뒤 =====
+console.log('cycleMin · myNext');
+function etaSetup() {
+  const s = mkSetup([{ id: 'a', n: 4 }, { id: 'b', n: 3 }]);
+  s.groups.find(g => g.id === 'a').court = 1; s.groups.find(g => g.id === 'b').court = 2;
+  s.matches = T.groupMatches(s);
+  return s;
+}
+const MIN = 60e3, T0 = Date.parse('2026-12-18T08:30:00Z');
+test('cycleMin: 기록 없으면 21점 15분 · 25점 17분(12/2 다승왕 실측 13.6분 + 교대 약 1분, 25점은 25/21배 — docs/sim-order.md)', () => {
+  const s = etaSetup();
+  assert.deepStrictEqual(need('cycleMin')(s, {}, 21), { min: 15, measured: false, n: 0 });
+  assert.deepStrictEqual(T.cycleMin(s, {}, 25), { min: 17, measured: false, n: 0 });
+});
+test('cycleMin: 같은 코트 연달아 시작한 간격의 평균(교대 시간 포함), 60분 넘는 간격은 쉬는 시간이라 뺌, 2개부터 실측', () => {
+  const s = etaSetup(), q = T.courtQueue(s, 1), live = {};
+  [0, 12, 26, 120].forEach((t, i) => { live[q[i].id] = { status: 'done', played_court: 1, started_at: T0 + t * MIN, finished_at: T0 + (t + 10) * MIN, score_a: 21, score_b: 10 }; });
+  assert.deepStrictEqual(T.cycleMin(s, live, 21), { min: 13, measured: true, n: 2 }, '12분·14분 → 13분(94분 간격은 뺌)');
+  const one = {}; one[q[0].id] = live[q[0].id]; one[q[1].id] = live[q[1].id];
+  assert.strictEqual(T.cycleMin(s, one, 21).measured, false, '간격 1개는 추정');
+});
+test('myNext: 내 팀 다음 경기 = 그 코트 순서에서 앞에 남은 경기 수 · 앞 경기 남은 시간 합(진행 중은 평균에서 지난 분 뺌)', () => {
+  const s = etaSetup(), q = T.courtQueue(s, 1), live = {};
+  live[q[0].id] = { status: 'playing', court: 1, started_at: T0, score_a: 5, score_b: 3 };
+  const tid = [q[2].a, q[2].b].find(t => ![q[0].a, q[0].b, q[1].a, q[1].b].includes(t)) || q[2].a;
+  const mine = q.findIndex(m => (m.a === tid || m.b === tid) && !live[m.id]);
+  const r = need('myNext')(s, live, tid, T0 + 5 * MIN);
+  assert.strictEqual(r.kind, 'wait');
+  assert.strictEqual(r.m.id, q[mine].id);
+  assert.strictEqual(r.ahead, mine, '앞에 남은 경기 수(진행 중 포함)');
+  assert.strictEqual(r.court, 1);
+  assert.strictEqual(r.min, (15 - 5) + (mine - 1) * 15, '진행 중 10분 + 대기 경기 15분씩');
+  assert.strictEqual(r.at, T0 + 5 * MIN + r.min * MIN);
+});
+test('myNext: 진행 중이 평균보다 오래 걸리면 그 경기는 0분, 내가 뛰는 중이면 playing, 남은 경기 없으면 null', () => {
+  const s = etaSetup(), q = T.courtQueue(s, 1), live = {};
+  live[q[0].id] = { status: 'playing', court: 1, started_at: T0, score_a: 5, score_b: 3 };
+  const r = T.myNext(s, live, q[1].a === q[0].a || q[1].a === q[0].b ? q[1].b : q[1].a, T0 + 30 * MIN);
+  assert.ok(r.min >= 0 && r.min % 15 === 0, '지난 경기는 0분으로');
+  assert.deepStrictEqual(T.myNext(s, live, q[0].a, T0), { kind: 'playing', m: q[0], court: 1 });
+  const all = {}; s.matches.forEach(m => { all[m.id] = { status: 'done', score_a: 21, score_b: 1 }; });
+  assert.strictEqual(T.myNext(s, all, q[0].a, T0), null);
+});
+test('myNext: 앞에 끝난 경기는 안 셈', () => {
+  const s = etaSetup(), q = T.courtQueue(s, 1), live = {};
+  live[q[0].id] = { status: 'done', played_court: 1, score_a: 21, score_b: 3 };
+  const tid = [q[1].a, q[1].b].find(t => t !== q[0].a && t !== q[0].b);
+  const r = T.myNext(s, live, tid, T0);
+  assert.deepStrictEqual([r.m.id, r.ahead, r.min], [q[1].id, 0, 0]);
+});
+test('myNext: 25점 조는 25점 평균, 코트가 비어 있고 맨 앞이면 0경기 · 0분', () => {
+  const s = etaSetup(); s.groups.find(g => g.id === 'b').target = 25; s.matches = T.groupMatches(s);
+  const q = T.courtQueue(s, 2);
+  const r = T.myNext(s, {}, q[0].a, T0);
+  assert.deepStrictEqual([r.ahead, r.min], [0, 0]);
+  const r2 = T.myNext(s, {}, q[2].a === q[0].a || q[2].a === q[0].b || q[2].a === q[1].a || q[2].a === q[1].b ? q[2].b : q[2].a, T0);
+  assert.strictEqual(r2.min % 17, 0, '25점 17분 단위');
+});
+
 console.log('\n' + passed + ' passed');
