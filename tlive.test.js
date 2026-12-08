@@ -478,6 +478,11 @@ test('12/8 빔 박빙: 15점 넘어 2점 차 이하면 코트 칸 hot(금색 테
   TA.st.live['1-1'].score_a = 20; TA.st.live['1-1'].score_b = 20;
   html = TL.views.tv(c, TA.st);
   assert.ok(/class="tlv-court[^"]*\bgolden\b/.test(html) && !/class="tlv-court[^"]*\bhot\b/.test(html), 'golden 하나만');
+  const g = (html.match(/<div class="tlv-court[^"]*golden[\s\S]*?class="tlv-nx/) || [''])[0];
+  assert.strictEqual((g.match(/class="tlv-tm lead"/g) || []).length, 2, '20:20 같은 점수면 두 팀 다 색(12/8 김형준 "듀스여도 둘 다 색깔")');
+  TA.st.live['1-1'].score_a = 0; TA.st.live['1-1'].score_b = 0;
+  html = TL.views.tv(c, TA.st);
+  assert.strictEqual((html.match(/class="tlv-tm lead"/g) || []).length, 0, '0:0 시작은 색 없음');
 });
 test('전자 점수판: #board/1은 그 코트 점수만(누르는 것 없음), 경기 없으면 다음 경기', () => {
   const c = open({ ui: { me: null } });

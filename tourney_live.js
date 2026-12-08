@@ -509,7 +509,7 @@ var TLive = (function () {
       var m = c.m, L = c.L, gid = m ? m.group : c.next ? c.next.group : null;
       var tm = function (k) {
         var sc = k === 'a' ? L.score_a : L.score_b, o = k === 'a' ? L.score_b : L.score_a;
-        return '<div class="tlv-tm' + (sc > o ? ' lead' : '') + '"><span class="tlv-n">' + esc(teamName(s, pm, m[k], ' · ')) + '</span><b class="tlv-s num">' + sc + '</b></div>';
+        return '<div class="tlv-tm' + (sc > o || (sc === o && sc > 0) ? ' lead' : '') + '"><span class="tlv-n">' + esc(teamName(s, pm, m[k], ' · ')) + '</span><b class="tlv-s num">' + sc + '</b></div>';
       };
       var hot = m ? TT().closeLevel(m, L) : null;
       return '<div class="tlv-court' + (m ? '' : ' idle') + (hot ? ' ' + hot : '') + '"' + (gid ? ' style="' + gVar(s, gid) + '"' : '') + '><div class="tlv-ch"><b class="tlv-cno">' + c.no + '코트</b>' +
