@@ -461,18 +461,48 @@ var TAdmin = (function () {
   }
   // 코트별 순서(12/14 김형준, 돼장 "스페셜을 리그 사이사이에"): 아직 안 한 경기를 위/아래로. 저장하면 태블릿·빔·진행 화면이 이 순서를 따름
   function vOrder(ctx, s) {
-    var esc = ctx.esc, pm = pmOf(ctx), live = liveFor(), tm = {};
+    var esc = ctx.esc, pm = pmOf(ctx), live = liveFor(), tm = {}, now = Date.now();
+    var away = (typeof TApp !== 'undefined' && TApp.st && TApp.st.away) || {};
     s.teams.forEach(function (t) { tm[t.id] = t; });
     var courts = (A.t.courts || []).filter(function (c) { return TN().courtQueue(s, c).length; });
     if (!courts.length) return '';
-    return '<div class="ta-ord"><p class="small"><b>코트별 순서</b> · 위에서부터 그 코트에서 하는 순서예요. ▲▼로 바꾸고 저장하면 태블릿·빔에 바로 반영돼요.</p>' + courts.map(function (c) {
-      var q = TN().courtQueue(s, c);
-      return '<div class="ta-ord-c"><b>' + c + '코트 순서</b> <span class="small muted num">' + q.length + '경기</span><ol class="ta-ms">' + q.map(function (m, i) {
-        var L = live[m.id], btn = function (d, lab) { return '<button class="btn sm ta-ord-b" data-act="t-a-ord" data-c="' + c + '" data-m="' + esc(m.id) + '" data-v="' + d + '" aria-label="' + lab + '">' + (d < 0 ? '▲' : '▼') + '</button>'; };
-        return '<li style="--gc: var(--tq-g' + (gIdx(s, m.group) + 1) + ')"><span class="ta-mno num">' + (i + 1) + '</span><span><small class="muted">' + esc(gName(s, m.group)) + ' ' + esc(poName(m)) + '</small> ' +
-          esc(teamName(tm[m.a], s, pm)) + ' <i class="ta-vs">vs</i> ' + esc(teamName(tm[m.b], s, pm)) + '</span>' +
-          (L ? '<span class="small muted">' + (L.status === 'done' ? '끝' : '진행 중') + '</span>' : '<span class="ta-ord-bs">' + btn(-1, '위로') + btn(1, '아래로') + '</span>') + '</li>';
-      }).join('') + '</ol></div>';
+    var stE = TN().entStatus(s, live, away, { now: now });
+    var busyC = {}; Object.keys(live).forEach(function (id) { if (live[id].status === 'playing') busyC[live[id].court] = 1; });
+    var free = (A.t.courts || []).filter(function (c) { return !busyC[c]; });
+    // 사람 이름 + 옆에 상태(불가·늦음·레슨 빨강, 경기 중 주황)
+    // 진행 중인 줄과, 같은 코트에서 지금 뛰는 사람(끝나면 바로 다음)은 표시 안 함. 다른 코트에서 뛰는 사람은 'N코트'
+    var who = function (tid, c, quiet) {
+      var t = tm[tid]; if (!t) return '?';
+      if (t.name) return esc(t.name);
+      return (t.e || []).map(function (eid) {
+        var x = quiet ? null : stE[eid];
+        if (x && x.kind === 'playing' && +x.court === +c) x = null;
+        return '<span class="ta-p">' + esc(entName(entOf(s, eid), pm)) + (x ? '<b class="ta-x ' + x.kind + '">' + (x.kind === 'playing' ? x.court + '코트' : '불가') + '</b>' : '') + '</span>';
+      }).join('·');
+    };
+    return '<div class="ta-ord"><p class="small"><b>코트별 순서</b> · 위에서부터 그 코트에서 하는 순서예요. ▲▼로 바꾸고 저장하면 태블릿·빔에 바로 반영돼요. 초록 줄은 지금 바로 할 수 있는 경기 — 빈 코트로 보내 바로 시작할 수 있어요.</p>' + courts.map(function (c) {
+      var q = TN().courtQueue(s, c), main = (s.groups.filter(function (g) { return +g.court === +c; })[0] || {}).id;
+      var playing = q.filter(function (m) { return live[m.id] && live[m.id].status !== 'done'; });
+      var rest = q.filter(function (m) { return !live[m.id]; });
+      var done = q.filter(function (m) { return live[m.id] && live[m.id].status === 'done'; });
+      var row = function (m, kind, i) {
+        var tag = m.group !== main ? esc(gName(s, m.group)) + (isPoM(m) ? ' ' + esc(poName(m)) : '') : isPoM(m) ? esc(poName(m)) : '';
+        var ents = [m.a, m.b].map(function (tid) { return (tm[tid] || {}).e || []; }).reduce(function (x, y) { return x.concat(y); }, []);
+        var ready = kind === 'rest' && !ents.some(function (eid) { return stE[eid]; });
+        var btn = function (d, lab) { return '<button class="btn sm ta-ord-b" data-act="t-a-ord" data-c="' + c + '" data-m="' + esc(m.id) + '" data-v="' + d + '" aria-label="' + lab + '">' + (d < 0 ? '▲' : '▼') + '</button>'; };
+        var send = ready && A.t.status === 'live' || ready && A.t.status === 'published' ? free.filter(function (fc) { return +fc !== +c || !busyC[c]; }).map(function (fc) {
+          return '<button class="btn sm ta-send" data-act="t-l-start" data-m="' + esc(m.id) + '" data-c="' + fc + '">' + fc + '코트로 시작</button>';
+        }).join('') : '';
+        var L = live[m.id];
+        return '<li class="ta-ord-li ' + kind + (ready ? ' ready' : '') + '" data-m="' + esc(m.id) + '"><span class="ta-mno num">' + (kind === 'rest' ? i + 1 : kind === 'playing' ? '▶' : '✓') + '</span>' +
+          '<span class="ta-ord-t">' + (tag ? '<small class="ta-ord-tag">' + tag + '</small> ' : '') + who(m.a, c, kind !== 'rest') + ' <i class="ta-vs">vs</i> ' + who(m.b, c, kind !== 'rest') +
+          (ready ? ' <small class="ta-ok-tag">바로 가능</small>' : '') + (send ? '<span class="ta-sends">' + send + '</span>' : '') + '</span>' +
+          (kind === 'playing' ? '<span class="small ta-ord-st">진행 중 <span class="num">' + L.score_a + ':' + L.score_b + '</span></span>' :
+            kind === 'done' ? '<span class="small muted num">' + L.score_a + ':' + L.score_b + '</span>' :
+            '<span class="ta-ord-bs">' + btn(-1, '위로') + btn(1, '아래로') + '</span>') + '</li>';
+      };
+      return '<div class="ta-ord-c"><b>' + c + '코트 순서</b> <span class="small muted"><span class="num">' + rest.length + '</span>경기 남음 · 끝 <span class="num">' + done.length + '</span></span><ol class="ta-ms">' +
+        playing.map(function (m) { return row(m, 'playing'); }).join('') + rest.map(function (m, i) { return row(m, 'rest', i); }).join('') + done.map(function (m) { return row(m, 'done'); }).join('') + '</ol></div>';
     }).join('') + '</div>';
   }
   function vPublish(ctx) {

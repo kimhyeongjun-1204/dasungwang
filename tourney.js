@@ -378,6 +378,23 @@ var Tourney = (function () {
     });
     return why;
   }
+  // 사람마다 지금 상태(12/14 김형준 "불가는 이름 옆에 빨간 표시"): entrant id → {kind:'playing', court} | {kind:'late'|'away'|'out', until?}
+  // 시각이 지난 늦음·레슨은 풀림. 상태 없는 사람은 키 없음
+  function entStatus(setup, live, away, opt) {
+    live = live || {}; away = away || {}; opt = opt || {};
+    var out = {}, teamOf = {};
+    (setup.teams || []).forEach(function (t) { teamOf[t.id] = t; });
+    (setup.entrants || []).forEach(function (e) {
+      var a = e.player_id && away[e.player_id];
+      if (a && (a.status === 'late' || a.status === 'away') && a.until != null && a.until <= (opt.now || 0)) a = null;
+      if (a) out[e.id] = a.status === 'late' && a.until != null ? { kind: 'late', until: a.until } : { kind: a.status };
+    });
+    (setup.matches || []).forEach(function (x) {
+      var L = live[x.id];
+      if (L && L.status === 'playing') [x.a, x.b].forEach(function (tid) { ((teamOf[tid] || {}).e || []).forEach(function (eid) { out[eid] = { kind: 'playing', court: L.court }; }); });
+    });
+    return out;
+  }
   // 그 코트 다음 경기: 순서에서 아직 안 한(진행 중도 아닌) 첫 경기. 건너뛰지 않고 이유만 붙임
   function nextFixed(setup, live, away, court, opt) {
     live = live || {}; opt = opt || {};
@@ -530,6 +547,6 @@ var Tourney = (function () {
   }
 
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
-    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel };
+    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;

@@ -708,4 +708,42 @@ test('대진 다시 만들기를 하면 손으로 바꾼 순서는 지움', () =
   assert.strictEqual(A.t.setup.order, undefined);
 });
 
+test('12/14 코트별 순서 목록: 코트마다 나뉘어 있으니 조 이름 안 씀(다른 조·플옵만 작은 표시), 진행 중은 색으로 맨 위, 끝난 경기는 맨 아래, 못 오는 사람은 이름 옆 빨간 "불가", 바로 할 수 있는 경기는 빈 코트로 보내기 버튼', () => {
+  const s = SETUP(); s.entrants = []; s.teams = [];
+  for (let i = 1; i <= 12; i++) s.entrants.push({ id: 'e' + i, player_id: 'p' + i, guest: null, arrive: null });
+  for (let i = 0; i < 6; i++) s.teams.push({ id: '1t' + (i + 1), group: '1', e: ['e' + (2 * i + 1), 'e' + (2 * i + 2)], name: null });
+  s.groups = [s.groups[0]]; s.matches = Tourney.groupMatches(s, { slotMinutes: 15 });
+  s.groups[0].name = '양갈비·닭갈비';
+  const tour = { id: 'ddbL', name: '목록', date: '2026-12-18', venue: '풍덕초', courts: [1, 2, 3], status: 'live', rev: 2, setup: s };
+  const c = fakeCtx({ pm: { p1: { name: '가람' }, p2: { name: '나래' }, p3: { name: '다온' }, p4: { name: '라온' }, p5: { name: '마루' }, p6: { name: '바다' }, p7: { name: '사랑' }, p8: { name: '아라' } } });
+  resetT(); T.init(c); TA._reset();
+  T.st.list = [tour]; T.st.tid = 'ddbL';
+  const q = Tourney.courtQueue(s, 1).map(m => m.id);
+  T.st.live = { [q[0]]: { status: 'done', court: null, played_court: 1, score_a: 21, score_b: 9 }, [q[1]]: { status: 'playing', court: 1, score_a: 5, score_b: 3 } };
+  const pm1 = s.matches.find(m => m.id === q[1]);
+  const lateTeam = s.teams.find(t => t.id !== pm1.a && t.id !== pm1.b), late = lateTeam.e[0];
+  const lateRow = q.slice(2).find(id => { const m = s.matches.find(x => x.id === id); return m.a === lateTeam.id || m.b === lateTeam.id; });
+  T.st.away = { ['p' + late.slice(1)]: { status: 'out', until: null }, ['p' + lateTeam.e[1].slice(1)]: { status: 'late', until: null } };
+  act('t-a-open', { 'data-v': 'ddbL' });
+  const html = TA.render(c, T.st);
+  const box = html.slice(html.indexOf('1코트 순서'));
+  assert.ok(!/양갈비·닭갈비/.test(box.split('</ol>')[0]), '조 이름 없음');
+  const rows = [...box.split('</ol>')[0].matchAll(/<li class="([^"]*)"[^>]*data-m="([^"]+)"/g)].map(x => [x[2], x[1]]);
+  assert.deepStrictEqual(rows.map(r => r[0]), [q[1], ...q.slice(2), q[0]], '진행 중 맨 위 · 남은 경기 · 끝난 경기 맨 아래');
+  assert.ok(/\bplaying\b/.test(rows[0][1]) && /\bdone\b/.test(rows[rows.length - 1][1]));
+  const r2 = box.slice(box.indexOf('data-m="' + lateRow + '"'), box.indexOf('</li>', box.indexOf('data-m="' + lateRow + '"')));
+  assert.ok(/<b class="ta-x out">불가<\/b>/.test(r2), '못 오는 사람 옆 빨간 불가');
+  assert.ok(/<b class="ta-x late">불가<\/b>/.test(r2), '늦는 사람도 불가');
+  assert.ok(!/바로 가능/.test(r2) && !/data-act="t-l-start"/.test(r2), '못 하는 경기는 바로 가능·보내기 없음');
+  const rp = box.slice(box.indexOf('data-m="' + q[1] + '"'), box.indexOf('</li>', box.indexOf('data-m="' + q[1] + '"')));
+  assert.ok(!/class="ta-x/.test(rp), '진행 중인 줄엔 사람 표시 없음');
+  assert.ok(!/class="ta-x playing">1코트/.test(box.split('</ol>')[0]), '같은 코트에서 뛰는 사람은 표시 안 함');
+  const ready = s.matches.filter(m => q.slice(2).includes(m.id) && ![m.a, m.b].some(t => [s.matches.find(x => x.id === q[1]).a, s.matches.find(x => x.id === q[1]).b].includes(t)) && ![m.a, m.b].some(t => s.teams.find(x => x.id === t).e.includes(late)));
+  assert.ok(ready.length > 0, '픽스처에 바로 가능한 경기가 있어야 함');
+  ready.forEach(m => {
+    const r = box.slice(box.indexOf('data-m="' + m.id + '"'), box.indexOf('</li>', box.indexOf('data-m="' + m.id + '"')));
+    assert.ok(/바로 가능/.test(r) && new RegExp('data-act="t-l-start" data-m="' + m.id + '" data-c="2"').test(r) && /data-c="3"/.test(r), m.id + ' 빈 2·3코트로 시작');
+  });
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed`); process.exit(); });

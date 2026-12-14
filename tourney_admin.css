@@ -124,3 +124,21 @@ button.ta-step-h { cursor: pointer; }
 .ta-ord .ta-ms li > span:nth-child(2) { flex: 1; min-width: 0; }
 .ta-ord-bs { display: flex; gap: 4px; flex: none; }
 .ta-ord-b { min-width: 40px; min-height: 36px; padding: 0 8px; }
+/* 12/14 코트별 순서 목록: 진행 중 색, 끝난 경기 아래, 이름 옆 상태, 바로 가능(초록) */
+.ta-ord .ta-ord-li { padding: 6px 6px 6px 8px; border-radius: 8px; margin: 3px 0; border-left: 4px solid transparent; }
+.ta-ord .ta-ord-li.playing { background: #FFE9EC; border-left-color: #E0475B; }
+.ta-ord .ta-ord-li.playing .ta-mno { color: #E0475B; }
+.ta-ord .ta-ord-li.done { opacity: .55; }
+.ta-ord .ta-ord-li.ready { background: #ECF8EE; border-left-color: #2E9E4F; }
+.ta-ord-t { word-break: keep-all; line-height: 1.45; }
+.ta-ord-tag { display: inline-block; padding: 0 6px; border-radius: 6px; background: #EEE8F4; color: #5B4B7A; font-weight: 700; }
+.ta-x { display: inline-block; margin-left: 2px; padding: 0 4px; border-radius: 5px; font-size: 11px; font-weight: 800; vertical-align: 1px; }
+.ta-x.out, .ta-x.late, .ta-x.away { background: #FDE2DD; color: #C0261A; }
+.ta-x.playing { background: #FFF0D6; color: #A35B00; }
+.ta-ok-tag { color: #1F7A3A; font-weight: 800; }
+.ta-sends { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.ta-send { border-color: #2E9E4F; color: #1F7A3A; }
+.ta-ord-st { color: #E0475B; font-weight: 700; white-space: nowrap; }
+.ta-p { white-space: nowrap; }
+.ta-x { padding: 0 3px; font-size: 10px; }
+.ta-x { line-height: 1.5; vertical-align: 2px; }

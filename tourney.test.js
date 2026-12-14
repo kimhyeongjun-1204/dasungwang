@@ -695,4 +695,16 @@ test('moveInQueue: 남은 경기를 위/아래로 한 칸, 시작한 경기는 �
   assert.strictEqual(T.moveInQueue(s, live, 2, def[2], 1).err, 'not_here');
 });
 
+console.log('entStatus');
+test('entStatus: 사람마다 지금 상태 — 경기 중(코트) / 늦음·레슨·못 옴, 시간 지난 늦음은 풀림', () => {
+  const s = pullSetup(), q1 = T.courtQueue(s, 1), live = {};
+  live[q1[0].id] = { status: 'playing', court: 1, score_a: 3, score_b: 2 };
+  const ea = s.teams.find(t => t.id === q1[0].a).e[0], eb = s.teams.find(t => t.id === q1[0].b).e[1];
+  const other = s.teams.find(t => t.group === 'b').e[0], late = s.teams.find(t => t.group === 'c').e[0];
+  const pl = e => s.entrants.find(x => x.id === e).player_id;
+  const r = need('entStatus')(s, live, { [pl(other)]: { status: 'out', until: null }, [pl(late)]: { status: 'late', until: 1000 } }, { now: 500 });
+  assert.deepStrictEqual([r[ea], r[eb], r[other], r[late]], [{ kind: 'playing', court: 1 }, { kind: 'playing', court: 1 }, { kind: 'out' }, { kind: 'late', until: 1000 }]);
+  assert.strictEqual(T.entStatus(s, live, { [pl(late)]: { status: 'late', until: 1000 } }, { now: 2000 })[late], undefined, '늦음 시각 지나면 풀림');
+});
+
 console.log('\n' + passed + ' passed');
