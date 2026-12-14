@@ -456,7 +456,24 @@ var TAdmin = (function () {
           return '<li><span class="ta-mno num">' + esc(poName(m)) + '</span><span>' + esc(teamName(tm[m.a], s, pm)) + ' <i class="ta-vs">vs</i> ' + esc(teamName(tm[m.b], s, pm)) + '</span></li>';
         }).join('') + '</ol>' : '') + '</div>';
     }).join('');
+    if (s.matches.length && A.t.status !== 'published' && A.t.status !== 'live') out += vOrder(ctx, s);   // 공개 뒤엔 아래 따로 펼친 칸에
     return out;
+  }
+  // 코트별 순서(12/14 김형준, 돼장 "스페셜을 리그 사이사이에"): 아직 안 한 경기를 위/아래로. 저장하면 태블릿·빔·진행 화면이 이 순서를 따름
+  function vOrder(ctx, s) {
+    var esc = ctx.esc, pm = pmOf(ctx), live = liveFor(), tm = {};
+    s.teams.forEach(function (t) { tm[t.id] = t; });
+    var courts = (A.t.courts || []).filter(function (c) { return TN().courtQueue(s, c).length; });
+    if (!courts.length) return '';
+    return '<div class="ta-ord"><p class="small"><b>코트별 순서</b> · 위에서부터 그 코트에서 하는 순서예요. ▲▼로 바꾸고 저장하면 태블릿·빔에 바로 반영돼요.</p>' + courts.map(function (c) {
+      var q = TN().courtQueue(s, c);
+      return '<div class="ta-ord-c"><b>' + c + '코트 순서</b> <span class="small muted num">' + q.length + '경기</span><ol class="ta-ms">' + q.map(function (m, i) {
+        var L = live[m.id], btn = function (d, lab) { return '<button class="btn sm ta-ord-b" data-act="t-a-ord" data-c="' + c + '" data-m="' + esc(m.id) + '" data-v="' + d + '" aria-label="' + lab + '">' + (d < 0 ? '▲' : '▼') + '</button>'; };
+        return '<li style="--gc: var(--tq-g' + (gIdx(s, m.group) + 1) + ')"><span class="ta-mno num">' + (i + 1) + '</span><span><small class="muted">' + esc(gName(s, m.group)) + ' ' + esc(poName(m)) + '</small> ' +
+          esc(teamName(tm[m.a], s, pm)) + ' <i class="ta-vs">vs</i> ' + esc(teamName(tm[m.b], s, pm)) + '</span>' +
+          (L ? '<span class="small muted">' + (L.status === 'done' ? '끝' : '진행 중') + '</span>' : '<span class="ta-ord-bs">' + btn(-1, '위로') + btn(1, '아래로') + '</span>') + '</li>';
+      }).join('') + '</ol></div>';
+    }).join('') + '</div>';
   }
   function vPublish(ctx) {
     var t = A.t, s = t.setup, stale = matchesStale(s), ask = A.ask || '', st = t.status;
@@ -537,7 +554,9 @@ var TAdmin = (function () {
       step(ctx, S[3], 4, '페어 묶기', vPairs(ctx, lock)) +
       step(ctx, S[4], 5, '대진 만들기', vBracket(ctx, lock)) +
       step(ctx, S[5], 6, '저장·공개', vPublish(ctx)) +
-      vRank(ctx) + '</div>';
+      vRank(ctx) +
+      (A.t.setup.matches.length && (A.t.status === 'published' || A.t.status === 'live') ? '<section class="card ta-step" data-step="8"><div class="ta-step-h"><span class="ta-no">↕</span><span class="ta-step-t"><b>코트별 순서 바꾸기</b></span></div><div class="ta-body">' + vOrder(ctx, A.t.setup) +
+        (A.dirty ? '<button class="btn primary" data-act="t-a-save"' + (A.busy ? ' disabled' : '') + '>순서 저장</button>' : '') + '</div></section>' : '') + '</div>';
   }
 
   // ================= 서버 =================
@@ -655,11 +674,17 @@ var TAdmin = (function () {
     on('t-a-build', function (el, v, ctx) {
       var r = buildBracket(A.t.setup, liveFor());
       if (!r.ok) { ctx.toast(r.reason === 'in_play' ? TApp.ERR.match_in_play : '팀이 2개 이상인 조가 없어요.'); return; }
-      A.t.setup = r.setup; A.showM = {};
+      A.t.setup = r.setup; A.showM = {}; delete A.t.setup.order;   // 대진을 다시 만들면 손으로 바꾼 순서는 지움
       changed(ctx);
       ctx.toast('대진을 만들었어요. 저장해야 서버에 올라가요.');
     });
     on('t-a-showm', function (el, v) { A.showM[v] = !A.showM[v]; });
+    on('t-a-ord', function (el, v, ctx) {
+      var c = el.getAttribute('data-c'), r = TN().moveInQueue(A.t.setup, liveFor(), c, el.getAttribute('data-m'), +v);
+      if (r.err) { ctx.toast({ top: '진행 중이거나 끝난 경기 위로는 못 옮겨요.', bottom: '맨 아래예요.', in_play: '이미 시작한 경기예요.', not_here: '그 코트 경기가 아니에요.' }[r.err] || r.err); return; }
+      A.t.setup.order = Object.assign({}, A.t.setup.order || {}); A.t.setup.order[c] = r.order;
+      changed(ctx);
+    });
     on('t-a-save', function (el, v, ctx) { save(ctx); return false; });
     on('t-a-status', function (el, v, ctx) {
       if (v === 'published') {

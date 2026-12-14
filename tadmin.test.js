@@ -677,4 +677,35 @@ test('setPoSlot: 플레이오프 칸의 팀·시작 점수만 바꿈(돼장 "플
   assert.strictEqual(f(s, {}, '1-l1', { start_a: 30 }).err, 'bad_start');
 });
 
+console.log('12/14 코트 안 순서 바꾸기');
+test('대진 만들기 단계: 코트별 순서 목록, 아직 안 한 경기마다 ▲▼ — 누르면 setup.order가 바뀌고 저장할 게 생김, 시작한 경기는 버튼 없음', () => {
+  const s = SETUP(); s.entrants = []; s.teams = [];
+  for (let i = 1; i <= 8; i++) s.entrants.push({ id: 'e' + i, player_id: null, guest: 'g' + i, arrive: null });
+  for (let i = 0; i < 4; i++) s.teams.push({ id: '1t' + (i + 1), group: '1', e: ['e' + (2 * i + 1), 'e' + (2 * i + 2)], name: null });
+  s.groups = [s.groups[0]]; s.matches = Tourney.groupMatches(s, { slotMinutes: 15 });
+  const tour = { id: 'ddbO', name: '순서', date: '2026-12-18', venue: '풍덕초', courts: [1, 2, 3], status: 'live', rev: 2, setup: s };
+  const c = fakeCtx(); resetT(); T.init(c); TA._reset();
+  T.st.list = [tour]; T.st.tid = 'ddbO';
+  const q = Tourney.courtQueue(s, 1).map(m => m.id);
+  T.st.live = { [q[0]]: { status: 'playing', court: 1, score_a: 1, score_b: 0 } };
+  act('t-a-open', { 'data-v': 'ddbO' });
+  const A = TA._A();
+  let html = TA.render(c, T.st);
+  assert.ok(/1코트 순서/.test(html), '코트별 순서');
+  assert.ok(!new RegExp('data-act="t-a-ord" data-c="1" data-m="' + q[0] + '"').test(html), '진행 중 경기는 못 옮김');
+  assert.ok(new RegExp('data-act="t-a-ord" data-c="1" data-m="' + q[2] + '" data-v="-1"').test(html));
+  act('t-a-ord', { 'data-c': '1', 'data-m': q[2], 'data-v': '-1' });
+  assert.deepStrictEqual(Tourney.courtQueue(A.t.setup, 1).map(m => m.id), [q[0], q[2], q[1], ...q.slice(3)]);
+  assert.strictEqual(A.dirty, true, '저장할 게 생김');
+  assert.ok(/data-act="t-a-save"[^>]*>순서 저장</.test(TA.render(c, T.st)), '진행 중 대회에서도 바로 저장 버튼');
+  act('t-a-ord', { 'data-c': '1', 'data-m': q[2], 'data-v': '-1' });
+  assert.ok(/진행 중이거나 끝난 경기 위로는/.test(c.toasts.join(' ')), '시작한 경기 위로는 못 감: ' + c.toasts.join('|'));
+});
+test('대진 다시 만들기를 하면 손으로 바꾼 순서는 지움', () => {
+  const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
+  const A = TA._A(); A.t.setup = Object.assign(SETUP(), { order: { 1: ['x'] } });
+  act('t-a-build');
+  assert.strictEqual(A.t.setup.order, undefined);
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed`); process.exit(); });

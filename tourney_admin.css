@@ -117,3 +117,10 @@ button.ta-step-h { cursor: pointer; }
 @media (max-width: 380px) {
   .ta-2 { grid-template-columns: minmax(0, 1fr); }
 }
+/* 12/14 코트별 순서 바꾸기 */
+.ta-ord { margin-top: 12px; }
+.ta-ord-c { margin-top: 10px; }
+.ta-ord .ta-ms li { display: flex; align-items: center; gap: 8px; border-left: 3px solid var(--gc, #ddd); padding-left: 6px; }
+.ta-ord .ta-ms li > span:nth-child(2) { flex: 1; min-width: 0; }
+.ta-ord-bs { display: flex; gap: 4px; flex: none; }
+.ta-ord-b { min-width: 40px; min-height: 36px; padding: 0 8px; }
