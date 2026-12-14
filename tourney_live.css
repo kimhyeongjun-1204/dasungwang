@@ -181,13 +181,17 @@ button.tl-row:hover { background: var(--surface-2); }
 /* 박빙(12/8): 금색으로 꽉 찬 두꺼운 테두리 + 두 팀 사이 큰 불꽃. 20:20(골든 포인트)은 빨강. 글자 없음, 들어갈 때 한 번만 커졌다 돌아옴 */
 .tlv-court.hot, .tlv-court.golden { --hot: #EF9F27; --hot-bg: #FFF6E6; border: 0.45vw solid var(--hot); border-top-width: 0.45vw; box-shadow: 0 0 0 0.35vw var(--hot-bg); animation: tlv-hot-in .6s ease-out 1; }
 .tlv-court.golden { --hot: #E24B4A; --hot-bg: #FDECEC; }
-.tlv-fire { position: relative; z-index: 1; align-self: center; display: grid; place-items: center; width: 5.2vw; height: 5.2vw; margin: -2.2vw 0; border-radius: 50%; background: var(--hot); color: #fff; border: 0.4vw solid #fff; }
-.tlv-fire svg { width: 3.4vw; height: 3.4vw; display: block; }
+.tlv-fire { position: relative; z-index: 1; align-self: center; display: grid; place-items: center; width: 5.2vw; height: 5.2vw; margin: -2.2vw 0; border-radius: 50%; background: #fff; color: var(--hot); border: 0.3vw solid #fff; box-shadow: 0 0.15vw 0.5vw rgb(42 22 49 / .18); }   /* 12/8: 불꽃만 색, 원은 흰색 */
+.tlv-fire svg { width: 3.9vw; height: 3.9vw; display: block; }
 @keyframes tlv-hot-in { 0% { transform: scale(1); } 40% { transform: scale(1.03); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .tlv-court.hot, .tlv-court.golden { animation: none; } }
 .tlv-tm { display: flex; align-items: center; gap: 0.8vw; padding: 0.5vw 0.95vw; border-radius: 0.75vw; background: #F8F4F6; }
 .tlv-tm.lead { background: #FBEEEF; background: color-mix(in srgb, var(--gc, #B8403A) 12%, #fff); }
-.tlv-n { flex: 1; min-width: 0; font-size: 1.75vw; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 조 순위(12/8): 이름 위에 작게 — 이름 칸 너비를 안 뺏게 위아래로 */
+.tlv-nb { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.2vw; }
+.tlv-rk { font-size: 0.95vw; font-weight: 800; line-height: 1.2; padding: 0.1vw 0.5vw; border-radius: 0.45vw; background: #fff; color: #7A6A72; border: 1px solid #E6DDE2; }
+.tlv-tm.lead .tlv-rk { color: var(--gc, var(--tq-night)); border-color: color-mix(in srgb, var(--gc, #B8403A) 35%, #fff); }
+.tlv-n { flex: 1; min-width: 0; max-width: 100%; font-size: 1.75vw; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tlv-s { font-size: 5vw; font-weight: 900; line-height: 1; }
 .tlv-tm.lead .tlv-s, .tlv-tm.lead .tlv-n { color: var(--gc, var(--tq-night)); }
 .tlv-empty { display: grid; place-items: center; min-height: 12.9vw; border-radius: 0.75vw; background: #F8F4F6; font-size: 1.4vw; color: var(--text-2); }
