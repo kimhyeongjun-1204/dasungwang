@@ -610,7 +610,8 @@ var TLive = (function () {
       var w = LL.score_a > LL.score_b ? 'a' : 'b';
       out += '<p class="tl-tlast">방금 끝남 · <b>' + esc(teamName(s, pm, last[w], ' · ')) + '</b> 승리 <b class="num">' + LL.score_a + ' : ' + LL.score_b + '</b></p>';
     }
-    if (!n) return out + '<section class="tl-tnext none"><b>다음 경기 없음</b><p>이 코트 순서에 남은 경기가 없어요. 플레이오프는 돼장이 추가하면 떠요</p></section>' + pullBox(ctx, s, st, tb.court, 't-l-tstart') + '</div>';
+    var poHere = (s.groups || []).some(function (g) { return +g.court === +tb.court && TT().PO_FORMATS[g.format]; });
+    if (!n) return out + '<section class="tl-tnext none"><b>다음 경기 없음</b><p>이 코트 순서에 남은 경기가 없어요.' + (poHere ? ' 플레이오프는 돼장이 추가하면 떠요' : '') + '</p></section>' + pullBox(ctx, s, st, tb.court, 't-l-tstart') + '</div>';
     var nm = n.m;
     return out + '<section class="tl-tnext" style="' + gVar(s, nm.group) + '"><p class="tl-tn-h">다음 경기' + (n.reserved ? ' <span class="chip tl-nx resv">도우미 예약</span>' : '') + '</p>' +
       '<p class="tl-tn-g">' + (gFace(ctx, s, nm.group) || dot(s, nm.group)) + esc(gLabel(s, nm.group)) + ' · ' + stageLabel(nm) + ' · ' + (nm.target || 21) + '점</p>' +

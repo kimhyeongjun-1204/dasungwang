@@ -164,6 +164,32 @@ var Tourney = (function () {
   function gIndex(setup, gid) { var i = (setup.groups || []).map(function (g) { return g.id; }).indexOf(gid); return i < 0 ? 99 : i; }
 
   // 시드마다 리그 대진 + 번호(1부터). 늦게 오는 사람 팀은 도착 뒤 번호로 (scheduleMatches를 조마다 코트 하나로 돌려 순서만 씀)
+  // 리그 핸디(12/14 돼장: "마이너스가 아니라 상대 팀이 점수 얻고 시작") → [start_a, start_b], 둘 다 0 이상
+  //  팀 고정: team.hcap = +n 그 팀이 n점 먼저 / -n 상대 팀이 n점 먼저 (3시드: 이민석·정채원 +9, 이수환·여현서 -3)
+  //  팀 종류: team.kind 'M'(남복)·'W'(여복)·'X'(혼복), group.kindH = { MW: 5, MX: 3, XW: 3 } — 앞 글자 팀이 뒤 글자 팀에게 그만큼 줌
+  //  두 팀 다 받으면 차이만 남김(예: 9 vs 4 → 5:0)
+  function leagueStart(setup, g, a, b) {
+    var ta = null, tb = null;
+    (setup.teams || []).forEach(function (t) { if (t.id === a) ta = t; if (t.id === b) tb = t; });
+    var ha = (ta && +ta.hcap) || 0, hb = (tb && +tb.hcap) || 0, kh = (g && g.kindH) || {};
+    var sa = Math.max(0, ha) + Math.max(0, -hb), sb = Math.max(0, hb) + Math.max(0, -ha);
+    var ka = ta && ta.kind, kb = tb && tb.kind;
+    if (ka && kb && ka !== kb) { sb += +kh[ka + kb] || 0; sa += +kh[kb + ka] || 0; }
+    var c = Math.min(sa, sb);
+    return [sa - c, sb - c];
+  }
+  // 핸디를 바꾼 뒤 아직 안 한 리그 경기의 시작 점수만 다시 계산(시작한 경기·플레이오프·스페셜은 그대로) → 새 setup
+  function refreshStarts(setup, live) {
+    live = live || {};
+    var n = JSON.parse(JSON.stringify(setup)), gOf = {};
+    (n.groups || []).forEach(function (g) { gOf[g.id] = g; });
+    (n.matches || []).forEach(function (m) {
+      if (live[m.id] || (m.stage && m.stage !== 'league')) return;
+      var st = leagueStart(n, gOf[m.group], m.a, m.b); m.start_a = st[0]; m.start_b = st[1];
+    });
+    return n;
+  }
+
   function groupMatches(setup, opt) {
     opt = opt || {};
     var ent = {}, out = [];
@@ -185,7 +211,8 @@ var Tourney = (function () {
       var next = r.matches.length;
       ms.forEach(function (m) { if (!noOf[m.id]) noOf[m.id] = ++next; });   // 혹시 못 놓은 경기는 맨 뒤
       ms.sort(function (x, y) { return noOf[x.id] - noOf[y.id]; }).forEach(function (m) {
-        out.push({ id: m.id, group: g.id, stage: 'league', no: noOf[m.id], a: m.a, b: m.b, start_a: 0, start_b: 0, target: g.target || 21 });
+        var st0 = leagueStart(setup, g, m.a, m.b);
+        out.push({ id: m.id, group: g.id, stage: 'league', no: noOf[m.id], a: m.a, b: m.b, start_a: st0[0], start_b: st0[1], target: g.target || 21 });
       });
     });
     return out;
@@ -547,6 +574,6 @@ var Tourney = (function () {
   }
 
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
-    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel };
+    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;

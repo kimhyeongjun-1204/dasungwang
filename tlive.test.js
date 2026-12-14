@@ -680,6 +680,7 @@ test('12/8 태블릿: 그 코트 순서에 남은 경기가 없으면 "다음 �
   const c = openTab({ court: 3 });
   let html = TA.standalonePage();
   assert.ok(/다음 경기 없음/.test(html) && /이 코트 순서에 남은 경기가 없어요/.test(html));
+  assert.ok(!/플레이오프는 돼장이/.test(html), '12/14: 플레이오프 없는 코트면 플레이오프 안내 없음');
   TA.st.res = { '2-3': 3 };
   html = TA.standalonePage();
   const pull = Tourney.pullable(TA.st.list[0].setup, TA.st.live, TA.st.away, 3, { courts: [1, 2, 3], now: NOW }).map(x => x.m.id).sort();

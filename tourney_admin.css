@@ -142,3 +142,11 @@ button.ta-step-h { cursor: pointer; }
 .ta-p { white-space: nowrap; }
 .ta-x { padding: 0 3px; font-size: 10px; }
 .ta-x { line-height: 1.5; vertical-align: 2px; }
+/* 12/14 팀 종류·핸디 */
+.ta-topt { display: flex; align-items: center; gap: 6px; flex: none; }
+.ta-topt select { width: auto; min-height: 36px; padding: 0 6px; }
+.ta-th { display: flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
+.ta-th input { width: 56px; min-height: 36px; padding: 0 6px; text-align: center; }
+.ta-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ta-3 .f { font-size: 12px; }
+.ta-st { color: #A35B00; font-weight: 700; }
