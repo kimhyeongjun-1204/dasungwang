@@ -240,3 +240,9 @@ u.tv-meu { text-decoration: underline; text-decoration-thickness: 2px; text-unde
 .tv-mx-w .tv-mx { min-width: calc(104px + var(--n, 4) * 46px); }
 .tv-mx-w .tv-mx .tv-mx-c { width: 104px; }
 .tv-mx-w .tv-mx tbody th { position: sticky; left: 0; z-index: 1; }
+/* 12/16 조 칩: 오른쪽 위 코트, 내 이름은 내 조 색으로 옅게 칠함 */
+.tv-g { position: relative; }
+.tv-gct { position: absolute; top: 4px; right: 6px; font-size: 10px; font-weight: 800; color: var(--g, var(--text-2)); }
+.tv-g[aria-pressed="true"] .tv-gct { color: rgb(255 255 255 / .85); }
+.tv-g b { font-size: 13px; }
+u.tv-meu { background: color-mix(in srgb, var(--mc, #E8B53A) 22%, transparent); border-radius: 4px; padding: 0 2px; }

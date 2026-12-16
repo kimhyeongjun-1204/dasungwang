@@ -31,7 +31,7 @@ var TView = (function () {
     var me = typeof TApp !== 'undefined' && TApp.me ? TApp.me() : null;
     return (t.e || []).map(function (eid) {
       var e = (setup.entrants || []).filter(function (x) { return x.id === eid; })[0], n = hesc(entName(setup, eid, pm));
-      return me && e && e.player_id === me ? '<u class="tv-meu">' + n + '</u>' : n;
+      return me && e && e.player_id === me ? '<u class="tv-meu" style="--mc:' + gColor(setup, t.group) + '">' + n + '</u>' : n;   // 12/16: 내 조 색으로 옅게 칠함
     }).join('·');
   }
   function dateLabel(d) {
@@ -220,9 +220,10 @@ var TView = (function () {
   function chips(ctx, setup, gid) {
     var gs = setup.groups || [];
     return '<div class="tv-gs" role="group" aria-label="조 고르기" style="--n:' + Math.max(1, Math.min(gs.length, 4)) + '">' + gs.map(function (g) {
-      var nm = ['', gn(g)];
+      // 12/16 김형준: 칩 이름은 '1시드·2시드'(조 이름 앞부분, 없으면 화면 이름), 오른쪽 위에 몇 코트
+      var nm = splitGroupName(g.name)[0] || gn(g), ct = g.court != null ? TT().gCourts(g).join('·') + '코트' : '';
       return '<button class="tv-g" data-act="t-v-g" data-v="' + ctx.esc(g.id) + '" aria-pressed="' + (g.id === gid) + '" style="--g:' + gColor(setup, g.id) + '">' +
-        faceHtml(ctx, gFace(ctx, g)) + (nm[0] ? '<small>' + ctx.esc(nm[0]) + '</small>' : '') + '<b>' + ctx.esc(nm[1] || nm[0]) + '</b></button>';
+        (ct ? '<span class="tv-gct num">' + ct + '</span>' : '') + faceHtml(ctx, gFace(ctx, g)) + '<b>' + ctx.esc(nm) + '</b></button>';
     }).join('') + '</div>';
   }
   function curGroup(ctx, t) {

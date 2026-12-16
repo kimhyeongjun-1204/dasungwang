@@ -291,7 +291,7 @@ console.log('화면: 대회 홈');
 test('home(참가자): 내 팀 → 실시간(코트) → 내 경기 (12/2 김형준: \'지금 코트\' → \'실시간\', 내 경기 위로). 회원 폰 심판 하기는 없앰(태블릿)', () => {
   const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p03' } });   // p03 = 1t2
   assert.ok(html.includes('내 팀'), '내 팀 칸');
-  assert.ok(html.includes('<u class="tv-meu">박세찬</u>·최네오'), '내 팀 이름(12/16 내 이름 밑줄)');
+  assert.ok(html.includes('<u class="tv-meu" style="--mc:var(--tq-g1)">박세찬</u>·최네오'), '내 팀 이름(12/16 내 이름 밑줄)');
   assert.ok(html.includes('내 경기'));
   assert.ok(!html.includes('지금 코트') && /<h2>실시간<\/h2>/.test(html), '실시간');
   assert.ok(html.indexOf('<h2>실시간</h2>') < html.indexOf('<h2>내 경기</h2>'), '실시간이 내 경기보다 먼저');
@@ -315,9 +315,10 @@ test('home: 이름은 esc로', () => {
   assert.ok(!html.includes('<b>손님</b>') && html.includes('&lt;b&gt;손님'));
 });
 
-test('12/2 김형준: \'시드\'라는 말은 화면 어디에도 없음(이름 앞 "1시드"도 떼고 랍스터·소갈비처럼만)', () => {
+test('12/2 김형준: \'시드\'라는 말은 화면 어디에도 없음(이름 앞 "1시드"도 떼고 랍스터·소갈비처럼만) — 12/16부터 조 칩만 예외', () => {
   for (const v of ['home', 'bracket', 'standings']) for (const me of ['p03', 'p99']) {
-    const { html } = draw(v, { live: LIVE_MID, ui: { me }, g: '1' });
+    const { html: raw } = draw(v, { live: LIVE_MID, ui: { me }, g: '1' });
+    const html = raw.replace(/<div class="tv-gs"[\s\S]*?<\/div>/, '');   // 12/16 김형준: 조 칩만 '1시드·2시드'(예외)
     assert.ok(!/시드/.test(html), v + '/' + me + ': ' + (html.match(/.{0,40}시드.{0,20}/) || [''])[0]);
   }
   const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p03' } });
@@ -392,7 +393,7 @@ test('homeCard: 대회 기간(navOn)만, D-day, 대회 이름, 누르면 tab ddb
   assert.ok(/data-act="tab" data-v="ddb"/.test(html));
   assert.ok(html.includes('D-17'));
   assert.ok(html.includes('아듀 2026 뚠뚠배'));
-  assert.ok(html.includes('<u class="tv-meu">김하나</u>·이두리'), '내 팀(12/16 내 이름 밑줄)');
+  assert.ok(html.includes('<u class="tv-meu" style="--mc:var(--tq-g1)">김하나</u>·이두리'), '내 팀(12/16 내 이름 밑줄)');
   assert.ok(!html.includes('진행 중'), '당일 아니면 진행 수 없음');
   html = draw('homeCard', { today: '2026-11-01' }).html;
   assert.strictEqual(html, '', '30일보다 전이면 안 보임');
@@ -537,18 +538,18 @@ test('홈(12/16 급수): 실시간 코트·내 경기의 조 표시에 작은 �
   assert.ok(/<span class="tv-sd hf" style="--g:var\(--tq-g3\)"><i class="face face-bf tv-sdf"/.test(html), '소갈비 초록');
 });
 
-test('12/16 김형준 "내 이름에 밑줄": 회원 화면 팀 이름에서 내 이름만 <u class="tv-meu">, 다른 사람 이름은 그대로', () => {
+test('12/16 김형준 "내 이름에 밑줄": 회원 화면 팀 이름에서 내 이름만 <u class="tv-meu" style="--mc:var(--tq-g1)">, 다른 사람 이름은 그대로', () => {
   let { html } = draw('home', { live: LIVE_MID, ui: { me: 'p01' } });
-  assert.ok(html.includes('<u class="tv-meu">김하나</u>·이두리'), '내 팀 카드·실시간·내 경기');
-  assert.ok(!/<u class="tv-meu">이두리/.test(html), '같은 팀 다른 사람은 밑줄 없음');
-  assert.ok(!/<u class="tv-meu">(?!김하나)/.test(html), '밑줄은 내 이름만');
+  assert.ok(html.includes('<u class="tv-meu" style="--mc:var(--tq-g1)">김하나</u>·이두리'), '내 팀 카드·실시간·내 경기');
+  assert.ok(!/<u class="tv-meu"[^>]*>이두리/.test(html), '같은 팀 다른 사람은 밑줄 없음');
+  assert.ok(!/<u class="tv-meu"[^>]*>(?!김하나)/.test(html), '밑줄은 내 이름만');
   ({ html } = draw('bracket', { live: LIVE_MID, ui: { me: 'p03' }, g: '1' }));
-  assert.ok(html.includes('<u class="tv-meu">박세찬</u>'), '대진 화면도');
-  assert.ok(/<span class="tv-lt">B<\/span><span><u class="tv-meu">박세찬<\/u>·최네오<\/span>/.test(html), '팀 목록 줄(flex)에서도 이름 한 덩어리');
+  assert.ok(html.includes('<u class="tv-meu" style="--mc:var(--tq-g1)">박세찬</u>'), '대진 화면도');
+  assert.ok(/<span class="tv-lt">B<\/span><span><u class="tv-meu" style="--mc:var\(--tq-g1\)">박세찬<\/u>·최네오<\/span>/.test(html), '팀 목록 줄(flex)에서도 이름 한 덩어리');
   ({ html } = draw('standings', { live: LIVE_MID, ui: { me: 'p03' }, g: '1' }));
-  assert.ok(html.includes('<u class="tv-meu">박세찬</u>'), '순위 화면도');
+  assert.ok(html.includes('<u class="tv-meu" style="--mc:var(--tq-g1)">박세찬</u>'), '순위 화면도');
   ({ html } = draw('home', { live: {}, ui: { me: 'p01' }, pred: OPEN(), pk: {} }));
-  assert.ok(/data-t="1t1"[^>]*><span class="tv-pk-n"><u class="tv-meu">김하나<\/u>·이두리<\/span>/.test(html), '예측 팀 버튼도(이름을 한 덩어리로 — 버튼 flex 간격에 안 벌어지게)');
+  assert.ok(/data-t="1t1"[^>]*><span class="tv-pk-n"><u class="tv-meu" style="--mc:var\(--tq-g1\)">김하나<\/u>·이두리<\/span>/.test(html), '예측 팀 버튼도(이름을 한 덩어리로 — 버튼 flex 간격에 안 벌어지게)');
   ({ html } = draw('home', { live: LIVE_MID, ui: { me: 'p99' } }));
   assert.ok(!html.includes('tv-meu'), '대회에 없는 사람은 밑줄 없음');
 });
@@ -598,6 +599,19 @@ test('디자인 검토(12/16): 대진 리그 표는 가로로 밀 수 있는 틀
   const { html } = draw('bracket', { live: LIVE_MID, ui: { me: 'p99' }, g: '1' });
   assert.ok(/<div class="tv-mx-w"><table class="tv-mx" style="--n:4" aria-label=/.test(html), String(html.match(/.{0,40}<table class="tv-mx[^>]*>/)));
   assert.ok(/<\/table><\/div><div class="tv-legend">/.test(html));
+});
+
+test('12/16 조 칩: 이름은 "1시드·2시드·3시드"(조 이름 앞부분), 오른쪽 위에 코트("2코트" / 두 코트면 "3·4코트"), 얼굴·색은 그대로', () => {
+  const setup = mkSetup(); setup.groups[1].court = 3; setup.groups[1].courts = [3, 4];
+  const { html } = draw('bracket', { live: LIVE_MID, ui: { me: 'p99' }, g: '1', setup });
+  const chips = [...html.matchAll(/<button class="tv-g" data-act="t-v-g" data-v="(\w+)"[^>]*>([\s\S]*?)<\/button>/g)].map(x => x[1] + ':' + x[2].replace(/<i[^>]*><\/i>/g, '').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|'));
+  assert.deepStrictEqual(chips, ['1:|1코트|1시드|', '2:|3·4코트|2시드|', '3:|3코트|3시드|'], JSON.stringify(chips));
+  assert.ok(/<span class="tv-gct num">3·4코트<\/span>/.test(html));
+  assert.ok(/data-v="2"[^>]*><span class="tv-gct num">3·4코트<\/span><i class="face face-bf"/.test(html), '얼굴 그대로');
+});
+test('12/16 내 이름: 밑줄 + 내 조 색으로 옅게 칠함(--mc = 조 색)', () => {
+  const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p11' } });   // p11 = 2시드(소갈비) 2t2
+  assert.ok(html.includes('<u class="tv-meu" style="--mc:var(--tq-g3)">서열하나</u>·문열둘'), String(html.match(/<u class="tv-meu"[^>]*>[^<]*<\/u>/)));
 });
 
 console.log(`\n${passed} passed`);
