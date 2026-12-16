@@ -200,8 +200,8 @@
   function bottomNav() {
     var on = DSW_TABS.indexOf(ui.tab) >= 0 ? 'week' : ui.tab;
     // 뚱뚱배(2026-12-01): 대회 기간(공개된 대회가 30일 안~다음 날)엔 기록 자리에 뚱뚱배, 기록은 내 정보 안에서
-    // 12/16 김형준 "뚱뚱배 탭은 없애줘": 다섯 번째 자리는 늘 기록. 뚱뚱배는 앱 홈 대회 카드·예측 박스로 들어감
-    return '<nav class="bnav" aria-label="메뉴"><div class="in">' + [['home', '홈', '🏠'], ['signup', '참가', '🏸'], ['week', '다승왕', '🐷'], ['records', '기록', '🏆'], ['my', '내 정보', '🙂']].map(function (t) {
+    var fifth = TApp.navOn(todayKST()) ? ['ddb', TApp.LABEL, '🏆'] : ['records', '기록', '🏆'];
+    return '<nav class="bnav" aria-label="메뉴"><div class="in">' + [['home', '홈', '🏠'], ['signup', '참가', '🏸'], ['week', '다승왕', '🐷'], fifth, ['my', '내 정보', '🙂']].map(function (t) {
       return '<button data-act="tab" data-v="' + t[0] + '"' + (on === t[0] ? ' aria-current="page"' : '') + '><i aria-hidden="true">' + t[2] + '</i>' + t[1] + '</button>';
     }).join('') + '</div></nav>';
   }
@@ -1441,6 +1441,7 @@
         '<button class="btn sm" data-act="tab" data-v="me">다승왕 내 기록 자세히 ›</button>' : '') +
       '<p class="small muted">뚱뚱배는 앱에서 열리면 여기에 기록이 모여요.</p></section>';
     // 비밀번호 바꾸기·로그아웃 (2026-11-27 김형준 "내정보에서 로그아웃")
+    if (TApp.navOn(t)) out += '<button class="card my-rec" data-act="tab" data-v="records">🏆 기록 보관소 <span class="muted">›</span></button>';
     out += mePinCard() + '<section class="card my-out">' + (ui.myOut ?
       '<p><b>이 기기에서 로그아웃할까요?</b><br><span class="small muted">다시 들어올 때 이름과 비밀번호를 넣어야 해요.</span></p><div class="row"><button class="btn danger" data-act="my-logout-ok">로그아웃</button><button class="btn" data-act="my-logout-no">취소</button></div>' :
       '<button class="btn" data-act="my-logout">로그아웃</button>') + '</section>';

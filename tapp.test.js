@@ -251,7 +251,7 @@ const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
 const build = fs.readFileSync(path.join(__dirname, 'build.js'), 'utf8');
 test('app.js: 뚱뚱배 탭(ddb)·하단 탭 자리·홈 카드·동작·입력·로그인 없는 화면을 TApp으로 넘김', () => {
   assert.ok(/ui\.tab === 'ddb' \? TApp\.page\(\)/.test(app), 'mainView에서 ddb → TApp.page()');
-  assert.ok(!/\['ddb', TApp\.LABEL, '🏆'\]/.test(app), '12/16 하단 탭에 뚱뚱배 없음(앱 홈 대회 카드·예측 박스로 들어감)');
+  assert.ok(/TApp\.navOn\(/.test(app) && /\['ddb', TApp\.LABEL, '🏆'\]/.test(app), '하단 탭: 대회 기간엔 기록 자리에 뚱뚱배');
   assert.ok(/TApp\.homeCard\(\)/.test(app), '홈 대회 카드');
   assert.ok(/act\.indexOf\('t-'\) === 0 && TApp\.onAct\(act, el, ev\)/.test(app), '클릭 동작 넘김');
   assert.ok(/TApp\.onInput\(ev\)/.test(app), '입력 넘김');
