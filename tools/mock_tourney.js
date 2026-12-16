@@ -189,8 +189,31 @@ function create(ctx) {
       if (court <= 3 && q[nDone]) { const m = q[nDone]; S.live.push({ tournament_id: t.id, match_id: m.id, status: 'playing', court, played_court: court, score_a: [17, 13, 24][court - 1], score_b: [16, 9, 24][court - 1], referee: null, version: 21, started_at: at(7), finished_at: null, updated_at: at(1) }); }
     });
   }
+  // MOCK_TOURNEY=1214 → 12/14 돼장 대진 모양(1시드 5팀 2바퀴 2코트 · 2시드 8팀 1바퀴 3·4코트 혼복→여복 핸디(12/16) · 3시드 6팀 25점 1코트 팀 핸디 +9/-3). 이름 모두 가짜
+  function seed1214() {
+    const FAKE = '가람 나래 다온 라온 마루 바다 사랑 아라 자람 차오 카이 타래 파랑 하늘 한결 그루 노을 두리 마음 별하 새봄 솔빛 아름 여울 은솔 조아 지음 초롱 푸름 해솔 가온 누리 단비 미르 보라 슬기 온새 이든'.split(' ');
+    const setup = { groups: [
+      { id: '1', name: '1시드', format: 'league2', target: 21, poTarget: 21, handicap: 0, court: 2 },
+      { id: '2', name: '2시드', format: 'league', target: 21, poTarget: 21, handicap: 0, court: 3, courts: [3, 4], kindH: { MW: 0, MX: 0, XW: 3 } },
+      { id: '3', name: '3시드', format: 'league', target: 25, poTarget: 21, handicap: 0, court: 1 }], entrants: [], teams: [], matches: [] };
+    let k = 0;
+    const ent = () => { const id = 'e' + (++k); setup.entrants.push({ id, player_id: null, guest: FAKE[(k - 1) % FAKE.length], arrive: null }); return id; };
+    for (let i = 0; i < 5; i++) setup.teams.push({ id: '1t' + (i + 1), group: '1', e: [ent(), ent()], name: null });
+    ['W', 'W', 'W', 'M', 'W', 'X', 'X', 'X'].forEach((kind, i) => setup.teams.push({ id: '2t' + (i + 1), group: '2', e: [ent(), ent()], name: null, kind }));
+    [0, 0, -3, 0, 0, 9].forEach((h, i) => setup.teams.push({ id: '3t' + (i + 1), group: '3', e: [ent(), ent()], name: null, hcap: h }));
+    setup.matches = T.groupMatches(setup, { slotMinutes: 15 });
+    const day = new Date(ctx.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    S.tournaments.push({ id: 'ddb2026', name: '송년 뚠뚠배', date: day, venue: '풍덕초 체육관', courts: [1, 2, 3, 4], status: 'live', setup, rev: 1, updated_at: iso() });
+    const t = S.tournaments[0], at = n => new Date(ctx.now() - n * 60e3).toISOString();
+    [[1, 2], [2, 3], [3, 3], [4, 2]].forEach(([court, nDone]) => {
+      const q = T.courtQueue(t.setup, court);
+      q.slice(0, nDone).forEach((m, i) => S.live.push({ tournament_id: t.id, match_id: m.id, status: 'done', court: null, played_court: court, score_a: i % 2 ? 17 : m.target, score_b: i % 2 ? m.target : 15, referee: null, version: 30, started_at: at(60 - i * 15), finished_at: at(46 - i * 15), updated_at: at(46 - i * 15) }));
+      const m = q[nDone]; S.live.push({ tournament_id: t.id, match_id: m.id, status: 'playing', court, played_court: court, score_a: m.start_a + 6, score_b: m.start_b + 4, referee: null, version: 21, started_at: at(7), finished_at: null, updated_at: at(1) });
+    });
+  }
   function seed(mode) {
     if (!mode) return;
+    if (mode === '1214') return seed1214();
     if (mode === '1218') return seed1218();
     const ps = ctx.players().filter(p => p.active !== false);
     const G = [['1', '랍스터', 'league'], ['2', '소갈비', 'league'], ['3', '양갈비', 'league'], ['4', '닭갈비', 'league']];

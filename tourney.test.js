@@ -707,4 +707,92 @@ test('entStatus: 사람마다 지금 상태 — 경기 중(코트) / 늦음·레
   assert.strictEqual(T.entStatus(s, live, { [pl(late)]: { status: 'late', until: 1000 } }, { now: 2000 })[late], undefined, '늦음 시각 지나면 풀림');
 });
 
+// ===== 12/14 리그 핸디(돼장: 마이너스가 아니라 상대 팀이 점수를 얻고 시작) =====
+console.log('leagueStart · refreshStarts');
+function hcSetup() {
+  const s = mkSetup([{ id: 'h', n: 4 }]);
+  const g = s.groups[0]; g.kindH = { MW: 5, MX: 3, XW: 3 };
+  s.teams[0].kind = 'M'; s.teams[1].kind = 'W'; s.teams[2].kind = 'X'; s.teams[3].kind = 'X';
+  return s;
+}
+test('leagueStart: 팀 종류 핸디 — 남복 vs 여복이면 여복 5점, 남복 vs 혼복 혼복 3점, 혼복 vs 여복 여복 3점, 혼복끼리·같은 종류는 0', () => {
+  const s = hcSetup(), g = s.groups[0], f = need('leagueStart');
+  assert.deepStrictEqual(f(s, g, 'ht0', 'ht1'), [0, 5]);
+  assert.deepStrictEqual(f(s, g, 'ht1', 'ht0'), [5, 0], '순서 바뀌어도');
+  assert.deepStrictEqual(f(s, g, 'ht0', 'ht2'), [0, 3]);
+  assert.deepStrictEqual(f(s, g, 'ht2', 'ht1'), [0, 3]);
+  assert.deepStrictEqual(f(s, g, 'ht2', 'ht3'), [0, 0]);
+});
+test('leagueStart: 팀 고정 핸디 — +n이면 그 팀이 n점, -n이면 상대 팀이 n점 먼저(마이너스 시작 없음), 둘 다 받으면 차이만', () => {
+  const s = mkSetup([{ id: 'h', n: 4 }]), g = s.groups[0], f = T.leagueStart;
+  s.teams[0].hcap = 9; s.teams[1].hcap = -3;
+  assert.deepStrictEqual(f(s, g, 'ht0', 'ht2'), [9, 0], '+9 팀');
+  assert.deepStrictEqual(f(s, g, 'ht2', 'ht1'), [3, 0], '-3 팀의 상대가 3점');
+  assert.deepStrictEqual(f(s, g, 'ht0', 'ht1'), [12, 0], '+9 팀 vs -3 팀 → 9+3');
+  s.teams[2].hcap = 4;
+  assert.deepStrictEqual(f(s, g, 'ht0', 'ht2'), [5, 0], '9 vs 4 → 차이 5만');
+  assert.deepStrictEqual(f(s, g, 'ht2', 'ht3'), [4, 0]);
+});
+test('groupMatches: 리그 경기 시작 점수에 핸디가 들어감', () => {
+  const s = hcSetup(); const ms = T.groupMatches(s);
+  const m = ms.find(x => (x.a === 'ht0' && x.b === 'ht1') || (x.a === 'ht1' && x.b === 'ht0'));
+  assert.deepStrictEqual(m.a === 'ht0' ? [m.start_a, m.start_b] : [m.start_b, m.start_a], [0, 5]);
+  assert.ok(ms.filter(x => x.start_a === 0 && x.start_b === 0).length >= 1, '혼복끼리는 0:0');
+});
+test('refreshStarts: 핸디를 바꾸면 아직 안 한 리그 경기만 시작 점수를 다시 계산, 시작한 경기·플레이오프는 그대로', () => {
+  const s = hcSetup(); s.matches = T.groupMatches(s);
+  const live = {}, m0 = s.matches[0], m1 = s.matches[1];
+  live[m0.id] = { status: 'playing', score_a: m0.start_a, score_b: m0.start_b };
+  const before0 = [m0.start_a, m0.start_b];
+  s.groups[0].kindH = { MW: 7, MX: 3, XW: 3 }; s.teams.forEach(t => { t.hcap = 0; });
+  s.matches.push({ id: 'h-sf1', group: 'h', stage: 'sf1', no: 99, a: 'ht0', b: 'ht1', start_a: 3, start_b: 0, target: 21 });
+  const n = need('refreshStarts')(s, live);
+  assert.deepStrictEqual([n.matches[0].start_a, n.matches[0].start_b], before0, '시작한 경기 그대로');
+  const mw = n.matches.find(x => x.stage === 'league' && !live[x.id] && [x.a, x.b].includes('ht0') && [x.a, x.b].includes('ht1'));
+  if (mw) assert.strictEqual(Math.max(mw.start_a, mw.start_b), 7);
+  assert.deepStrictEqual([n.matches.find(x => x.id === 'h-sf1').start_a], [3], '플레이오프 그대로');
+  assert.notStrictEqual(n, s, '새 객체');
+});
+
+// ===== 12/16 한 조가 코트 두 개(돼장: 2시드 3·4코트) =====
+console.log('gCourts · 두 코트 조');
+function twoCourt() {
+  const s = mkSetup([{ id: 'w', n: 8 }, { id: 'o', n: 3 }]);
+  s.groups[0].court = 3; s.groups[0].courts = [3, 4]; s.groups[1].court = 1;
+  s.matches = T.groupMatches(s);
+  return s;
+}
+test('gCourts: courts가 있으면 그 목록, 없으면 [court]', () => {
+  assert.deepStrictEqual(need('gCourts')({ court: 3, courts: [3, 4] }), [3, 4]);
+  assert.deepStrictEqual(T.gCourts({ court: 2 }), [2]);
+  assert.deepStrictEqual(T.gCourts({ court: 2, courts: [] }), [2]);
+});
+test('groupMatches: 두 코트 조는 경기마다 코트(3·4)를 나눠 줌 — 같은 순서 칸에 같은 팀이 두 코트에 동시에 안 섬, 한 코트 조는 court 없음', () => {
+  const s = twoCourt(), w = s.matches.filter(m => m.group === 'w');
+  assert.strictEqual(w.length, 28);
+  assert.ok(w.every(m => m.court === 3 || m.court === 4), '모두 3 또는 4');
+  const n3 = w.filter(m => m.court === 3).length;
+  assert.ok(n3 >= 13 && n3 <= 15, '반씩: 3코트 ' + n3);
+  const q3 = T.courtQueue(s, 3), q4 = T.courtQueue(s, 4);
+  for (let i = 0; i < Math.min(q3.length, q4.length); i++) {
+    const a = [q3[i].a, q3[i].b], b = [q4[i].a, q4[i].b];
+    assert.ok(!a.some(t => b.includes(t)), i + '번째 칸 두 코트에 같은 팀');
+  }
+  assert.ok(s.matches.filter(m => m.group === 'o').every(m => m.court == null));
+});
+test('courtQueue: 두 코트 조는 자기 코트 경기만, 코트가 안 정해진 경기(나중 플레이오프)는 첫 코트로', () => {
+  const s = twoCourt();
+  assert.ok(T.courtQueue(s, 3).every(m => m.court === 3) && T.courtQueue(s, 4).every(m => m.court === 4));
+  s.matches.push({ id: 'w-sf1', group: 'w', stage: 'sf1', no: 99, a: 'wt0', b: 'wt1', start_a: 0, start_b: 0, target: 21 });
+  assert.ok(T.courtQueue(s, 3).some(m => m.id === 'w-sf1') && !T.courtQueue(s, 4).some(m => m.id === 'w-sf1'));
+  assert.strictEqual(T.courtQueue(s, 1).length, 3);
+});
+test('myNext: 두 코트 조 경기는 그 경기 코트 기준으로 몇 경기 뒤', () => {
+  const s = twoCourt(), q4 = T.courtQueue(s, 4);
+  const tid = q4[1].a;
+  const first = s.matches.filter(m => m.a === tid || m.b === tid);
+  const r = T.myNext(s, {}, tid, 0);
+  assert.strictEqual(r.court, r.m.court);
+});
+
 console.log('\n' + passed + ' passed');

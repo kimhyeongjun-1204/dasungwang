@@ -309,13 +309,13 @@ var TView = (function () {
     var gid = g.id, mx = matrix(s, live, gid), myId = c.mine && c.mine.id;
     if (g.format === 'special') {   // 스페셜(12/8): 순위·리그 표 없이 경기만
       var sp = leagueList(s, live, gid);
-      return chips(ctx, s, gid) + '<section class="card tv-list" style="--g:' + gColor(s, gid) + '"><div class="tv-h"><h2>' + esc(gn(g)) + '</h2><span class="small muted">' + (g.court ? g.court + '코트 · ' : '') + (g.target || 21) + '점 · 순위 없음</span></div>' +
+      return chips(ctx, s, gid) + '<section class="card tv-list" style="--g:' + gColor(s, gid) + '"><div class="tv-h"><h2>' + esc(gn(g)) + '</h2><span class="small muted">' + (g.court ? TT().gCourts(g).join('·') + '코트 · ' : '') + (g.target || 21) + '점 · 순위 없음</span></div>' +
         (sp.length ? sp.map(function (m) { return listRow(ctx, s, m, live, myId); }).join('') : '<p class="small muted">아직 경기가 없어요.</p>') + '</section>';
     }
     var letter = {}; mx.teams.forEach(function (id, i) { letter[id] = LETTER[i] || '?'; });
     var out = chips(ctx, s, gid);
     out += '<section class="card tv-grp" style="--g:' + gColor(s, gid) + '"><div class="tv-gh">' + faceHtml(ctx, gFace(ctx, g), 'tv-gface') +
-      '<div><h2>' + esc(gn(g)) + ' · ' + mx.teams.length + '팀</h2><span class="small muted">' + (g.court ? g.court + '코트 · ' : '') + (g.target || 21) + '점 ' + formatText(g) + ' · 듀스 없음</span></div></div>' +
+      '<div><h2>' + esc(gn(g)) + ' · ' + mx.teams.length + '팀</h2><span class="small muted">' + (g.court ? TT().gCourts(g).join('·') + '코트 · ' : '') + (g.target || 21) + '점 ' + formatText(g) + ' · 듀스 없음</span></div></div>' +
       '<ol class="tv-teams">' + mx.teams.map(function (id) {
         return '<li' + (id === myId ? ' class="me"' : '') + '><span class="tv-lt">' + letter[id] + '</span>' + esc(teamName(s, id, pm)) + (id === myId ? ' <span class="chip tv-mine">내 팀</span>' : '') + '</li>';
       }).join('') + '</ol>' +
@@ -330,7 +330,7 @@ var TView = (function () {
       '</section>';
     // 경기 순서
     var ms = leagueList(s, live, gid);
-    out += '<section class="card tv-list"><div class="tv-h"><h2>경기 순서</h2><span class="small muted">' + (g.court ? g.court + '코트 기본' : '') + '</span></div>' +
+    out += '<section class="card tv-list"><div class="tv-h"><h2>경기 순서</h2><span class="small muted">' + (g.court ? TT().gCourts(g).join('·') + '코트 기본' : '') + '</span></div>' +
       (ms.length ? ms.map(function (m) { return listRow(ctx, s, m, live, myId); }).join('') : '<p class="small muted">아직 경기가 없어요.</p>') + '</section>';
     if (g.format === 'league_po') out += poCard(ctx, s, live, g, myId);
     else if (g.format === 'ladder' || g.format === 'q6') out += poList(ctx, s, live, g, myId);

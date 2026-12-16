@@ -533,6 +533,13 @@ test('refTeam: 심판은 그 코트 직전 경기 이긴 팀(12/1 김형준 — 
   live.x = { status: 'playing', court: 3, played_court: 3, score_a: 0, score_b: 0 };
   assert.strictEqual(f(S, live, M('m4'), 1), null, 'A는 3코트에서 뛰는 중 → 1코트에 다른 후보 없음');
 });
+test('refTeam: 두 코트 조(12/16 2시드 3·4코트) 경기는 코트를 안 주면 그 경기에 정해진 코트 기준', () => {
+  const f = need('refTeam');
+  const S = { groups: [{ id: '2', court: 3, courts: [3, 4] }], teams: ['A', 'B', 'C', 'D', 'E', 'F'].map(x => ({ id: x, group: '2', e: [] })), entrants: [],
+    matches: [{ id: 'p', group: '2', a: 'A', b: 'B', court: 3 }, { id: 'q', group: '2', a: 'C', b: 'D', court: 4 }, { id: 'r', group: '2', a: 'E', b: 'F', court: 4 }] };
+  const live = { p: { status: 'done', played_court: 3, score_a: 21, score_b: 1, finished_at: 1 }, q: { status: 'done', played_court: 4, score_a: 1, score_b: 21, finished_at: 2 } };
+  assert.strictEqual(f(S, live, S.matches[2]), 'D', '4코트 경기 → 4코트 직전 승자 D(3코트 A 아님)');
+});
 test('경기 진행 화면: 심판 없는 코트·바로 가능·추천에 "심판 박강호·최신웅"처럼 직전 경기 이긴 두 사람을 작게', () => {
   const c = open({ ui: { op: true }, token: 'op' });
   const html = TL.views.progress(c, TA.st);
@@ -680,6 +687,7 @@ test('12/8 태블릿: 그 코트 순서에 남은 경기가 없으면 "다음 �
   const c = openTab({ court: 3 });
   let html = TA.standalonePage();
   assert.ok(/다음 경기 없음/.test(html) && /이 코트 순서에 남은 경기가 없어요/.test(html));
+  assert.ok(!/플레이오프는 돼장이/.test(html), '12/14: 플레이오프 없는 코트면 플레이오프 안내 없음');
   TA.st.res = { '2-3': 3 };
   html = TA.standalonePage();
   const pull = Tourney.pullable(TA.st.list[0].setup, TA.st.live, TA.st.away, 3, { courts: [1, 2, 3], now: NOW }).map(x => x.m.id).sort();

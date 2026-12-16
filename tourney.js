@@ -164,6 +164,34 @@ var Tourney = (function () {
   function gIndex(setup, gid) { var i = (setup.groups || []).map(function (g) { return g.id; }).indexOf(gid); return i < 0 ? 99 : i; }
 
   // 시드마다 리그 대진 + 번호(1부터). 늦게 오는 사람 팀은 도착 뒤 번호로 (scheduleMatches를 조마다 코트 하나로 돌려 순서만 씀)
+  // 리그 핸디(12/14 돼장: "마이너스가 아니라 상대 팀이 점수 얻고 시작") → [start_a, start_b], 둘 다 0 이상
+  //  팀 고정: team.hcap = +n 그 팀이 n점 먼저 / -n 상대 팀이 n점 먼저 (3시드: 이민석·정채원 +9, 이수환·여현서 -3)
+  //  팀 종류: team.kind 'M'(남복)·'W'(여복)·'X'(혼복), group.kindH = { MW: 5, MX: 3, XW: 3 } — 앞 글자 팀이 뒤 글자 팀에게 그만큼 줌
+  //  두 팀 다 받으면 차이만 남김(예: 9 vs 4 → 5:0)
+  function leagueStart(setup, g, a, b) {
+    var ta = null, tb = null;
+    (setup.teams || []).forEach(function (t) { if (t.id === a) ta = t; if (t.id === b) tb = t; });
+    var ha = (ta && +ta.hcap) || 0, hb = (tb && +tb.hcap) || 0, kh = (g && g.kindH) || {};
+    var sa = Math.max(0, ha) + Math.max(0, -hb), sb = Math.max(0, hb) + Math.max(0, -ha);
+    var ka = ta && ta.kind, kb = tb && tb.kind;
+    if (ka && kb && ka !== kb) { sb += +kh[ka + kb] || 0; sa += +kh[kb + ka] || 0; }
+    var c = Math.min(sa, sb);
+    return [sa - c, sb - c];
+  }
+  // 핸디를 바꾼 뒤 아직 안 한 리그 경기의 시작 점수만 다시 계산(시작한 경기·플레이오프·스페셜은 그대로) → 새 setup
+  function refreshStarts(setup, live) {
+    live = live || {};
+    var n = JSON.parse(JSON.stringify(setup)), gOf = {};
+    (n.groups || []).forEach(function (g) { gOf[g.id] = g; });
+    (n.matches || []).forEach(function (m) {
+      if (live[m.id] || (m.stage && m.stage !== 'league')) return;
+      var st = leagueStart(n, gOf[m.group], m.a, m.b); m.start_a = st[0]; m.start_b = st[1];
+    });
+    return n;
+  }
+
+  // 조가 쓰는 코트(12/16 돼장 "2시드가 3·4코트"): courts 목록이 있으면 그것, 없으면 [court]
+  function gCourts(g) { return g && Array.isArray(g.courts) && g.courts.length ? g.courts.map(Number) : g && g.court != null ? [+g.court] : []; }
   function groupMatches(setup, opt) {
     opt = opt || {};
     var ent = {}, out = [];
@@ -178,14 +206,18 @@ var Tourney = (function () {
       var pairs = roundRobin(ts.map(function (t) { return t.id; }), laps);
       var ms = pairs.map(function (p, i) { return { id: g.id + '-' + (i + 1), group: g.id, a: p[0], b: p[1] }; });
       if (!ms.length) return;
-      var r = scheduleMatches({ groups: [{ id: g.id, courts: [1] }], teams: ts.map(function (t) { return { id: t.id, group: g.id, players: t.e || [] }; }),
+      var cs = gCourts(g), multi = cs.length > 1;
+      var r = scheduleMatches({ groups: [{ id: g.id, courts: multi ? cs : [1] }], teams: ts.map(function (t) { return { id: t.id, group: g.id, players: t.e || [] }; }),
         entrants: ent, matches: ms, settings: { slotMinutes: opt.slotMinutes || 15, seed: opt.seed == null ? 1 : opt.seed } });
-      var noOf = {};
-      r.matches.forEach(function (pm, i) { noOf[pm.id] = i + 1; });
+      var noOf = {}, cOf = {};
+      r.matches.forEach(function (pm, i) { noOf[pm.id] = i + 1; cOf[pm.id] = pm.court; });
       var next = r.matches.length;
       ms.forEach(function (m) { if (!noOf[m.id]) noOf[m.id] = ++next; });   // 혹시 못 놓은 경기는 맨 뒤
       ms.sort(function (x, y) { return noOf[x.id] - noOf[y.id]; }).forEach(function (m) {
-        out.push({ id: m.id, group: g.id, stage: 'league', no: noOf[m.id], a: m.a, b: m.b, start_a: 0, start_b: 0, target: g.target || 21 });
+        var st0 = leagueStart(setup, g, m.a, m.b);
+        var mm = { id: m.id, group: g.id, stage: 'league', no: noOf[m.id], a: m.a, b: m.b, start_a: st0[0], start_b: st0[1], target: g.target || 21 };
+        if (multi) mm.court = cOf[m.id] != null ? cOf[m.id] : cs[0];   // 두 코트 조: 경기마다 코트(같은 칸에 같은 팀이 두 코트에 안 섬)
+        out.push(mm);
       });
     });
     return out;
@@ -333,9 +365,11 @@ var Tourney = (function () {
   // 코트별 순서(12/7 돼장 "고정"): 그 코트가 기본인 조의 경기를 리그(조 순서·번호) → 스페셜 → 플레이오프 순으로.
   // 12/14: setup.order[코트] = [경기 id…]가 있으면 그 순서가 먼저(돼장이 위/아래로 옮긴 것), 목록에 없는 경기는 원래 순서로 뒤에
   function courtQueue(setup, court) {
-    var gs = (setup.groups || []).filter(function (g) { return +g.court === +court; }).map(function (g) { return g.id; });
+    var gs = (setup.groups || []).filter(function (g) { return gCourts(g).indexOf(+court) >= 0; }).map(function (g) { return g.id; });
+    var gc = {}; (setup.groups || []).forEach(function (g) { gc[g.id] = gCourts(g); });
+    var here = function (m) { var cs = gc[m.group] || []; return cs.length < 2 ? true : m.court != null ? +m.court === +court : cs[0] === +court; };
     var tier = function (m) { return !m.stage || m.stage === 'league' ? 0 : m.stage === 'special' ? 1 : 2; };
-    var def = (setup.matches || []).filter(function (m) { return gs.indexOf(m.group) >= 0; }).slice().sort(function (x, y) {
+    var def = (setup.matches || []).filter(function (m) { return gs.indexOf(m.group) >= 0 && here(m); }).slice().sort(function (x, y) {
       return tier(x) - tier(y) || (tier(x) === 2 ? 0 : gs.indexOf(x.group) - gs.indexOf(y.group)) || (x.no || 0) - (y.no || 0) || gs.indexOf(x.group) - gs.indexOf(y.group);
     });
     var ord = setup.order && setup.order[court];
@@ -407,7 +441,7 @@ var Tourney = (function () {
   // → [{ m, from(원래 코트), pos(그 코트 남은 순서에서 몇 번째, 1부터), left(그 코트 남은 경기 수) }], 남은 경기 많은 코트부터
   function pullable(setup, live, away, court, opt) {
     live = live || {}; opt = opt || {};
-    var courts = opt.courts || (setup.groups || []).map(function (g) { return g.court; }).filter(function (c, i, a) { return c != null && a.indexOf(c) === i; });
+    var courts = opt.courts || [].concat.apply([], (setup.groups || []).map(gCourts)).filter(function (c, i, a) { return c != null && a.indexOf(c) === i; });
     var out = [];
     courts.forEach(function (c) {
       if (+c === +court) return;
@@ -464,7 +498,7 @@ var Tourney = (function () {
     if (playing) return { kind: 'playing', m: playing, court: live[playing.id].court };
     var best = null;
     mine.filter(function (m) { return !live[m.id]; }).forEach(function (m) {
-      var g = groupOf(setup, m.group), court = g && g.court;
+      var g = groupOf(setup, m.group), gcs = gCourts(g), court = gcs.length > 1 ? (m.court != null ? +m.court : gcs[0]) : g && g.court;
       if (court == null) return;
       var q = courtQueue(setup, court), idx = q.indexOf(m), ahead = 0, min = 0;
       q.slice(0, idx).forEach(function (x) {
@@ -547,6 +581,6 @@ var Tourney = (function () {
   }
 
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
-    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel };
+    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;

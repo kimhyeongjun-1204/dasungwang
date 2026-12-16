@@ -73,16 +73,17 @@ function SETUP() {
 }
 
 console.log('tourney_admin.js — 순수 함수');
-test('tourId·newTour: 기본값 송년 뚠뚠배 · 2026-12-18 · 풍덕초 · 코트 1~4 · 12/7 돼장 대진(5개 조)', () => {
+test('tourId·newTour: 기본값 송년 뚠뚠배 · 2026-12-18 · 풍덕초 · 코트 1~4 · 12/14 돼장 대진(3개 시드, 코트 고정)', () => {
   assert.strictEqual(need('tourId')('2026-12-18'), 'ddb20261218');
   assert.strictEqual(TA.tourId('2027-01-05'), 'ddb20270105');
   const t = need('newTour')();
   assert.deepStrictEqual([t.id, t.name, t.date, t.venue, t.courts, t.status, t.rev], ['ddb20261218', '송년 뚠뚠배', '2026-12-18', '풍덕초', [1, 2, 3, 4], 'draft', 0]);
   assert.deepStrictEqual(Object.keys(t.setup).sort(), ['entrants', 'groups', 'matches', 'teams']);
-  // 12/7 돼장: 1코트 양갈비·닭갈비 + 스페셜, 2코트 퀸데이, 3코트 캐비어, 4코트 소갈비 / 캐비어 2바퀴 25점 플옵 없음, 나머지 플옵 +3
-  assert.deepStrictEqual(t.setup.groups.map(g => [g.name, g.format, g.target, g.court, g.handicap]), [
-    ['캐비어', 'league2', 25, 3, 0], ['소갈비', 'ladder', 21, 4, 3], ['퀸데이', 'q6', 21, 2, 3], ['양갈비·닭갈비', 'ladder', 21, 1, 3], ['스페셜', 'special', 21, 1, 0]]);
-  assert.deepStrictEqual(t.setup.groups.map(g => g.id), ['1', '2', '3', '4', '5']);
+  // 12/14 밴드 공지 + 카톡: 1시드 2바퀴 21점 2코트 / 2시드 1바퀴 21점 3코트(남복·여복·혼복 핸디) / 3시드 1바퀴 25점 1코트
+  assert.deepStrictEqual(t.setup.groups.map(g => [g.name, g.format, g.target, g.court]), [['1시드', 'league2', 21, 2], ['2시드', 'league', 21, 3], ['3시드', 'league', 25, 1]]);
+  assert.deepStrictEqual(t.setup.groups[1].kindH, { MW: 0, MX: 0, XW: 3 }, '12/16 돼장: 박복균·황용담(남복) 핸디 삭제');
+  assert.deepStrictEqual(t.setup.groups[1].courts, [3, 4], '12/16 돼장: 2시드 3·4코트');
+  assert.deepStrictEqual(t.setup.groups.map(g => g.id), ['1', '2', '3']);
 });
 test('cleanRoster: 밴드 목록 머리표(-, •, ·, 이모지 번호) 떼기, 이름(급수)는 그대로', () => {
   const s = need('cleanRoster')('- 유성준(캐비어)\n• 이제영\n· 최신웅 (소갈비)\n3) 김건율');
@@ -466,18 +467,18 @@ test("12/2 김형준: 관리 화면(새 대회 조 단계)에도 '시드'라는 
   const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
   const A = TA._A(); A.done = { 1: true, 2: true }; A.t.setup.entrants = SETUP().entrants;
   const html = TA.render(c, T.st);
-  assert.ok(/id="ta-gname-1"[^>]*value="캐비어"/.test(html), '조 이름 칸');
-  assert.ok(!/시드/.test(html), (html.match(/.{0,40}시드.{0,20}/) || [''])[0]);
+  assert.ok(/id="ta-gname-1"[^>]*value="1시드"/.test(html), '조 이름 칸(12/14 돼장 공지대로 기본 이름이 1시드)');
+  const noNames = html.replace(/value="[123]시드"/g, '').replace(/>[123]시드</g, '><');
+  assert.ok(!/시드/.test(noNames), '조 이름(데이터) 말고 앱 글자엔 시드 없음: ' + (noNames.match(/.{0,40}시드.{0,20}/) || [''])[0]);
 });
-test('조 화면: 핸디(시작 점수) 칸은 플레이오프 방식일 때만, 12/8 기본 대진은 캐비어 2바퀴(칸 없음) · 소갈비 계단식(+3)', () => {
+test('조 화면: 플레이오프 핸디 칸은 플레이오프 방식일 때만(12/14 기본 대진은 셋 다 리그라 없음), 바꾸면 +3', () => {
   const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
   const A = TA._A(); A.done = { 1: true, 2: true }; A.t.setup.entrants = SETUP().entrants;
   let html = TA.render(c, T.st);
   assert.ok(/id="ta-gname-1"/.test(html), '조 단계 열림');
-  assert.ok(!/id="ta-hcap-1"/.test(html), '캐비어(리그 2바퀴)엔 핸디 칸 없음');
-  assert.ok(/data-act="t-a-g" data-g="1" data-k="format" data-v="league2" aria-pressed="true"/.test(html), '캐비어 리그 2바퀴 선택');
-  assert.ok(/id="ta-hcap-2"[^>]*value="3"/.test(html), '소갈비 계단식 → 핸디 3');
-  assert.ok(!/id="ta-hcap-5"/.test(html), '스페셜엔 핸디 칸 없음');
+  assert.ok(!/id="ta-hcap-/.test(html), '리그만이라 플레이오프 핸디 칸 없음');
+  assert.ok(/data-act="t-a-g" data-g="1" data-k="format" data-v="league2" aria-pressed="true"/.test(html), '1시드 리그 2바퀴');
+  assert.ok(/id="ta-kh-2-XW"[^>]*value="3"/.test(html), '2시드 종류 핸디 칸');
   act('t-a-g', { 'data-g': '1', 'data-k': 'format', 'data-v': 'league_po' });
   html = TA.render(c, T.st);
   assert.ok(/id="ta-hcap-1"[^>]*value="3"/.test(html), '4강으로 바꾸면 핸디 칸(+3)');
@@ -744,6 +745,86 @@ test('12/14 코트별 순서 목록: 코트마다 나뉘어 있으니 조 이름
     const r = box.slice(box.indexOf('data-m="' + m.id + '"'), box.indexOf('</li>', box.indexOf('data-m="' + m.id + '"')));
     assert.ok(/바로 가능/.test(r) && new RegExp('data-act="t-l-start" data-m="' + m.id + '" data-c="2"').test(r) && /data-c="3"/.test(r), m.id + ' 빈 2·3코트로 시작');
   });
+});
+
+console.log('12/14 리그 핸디');
+function HC() {
+  const s = SETUP();
+  s.groups = [{ id: '1', name: '2시드', format: 'league', target: 21, poTarget: 21, handicap: 0, court: 3, kindH: { MW: 5, MX: 3, XW: 3 } }];
+  s.teams = [{ id: '1t1', group: '1', e: ['e1', 'e2'], name: null }, { id: '1t2', group: '1', e: ['e3', 'e4'], name: null }, { id: '1t3', group: '1', e: ['e5', 'e6'], name: null }];
+  s.matches = Tourney.groupMatches(s);
+  return s;
+}
+const mOf = (s, x, y) => s.matches.find(m => (m.a === x && m.b === y) || (m.a === y && m.b === x));
+const startOf = (m, tid) => m.a === tid ? m.start_a : m.start_b;
+test('setTeamOpt: 팀 종류(남복·여복·혼복)·고정 핸디(-15~+15)를 바꾸면 아직 안 한 리그 경기 시작 점수가 다시 계산됨, 잘못된 값은 무시', () => {
+  const f = need('setTeamOpt');
+  let s = HC();
+  s = f(s, {}, '1t1', 'kind', 'M'); s = f(s, {}, '1t2', 'kind', 'W');
+  assert.strictEqual(startOf(mOf(s, '1t1', '1t2'), '1t2'), 5, '남복 vs 여복 → 여복 5점');
+  s = f(s, {}, '1t3', 'hcap', '-3');
+  assert.strictEqual(startOf(mOf(s, '1t3', '1t1'), '1t1'), 3, '-3 팀의 상대가 3점');
+  const live = { [mOf(s, '1t1', '1t2').id]: { status: 'playing' } };
+  const s2 = f(s, live, '1t2', 'kind', 'X');
+  assert.strictEqual(startOf(mOf(s2, '1t1', '1t2'), '1t2'), 5, '시작한 경기는 그대로');
+  assert.strictEqual(f(s, {}, '1t1', 'kind', 'Z').teams[0].kind, 'M', '모르는 종류 무시');
+  assert.strictEqual(f(s, {}, '1t1', 'hcap', '20').teams[0].hcap || 0, 0, '범위 밖 무시');
+  assert.strictEqual(f(s, {}, '1t1', 'hcap', '+9').teams[0].hcap, 9);
+  assert.strictEqual(f(s, {}, '1t1', 'kind', '').teams[0].kind, null, '종류 지우기');
+});
+test('setGroup: 종류 핸디(kh_MW·kh_MX·kh_XW, 0~15)를 바꾸면 시작 점수 다시 계산', () => {
+  let s = HC();
+  s = TA.setTeamOpt(s, {}, '1t1', 'kind', 'M'); s = TA.setTeamOpt(s, {}, '1t2', 'kind', 'W');
+  s = TA.setGroup(s, '1', 'kh_MW', '7', {});
+  assert.strictEqual(s.groups[0].kindH.MW, 7);
+  assert.strictEqual(startOf(mOf(s, '1t1', '1t2'), '1t2'), 7);
+  assert.strictEqual(TA.setGroup(s, '1', 'kh_MW', '99', {}).groups[0].kindH.MW, 7, '범위 밖 무시');
+});
+test('화면: 페어 단계 팀마다 종류·핸디 칸, 조 단계 종류 핸디 칸, 대진 목록에 "5:0 시작"', () => {
+  const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
+  const A = TA._A(); A.done = { 1: true, 2: true, 3: true, 4: true }; A.t.setup = TA.setTeamOpt(TA.setTeamOpt(Object.assign(HC(), { entrants: SETUP().entrants }), {}, '1t1', 'kind', 'M'), {}, '1t2', 'kind', 'W');
+  A.open = { 3: true, 4: true, 5: true }; A.gsel = '1'; A.showM = { 1: true };
+  const html = TA.render(c, T.st);
+  assert.ok(/id="ta-tk-1t1"/.test(html) && /id="ta-th-1t1"/.test(html), '팀 종류·핸디 칸');
+  assert.ok(/id="ta-kh-1-MW"[^>]*value="5"/.test(html), '종류 핸디 칸');
+  assert.ok(/5:0 시작|0:5 시작/.test(html), '대진 목록 시작 점수');
+  T.onInput({ target: { id: 'ta-th-1t3', value: '-3' } });
+  assert.strictEqual(A.t.setup.teams.find(t => t.id === '1t3').hcap, -3);
+  T.onInput({ target: { id: 'ta-tk-1t3', value: 'X' } });
+  assert.strictEqual(A.t.setup.teams.find(t => t.id === '1t3').kind, 'X');
+  T.onInput({ target: { id: 'ta-kh-1-XW', value: '4' } });
+  assert.strictEqual(A.t.setup.groups[0].kindH.XW, 4);
+  assert.strictEqual(A.dirty, true);
+});
+
+console.log('12/16 두 코트 조');
+test('setGroup court2: 같이 쓰는 코트를 켜고 끔(기본 코트는 늘 첫째), 기본 코트를 바꾸면 목록에서 정리', () => {
+  let s = SETUP(); s.groups[0].court = 3;
+  s = TA.setGroup(s, '1', 'court2', '4');
+  assert.deepStrictEqual(s.groups[0].courts, [3, 4]);
+  s = TA.setGroup(s, '1', 'court2', '4');
+  assert.strictEqual(s.groups[0].courts, undefined, '하나만 남으면 courts 지움');
+  s = TA.setGroup(TA.setGroup(s, '1', 'court2', '4'), '1', 'court', '4');
+  assert.strictEqual(s.groups[0].courts, undefined, '기본 코트를 4로 → 4만');
+  assert.strictEqual(TA.setGroup(s, '1', 'court2', '4').groups[0].courts, undefined, '기본 코트는 못 끔');
+  s = TA.setGroup(s, '1', 'court2', '1');
+  assert.deepStrictEqual(TA.setGroup(s, '1', 'court2', '4').groups[0].courts, [4, 1], '[4,1]에서 기본 코트 4를 눌러도 그대로');
+});
+test('matchesStale: 두 코트로 바꾸고 대진을 다시 안 만들었으면 다시 만들라고 함', () => {
+  let s = TA.buildBracket(SETUP(), {}).setup;
+  assert.strictEqual(TA.matchesStale(s), false);
+  s = TA.setGroup(s, '1', 'court2', String(s.groups[0].court === 1 ? 2 : 1));
+  assert.strictEqual(TA.matchesStale(s), true, '코트가 안 정해진 경기');
+  s = TA.buildBracket(s, {}).setup;
+  assert.strictEqual(TA.matchesStale(s), false);
+});
+test('화면: 조 단계 "같이 쓰는 코트" 버튼(2시드 3·4코트), 기본 코트는 못 끔', () => {
+  const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
+  const A = TA._A(); A.done = { 1: true, 2: true }; A.t.setup.entrants = SETUP().entrants;
+  let html = TA.render(c, T.st);
+  const hit = html.match(/data-g="2" data-k="court2"[^>]*>/g) || [];
+  assert.ok(/data-act="t-a-g" data-g="2" data-k="court2" data-v="4" aria-pressed="true"/.test(html), '2시드 4코트 켜짐: ' + hit.join(' | '));
+  assert.ok(/data-act="t-a-g" data-g="2" data-k="court2" data-v="3"[^>]*disabled/.test(html), '기본 코트 버튼은 못 끔');
 });
 
 Promise.all(pending).then(() => { console.log(`\n${passed} passed`); process.exit(); });
