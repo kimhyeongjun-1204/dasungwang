@@ -271,7 +271,7 @@ var TView = (function () {
     if (!logged) return '<section class="card tv-pred">' + head + '<p class="small muted">조마다 우승할 팀을 하나씩 골라요. 다 맞히면 상품! 로그인하면 예측할 수 있어요. (첫 경기 시작 전까지)</p></section>';
     // 12/16 김형준 "엉"(낸 뒤엔 접기): 냈고 '바꾸기'를 안 눌렀으면 요약만 — 19팀 버튼이 홈을 길게 만들어서
     if (mine && !S.pedit) {
-      return '<section class="card tv-pred">' + head + '<p class="tv-pr-ok">냈어요 ✓ <small class="muted">첫 경기 시작 전까지 바꿀 수 있어요</small></p>' +
+      return '<section class="card tv-pred">' + head + '<p class="tv-pr-ok">냈어요 ✓ <small class="muted">' + esc(TApp.predDeadline(TApp.cur())) + '까지 바꿀 수 있어요</small></p>' +
         gs.map(function (g) {
           var gg = groupById(s, g), ch = gFace(ctx, gg);
           return '<div class="tv-ps" style="--g:' + gColor(s, g) + '">' + (ch ? '<i class="face face-' + ch + '" role="img" aria-label="' + esc(gn(gg)) + '"></i>' : '<span class="tv-ps-g">' + gName(g) + '</span>') + '<b>' + tnH(s, mine[g], pm, true) + '</b>' + tag(mine[g]) + '</div>';
@@ -281,7 +281,7 @@ var TView = (function () {
     var pk = S.pk || (mine ? Object.assign({}, mine) : {});
     var full = gs.every(function (g) { return pk[g]; }), same = mine && gs.every(function (g) { return pk[g] === mine[g]; });
     var out = '<section class="card tv-pred">' + head +
-      '<p class="small muted">조마다 우승할 팀을 하나씩 골라요. 다 맞히면 상품! 첫 경기 시작 전까지 바꿀 수 있어요.</p>' +
+      '<p class="small muted">조마다 우승할 팀을 하나씩 골라요. 다 맞히면 상품! ' + esc(TApp.predDeadline(TApp.cur())) + '까지 바꿀 수 있어요.</p>' +
       (mine ? '<p class="tv-pr-ok">냈어요 ✓</p>' : '') +
       gs.map(function (g) {
         return '<div class="tv-pg" style="--g:' + gColor(s, g) + '"><b class="tv-pg-h">' + faceHtml(ctx, gFace(ctx, groupById(s, g))) + gName(g) + '</b><div class="tv-pg-l">' + teamsIn(s, g).map(function (t) {

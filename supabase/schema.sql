@@ -1455,9 +1455,14 @@ alter table public.t_pred enable row level security;
 revoke all on public.t_pred from anon, authenticated;
 
 -- 마감 = 그 대회 첫 경기 시작(진행 중·끝난 줄이 하나라도). 예약(reserved)은 시작 아님
+-- 12/16 16:20 김형준 "마감을 금요일 17:30으로": 첫 경기 시작이 아니라 대회 날 17:30(KST) (migrations_2026-12-16_pred_deadline.sql)
+create or replace function public.t_pred_deadline(p_tid text) returns timestamptz
+language sql stable security definer set search_path = public as $$
+  select ((t.date::text || ' 17:30')::timestamp at time zone 'Asia/Seoul') from public.tournaments t where t.id = p_tid
+$$;
 create or replace function public.t_pred_closed(p_tid text) returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.t_live l where l.tournament_id = p_tid and l.status in ('playing', 'done'))
+  select coalesce(now() >= public.t_pred_deadline(p_tid), true)
 $$;
 
 -- 예측할 조: 스페셜이 아니고 팀이 둘 이상인 조
@@ -1525,6 +1530,6 @@ begin
   return found;
 end $$;
 
-revoke all on function public.t_pred_closed(text), public.t_pred_groups(jsonb) from public, anon, authenticated;
+revoke all on function public.t_pred_deadline(text), public.t_pred_closed(text), public.t_pred_groups(jsonb) from public, anon, authenticated;
 revoke all on function public.t_pred_submit(uuid, text, jsonb), public.t_pred_mine(uuid, text), public.t_pred_board(text), public.admin_t_pred_delete(uuid, text, text) from public;
 grant execute on function public.t_pred_submit(uuid, text, jsonb), public.t_pred_mine(uuid, text), public.t_pred_board(text), public.admin_t_pred_delete(uuid, text, text) to anon, authenticated;

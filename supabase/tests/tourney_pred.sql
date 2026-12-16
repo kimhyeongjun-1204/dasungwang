@@ -79,9 +79,14 @@ reset role;
 insert into public.t_live (tournament_id, match_id, status, court) values ('t1', 'm2', 'reserved', 4);
 select pg_temp.eq('예약만 있으면 아직 열림', $$select pg_temp.sub('p2', '{"1":"C","2":"E"}')$$, 'true');
 select pg_temp.eq('p2가 바꾸면 옛 조합은 다시 빈 조합', $$select public.t_pred_board('t1')->>'taken'$$, '[{"1": "B", "2": "D"}, {"1": "C", "2": "E"}]');
--- 첫 경기가 시작되면 마감
+-- 12/16 16:20 김형준 "마감을 금요일 17:30으로": 경기 시작과 상관없이 대회 날 17:30(KST)에 마감
+select pg_temp.eq('마감 시각 = 대회 날 17:30 KST', $$select to_char(public.t_pred_deadline('t1') at time zone 'UTC', 'YYYY-MM-DD HH24:MI')$$, '2099-12-18 08:30');
 update public.t_live set status = 'playing' where tournament_id = 't1' and match_id = 'm2';
-select pg_temp.eq('경기 시작 뒤 closed', $$select pg_temp.sub('p1', '{"1":"A","2":"D"}')$$, 'ERR closed');
+select pg_temp.eq('경기가 시작돼도 17:30 전이면 열림', $$select public.t_pred_board('t1')->>'closed'$$, 'false');
+select pg_temp.eq('경기 중에도 바꾸기 됨(마감 전)', $$select pg_temp.sub('p2', '{"1":"C","2":"E"}')$$, 'true');
+-- 대회 날 17:30이 지나면 마감
+update public.tournaments set date = current_date - 1 where id = 't1';
+select pg_temp.eq('17:30 지나면 closed', $$select pg_temp.sub('p1', '{"1":"A","2":"D"}')$$, 'ERR closed');
 select pg_temp.eq('마감 뒤 내 예측 그대로', $$select public.t_pred_mine(pg_temp.t('p1'), 't1')::text$$, '{"1": "B", "2": "D"}');
 select pg_temp.eq('마감 뒤 공개판 closed', $$select public.t_pred_board('t1')->>'closed'$$, 'true');
 select pg_temp.eq('마감 뒤엔 조합 목록 대신 이름 목록', $$select public.t_pred_board('t1')->>'taken'$$, 'null');

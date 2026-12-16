@@ -2333,3 +2333,11 @@ $ node logic.test.js; node deploy.test.js   (테스트 먼저 FAIL 2건 확인 �
 - 같이 고침(#66 회귀): 참가 탭을 빼서 하단 탭이 4개인데 격자는 5칸이라 왼쪽으로 몰려 있었음 → 탭 수만큼 같은 폭(grid-auto-flow: column)
 - 테스트 먼저 FAIL 2(tview 1 · deploy 1) → tview 63 · deploy 91 · 나머지 그대로
 - 가짜 서버: 390·360px 가로 넘침 0, 고르기 → 아래 붙은 '예측 내기' → 접힌 화면 확인, 페이지 오류 0
+## 141. 우승 예측 마감 = 대회 날 17:30 (2026-12-16)
+근거: 김형준 12/16 16:20 "지금 내가 테스트해보느라 예측 기능 닫혔는데 다시 열어주고 그냥 마감을 금요일 17:30으로 설정"
+- 원인: 마감이 '첫 경기 시작'(t_live playing/done이 하나라도 있으면)이라, 대회 전에 점수판을 시험해 보면 예측이 닫힘
+- 서버: t_pred_deadline(tid) = 대회 날 17:30 KST, t_pred_closed = 지금 ≥ 그 시각(대회가 없으면 닫힘). t_pred_submit·t_pred_board는 그대로. supabase/migrations_2026-12-16_pred_deadline.sql (운영 SQL 편집기에서 한 번 돌려야 함)
+- 화면 문구: "첫 경기 시작 전까지" → "12/18(금) 17:30까지 바꿀 수 있어요"(예측 화면 두 곳·낸 뒤 알림)
+- 가짜 서버(tools/mock_tourney.js)도 같은 규칙. MOCK_PRED_CLOSED=1이면 마감
+- 테스트 먼저 FAIL(SQL 3 · tview 1) → SQL 41 ok(로컬 Postgres 16, begin…rollback) · tview 62 · 나머지 그대로. 새 함수는 anon 실행 권한 없음 확인
+- 운영 읽기(16:3x, 공개 키로 읽기만): t_pred_board closed=false·1명 참여, t_live 0행, 대회 상태 live(rev 2) — 시험 경기는 이미 지워져 지금은 열려 있음

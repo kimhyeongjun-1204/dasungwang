@@ -25,7 +25,8 @@ function create(ctx) {
 
   // 우승 예측(12/16) — supabase migrations_2026-12-16_tourney_pred.sql 흉내
   const preds = new Map();   // tid → Map(pid → picks)
-  const predClosed = tid => S.live.some(l => l.tournament_id === tid && (l.status === 'playing' || l.status === 'done'));
+  // 12/16: 마감 = 대회 날 17:30 KST(t_pred_deadline). MOCK_PRED_CLOSED=1이면 마감된 것으로
+  const predClosed = tid => { const t = tour(tid); return process.env.MOCK_PRED_CLOSED === '1' || !t || Date.now() >= Date.parse(t.date + 'T17:30:00+09:00'); };
   const rpc = {
     t_pred_submit: (a, res) => {
       const pid = ctx.memberOf(a.token); if (!pid) return ctx.fail(res, 'unauthorized');
