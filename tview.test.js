@@ -396,6 +396,10 @@ test('homeCard: 12/16 김형준 "뚱뚱배 링크를 빼라" — 앱 홈에 뚱�
   ({ html } = draw('homeCard', { today: '2026-12-18', live: LIVE_MID, ui: { me: 'p01' }, pred: PB }));
   assert.ok(!/tv-hc|data-v="ddb"|아듀 2026 뚱뚱배|D-DAY/.test(html), '대회 카드 없음: ' + html.slice(0, 200));
   assert.ok(/^<button class="ev-card tv-hpred" data-act="t-pred">/.test(html), '예측 상자만');
+  // 12/16 김형준 "다승왕전 디자인 왜 저래 됐니": 예측 상자가 다승왕전 카드와 같은 빨강·파랑이라 쌍둥이처럼 보임 → 뚱뚱배 포스터(밤 보라·금빛 전구)
+  assert.ok(/<span class="tq-lights" aria-hidden="true"><\/span>/.test(html), '금빛 전구 줄');
+  const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_view.css'), 'utf8');
+  assert.ok(/\.ev-card\.tv-hpred \{[^}]*background: radial-gradient\([^}]*var\(--tq-night\)/.test(css), '예측 상자 배경은 뚱뚱배 밤색(다승왕전 빨강·파랑 아님)');
   assert.strictEqual(draw('homeCard', { today: '2026-11-01', pred: PB }).html, '', '대회 기간 전이면 안 보임');
 });
 

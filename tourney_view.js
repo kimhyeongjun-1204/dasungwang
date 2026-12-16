@@ -516,7 +516,7 @@ var TView = (function () {
   function viewHomeCard(ctx, st) {
     var t = TApp.cur();
     if (!t || !TApp.navOn(ctx.today()) || !st.pred) return '';
-    return '<button class="ev-card tv-hpred" data-act="t-pred"><span class="tv-hpred-t">🏆 뚱뚱배 우승 예측</span><span class="tv-hpred-l">' + predLine(st, t.setup, st.live || {}) + '</span><span class="ev-act">예측 보기 <b>›</b></span></button>';   // 12/16 앱 홈 → 예측 화면
+    return '<button class="ev-card tv-hpred" data-act="t-pred"><span class="tq-lights" aria-hidden="true"></span><span class="tv-hpred-t">🏆 뚱뚱배 우승 예측</span><span class="tv-hpred-l">' + predLine(st, t.setup, st.live || {}) + '</span><span class="ev-act">예측 보기 <b>›</b></span></button>';   // 12/16 앱 홈 → 예측 화면
   }
 
   // ================= 등록 =================
