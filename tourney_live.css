@@ -240,7 +240,7 @@ button.tl-row:hover { background: var(--surface-2); }
 .tl-keys button:disabled { opacity: .5; }
 /* 코트 고르기 */
 .tl-tcbtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; width: min(720px, 100%); }
-.tl-tcbtns button { min-height: 140px; border-radius: 20px; border: 2px solid rgb(250 231 168 / .5); background: rgb(255 255 255 / .08); color: var(--tq-gold); font-family: var(--font-tq); font-size: clamp(30px, 5vw, 48px); }
+.tl-tcbtns button { min-height: 140px; padding: 0 8px; white-space: nowrap; word-break: keep-all; border-radius: 20px; border: 2px solid rgb(250 231 168 / .5); background: rgb(255 255 255 / .08); color: var(--tq-gold); font-family: var(--font-tq); font-size: clamp(26px, 3.6vw, 44px); }   /* 12/16: 1024 태블릿에서 "1번코/트"로 끊겨서 한 줄 */
 .tl-tcbtns button:active { background: rgb(255 255 255 / .2); }
 /* 그 코트 다음 경기 */
 .tl-tcourt { justify-content: flex-start; }

@@ -594,4 +594,10 @@ test('t-v-pedit 누르면 펼쳐서 다시 고르기, "취소"(t-v-pedit-no)는 
   assert.strictEqual(V._state.pedit, false, '내면 접힘');
 });
 
+test('디자인 검토(12/16): 대진 리그 표는 가로로 밀 수 있는 틀 안(8팀 소갈비는 폰에서 점수가 겹쳐서), 팀 수를 --n으로', () => {
+  const { html } = draw('bracket', { live: LIVE_MID, ui: { me: 'p99' }, g: '1' });
+  assert.ok(/<div class="tv-mx-w"><table class="tv-mx" style="--n:4" aria-label=/.test(html), String(html.match(/.{0,40}<table class="tv-mx[^>]*>/)));
+  assert.ok(/<\/table><\/div><div class="tv-legend">/.test(html));
+});
+
 console.log(`\n${passed} passed`);

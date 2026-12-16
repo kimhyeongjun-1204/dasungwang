@@ -381,14 +381,14 @@ var TView = (function () {
       '<ol class="tv-teams">' + mx.teams.map(function (id) {
         return '<li' + (id === myId ? ' class="me"' : '') + '><span class="tv-lt">' + letter[id] + '</span><span>' + tnH(s, id, pm) + '</span>' + (id === myId ? ' <span class="chip tv-mine">내 팀</span>' : '') + '</li>';
       }).join('') + '</ol>' +
-      (mx.teams.length > 1 ? '<table class="tv-mx" aria-label="' + esc(gn(g)) + ' 리그 표"><thead><tr><th scope="col" class="tv-mx-c"></th>' + mx.teams.map(function (id) { return '<th scope="col">' + letter[id] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      (mx.teams.length > 1 ? '<div class="tv-mx-w"><table class="tv-mx" style="--n:' + mx.teams.length + '" aria-label="' + esc(gn(g)) + ' 리그 표"><thead><tr><th scope="col" class="tv-mx-c"></th>' + mx.teams.map(function (id) { return '<th scope="col">' + letter[id] + '</th>'; }).join('') + '</tr></thead><tbody>' +
         mx.rows.map(function (r) {
           return '<tr' + (r.team === myId ? ' class="me"' : '') + '><th scope="row">' + letter[r.team] + ' ' + tnH(s, r.team, pm) + '</th>' + r.cells.map(function (cl) {
             if (cl.self) return '<td class="self"></td>';
             var one = cl.items.length === 1 ? ' class="' + cl.items[0].cls + '"' : '';
             return '<td' + one + '>' + cl.items.map(function (it) { return '<span class="num ' + it.cls + '">' + esc(it.txt) + '</span>'; }).join('') + '</td>';
           }).join('') + '</tr>';
-        }).join('') + '</tbody></table><div class="tv-legend"><span><b>21:18</b> 가로 팀 승리</span><span>번호 = 몇 번째 경기</span></div>' : '') +
+        }).join('') + '</tbody></table></div><div class="tv-legend"><span><b>21:18</b> 가로 팀 승리</span><span>번호 = 몇 번째 경기</span></div>' : '') +
       '</section>';
     // 경기 순서
     var ms = leagueList(s, live, gid);

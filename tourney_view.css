@@ -235,3 +235,8 @@ u.tv-meu { text-decoration: underline; text-decoration-thickness: 2px; text-unde
 .tv-pedit { align-self: flex-end; min-height: 44px; }
 .tv-pbtns { display: flex; gap: 8px; }
 .tv-pbtns .tv-psub { flex: 1; }
+/* 12/16 디자인 검토: 8팀(소갈비) 리그 표가 폰에서 점수가 겹쳐서 — 칸 최소 너비를 두고 가로로 밀기, 팀 이름 칸은 왼쪽에 붙어 있음 */
+.tv-mx-w { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 0 4px; }
+.tv-mx-w .tv-mx { min-width: calc(104px + var(--n, 4) * 46px); }
+.tv-mx-w .tv-mx .tv-mx-c { width: 104px; }
+.tv-mx-w .tv-mx tbody th { position: sticky; left: 0; z-index: 1; }
