@@ -214,3 +214,10 @@ button.tv-ct:hover { border-color: var(--tv-plum); }
 .tv-pr-g { font-size: 12px; color: var(--text-2); }
 .tv-pr-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-pr-p { font-weight: 700; } .tv-pr-p.out { color: var(--tq-lose); } .tv-pr-p.in { color: var(--win-text); }
+/* 12/16 조 표시 안 작은 급수 얼굴, 예측 카드 조 제목 색 */
+.face.tv-sdf { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -0.3em; margin-right: 0.2em; }
+.tv-pg-h { display: inline-flex; align-items: center; gap: 6px; color: var(--g, var(--text)); }
+.tv-pg-h .face { width: 22px; height: 22px; }
+.tv-pg .tv-pk[aria-pressed="true"] { border-color: var(--g, var(--tq-plum)); background: color-mix(in srgb, var(--g, #E8B53A) 12%, #fff); }
+.tv-pr-g { display: inline-flex; align-items: center; gap: 4px; color: var(--g, var(--text-2)); font-weight: 700; }
+.tv-pr-g .face { width: 18px; height: 18px; }

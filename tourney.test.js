@@ -858,4 +858,18 @@ test('predRank: 사람마다 전부 맞힐 확률(조별 곱) 높은 순, 같으
   assert.deepStrictEqual(T.predRank(odds, [{ p: 'q', picks: { 1: 'zz', 2: 'c' } }]).map(x => x.prob), [0], '없는 팀 0');
 });
 
+// ===== 12/16 조 급수(김형준 "1조 랍스터 2조 소갈비 3조 닭갈비, 다승왕처럼 아이콘·테두리") =====
+console.log('조 급수 색');
+test('gradeOf: 조 이름에서 급수(긴 것 먼저 — "돼지갈비"를 "갈비"로 착각 안 함), 없으면 null', () => {
+  assert.strictEqual(need('gradeOf')('1시드 랍스터'), '랍스터');
+  assert.strictEqual(T.gradeOf('3시드 돼지갈비'), '돼지갈비');
+  assert.strictEqual(T.gradeOf('닭갈비'), '닭갈비');
+  assert.strictEqual(T.gradeOf('1시드'), null);
+});
+test('groupColor: 다승왕과 같은 급수 색(캐비어·랍스터 빨강 g1, 소갈비·양갈비 초록 g3, 돼지갈비·닭갈비 분홍 g4), 급수 없으면 조 순서', () => {
+  const s = { groups: [{ id: 'a', name: '1시드 랍스터' }, { id: 'b', name: '2시드 소갈비' }, { id: 'c', name: '3시드 닭갈비' }, { id: 'd', name: '양갈비' }, { id: 'e', name: '1시드' }, { id: 'f', name: '돼지갈비' }] };
+  assert.deepStrictEqual(['a', 'b', 'c', 'd', 'e', 'f'].map(g => need('groupColor')(s, g)), ['var(--tq-g1)', 'var(--tq-g3)', 'var(--tq-g4)', 'var(--tq-g3)', 'var(--tq-g1)', 'var(--tq-g4)']);
+  assert.strictEqual(T.groupColor({ groups: [{ id: 'x', name: 'A' }, { id: 'y', name: 'B' }] }, 'y'), 'var(--tq-g2)', '급수 없으면 두 번째 조 g2');
+});
+
 console.log('\n' + passed + ' passed');

@@ -194,13 +194,14 @@ var TView = (function () {
   }
 
   // ================= 그리기 =================
-  function gColor(setup, gid) { var i = (setup.groups || []).map(function (g) { return g.id; }).indexOf(gid); return 'var(--tq-g' + ((i < 0 ? 0 : i % 4) + 1) + ')'; }
+  function gColor(setup, gid) { return (window.Tourney || Tourney).groupColor(setup, gid); }   // 12/16 급수 색(다승왕과 같게)
   function faceHtml(ctx, ch, cls) { return ch ? '<i class="face face-' + ch + (cls ? ' ' + cls : '') + '" aria-hidden="true"></i>' : ''; }
   function gFace(ctx, g) { return groupFace(g && g.name, ctx.gradeCh); }
   function liveDot(st) { return '<span class="tv-rt"><i aria-hidden="true"></i>실시간' + (st.at ? ' · ' + hhmm(st.at) : '') + '</span>'; }
   function seedTag(ctx, setup, gid) {
     var g = groupById(setup, gid) || { name: gid };
-    return '<span class="tv-sd" style="--g:' + gColor(setup, gid) + '">' + ctx.esc(gn(g)) + '</span>';
+    var ch = gFace(ctx, g);   // 12/16 급수 얼굴(다승왕처럼)
+    return '<span class="tv-sd" style="--g:' + gColor(setup, gid) + '">' + (ch ? '<i class="face face-' + ch + ' tv-sdf" aria-hidden="true"></i>' : '') + ctx.esc(gn(g)) + '</span>';
   }
 
   // 시드 고르기 칩 (대진·순위 같이)
@@ -243,7 +244,7 @@ var TView = (function () {
       var odds = TT.predOdds(s, live), all = 1;
       var rows = gs.map(function (g) {
         var p = (odds[g] && odds[g][mine[g]]) || 0; all *= p;
-        return '<div class="tv-pr"><span class="tv-pr-g">' + gName(g) + '</span><b class="tv-pr-t">' + esc(teamName(s, mine[g], pm)) + '</b><span class="num tv-pr-p' + (p === 0 ? ' out' : p === 1 ? ' in' : '') + '">' + pct(p) + '</span></div>';
+        return '<div class="tv-pr" style="--g:' + gColor(s, g) + '"><span class="tv-pr-g">' + faceHtml(ctx, gFace(ctx, groupById(s, g))) + gName(g) + '</span><b class="tv-pr-t">' + esc(teamName(s, mine[g], pm)) + '</b><span class="num tv-pr-p' + (p === 0 ? ' out' : p === 1 ? ' in' : '') + '">' + pct(p) + '</span></div>';
       }).join('');
       return '<section class="card tv-pred done">' + head + '<p class="tv-pr-all">전부 맞힐 확률 약 <b class="num">' + pct(all) + '</b></p>' + rows +
         '<p class="small muted">팀 옆 숫자 = 지금 성적으로 남은 경기를 굴려 본 그 조 우승 확률</p></section>';
@@ -257,7 +258,7 @@ var TView = (function () {
       '<p class="small muted">조마다 우승할 팀을 하나씩 골라요. 다 맞히면 상품! 첫 경기 시작 전까지 바꿀 수 있어요.</p>' +
       (mine ? '<p class="tv-pr-ok">냈어요 ✓</p>' : '') +
       gs.map(function (g) {
-        return '<div class="tv-pg"><b class="tv-pg-h">' + gName(g) + '</b><div class="tv-pg-l">' + teamsIn(s, g).map(function (t) {
+        return '<div class="tv-pg" style="--g:' + gColor(s, g) + '"><b class="tv-pg-h">' + faceHtml(ctx, gFace(ctx, groupById(s, g))) + gName(g) + '</b><div class="tv-pg-l">' + teamsIn(s, g).map(function (t) {
           var n = (counts[g] && counts[g][t.id]) || 0;
           return '<button type="button" class="tv-pk" data-act="t-v-pk" data-g="' + esc(g) + '" data-t="' + esc(t.id) + '" aria-pressed="' + (pk[g] === t.id) + '">' + esc(teamName(s, t.id, pm)) +
             (n ? '<small class="num">' + n + '명</small>' : '') + '</button>';

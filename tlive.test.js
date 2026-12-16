@@ -883,7 +883,7 @@ test('빔(12/16): 위 제목 줄(대회 이름·리본·실시간·날짜) 없�
   assert.ok(!/12\/18 · 풍덕초/.test(html), '날짜·장소 줄 없음');
 });
 
-test('빔(12/16 크게): 코트 칸 팀 이름은 한 사람씩 두 줄(3+3글자 이름이 안 잘리게), "진행 중"은 점만(글자는 화면 읽기용)', () => {
+test('빔(12/16 크게): 코트 칸 팀 이름은 한 사람씩 두 줄(3+3글자 이름이 안 잘리게), 오른쪽 끝은 "N번째"(진행 중은 화면 읽기용)', () => {
   const c = open({ ui: { me: null } });
   const html = TL.views.tv(c, TA.st);
   const court1 = (html.match(/<div class="tlv-court[^"]*"[\s\S]*?<div class="tlv-nx/) || [''])[0];
@@ -891,7 +891,27 @@ test('빔(12/16 크게): 코트 칸 팀 이름은 한 사람씩 두 줄(3+3글�
   assert.strictEqual(names.length, 2, court1);
   assert.ok(names.every(n => (n.match(/<span class="tlv-p">/g) || []).length === 2), '한 팀 두 줄: ' + names.join(' | '));
   assert.ok(court1.includes('<span class="tlv-p">' + PM.p1.name + '</span>'), '사람 이름 그대로');
-  assert.ok(/<span class="tlv-on"[^>]*><i><\/i><span class="tq-sr">진행 중<\/span><\/span>/.test(court1), '점 + 화면 읽기용 글자');
+  // 12/16 급수 얼굴을 넣으니 'N번째'가 잘려서: 머리는 코트·얼굴·조 이름, 오른쪽 끝에 'N번째'(진행 중은 화면 읽기용)
+  assert.ok(/<span class="tlv-cg">[^<·]*<\/span><span class="tlv-on num">1번째<span class="tq-sr"> 진행 중<\/span><\/span>/.test(court1), court1.slice(0, 400));
+});
+
+test('빔(12/16 급수): 조 이름에 급수가 있으면 코트 칸·순위표에 얼굴, 테두리 색은 급수 색(소갈비 초록 g3)', () => {
+  const c = open({ ui: { me: null } }); c.gradeCh = { '랍스터': 'lb', '소갈비': 'bf', '닭갈비': 'ck' };
+  const t = TA.st.list[0]; t.setup.groups[0].name = '1시드 랍스터'; t.setup.groups[1].name = '2시드 소갈비';
+  const html = TL.views.tv(c, TA.st);
+  assert.ok(/class="tlv-court[^"]*" style="--gc:var\(--tq-g1\)"[\s\S]*?face-lb/.test(html), '1코트 랍스터 빨강 + 얼굴');
+  assert.ok(/class="tlv-st" style="--gc:var\(--tq-g3\)"><div class="tlv-sth"><i class="face face-bf"/.test(html), '소갈비 순위표 초록 + 얼굴');
+  assert.ok(/<b>소갈비<\/b>/.test(html), '이름은 급수만(12/2 규칙)');
+});
+
+test('급수 얼굴(12/16 "전반적으로"): 경기 진행 순서·당겨오기·전자 점수판·심판 화면 조 이름 앞에 작은 얼굴', () => {
+  const c = open({ ui: { op: true }, token: 'op' }); c.gradeCh = { '랍스터': 'lb', '소갈비': 'bf' };
+  const t = TA.st.list[0]; t.setup.groups[0].name = '1시드 랍스터'; t.setup.groups[1].name = '2시드 소갈비';
+  const prog = TL.views.progress(c, TA.st);
+  assert.ok(/<small class="muted"><i class="face face-(lb|bf) tl-gf" aria-hidden="true"><\/i>(랍스터|소갈비) /.test(prog), '코트 순서 줄');
+  const h0 = global.location.hash; global.location.hash = '#board/1';
+  let board; try { board = TL.views.board(c, TA.st); } finally { global.location.hash = h0; }
+  assert.ok(/tl-btag">1코트 · <i class="face face-lb tl-gf"/.test(board), '전자 점수판 머리: ' + board.slice(0, 200));
 });
 
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });

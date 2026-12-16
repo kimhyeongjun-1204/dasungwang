@@ -222,9 +222,9 @@ function create(ctx) {
   function seed1214() {
     const FAKE = '가람 나래 다온 라온 마루 바다 사랑 아라 자람 차오 카이 타래 파랑 하늘 한결 그루 노을 두리 마음 별하 새봄 솔빛 아름 여울 은솔 조아 지음 초롱 푸름 해솔 가온 누리 단비 미르 보라 슬기 온새 이든'.split(' ');
     const setup = { groups: [
-      { id: '1', name: '1시드', format: 'league2', target: 21, poTarget: 21, handicap: 0, court: 2 },
-      { id: '2', name: '2시드', format: 'league', target: 21, poTarget: 21, handicap: 0, court: 3, courts: [3, 4], kindH: { MW: 0, MX: 0, XW: 3 } },
-      { id: '3', name: '3시드', format: 'league', target: 25, poTarget: 21, handicap: 0, court: 1 }], entrants: [], teams: [], matches: [] };
+      { id: '1', name: '1시드 랍스터', format: 'league2', target: 21, poTarget: 21, handicap: 0, court: 2 },
+      { id: '2', name: '2시드 소갈비', format: 'league', target: 21, poTarget: 21, handicap: 0, court: 3, courts: [3, 4], kindH: { MW: 0, MX: 0, XW: 3 } },
+      { id: '3', name: '3시드 닭갈비', format: 'league', target: 25, poTarget: 21, handicap: 0, court: 1 }], entrants: [], teams: [], matches: [] };
     let k = 0;
     const SUR = '김이박최정강조윤장임한오서신권황';   // 실제 이름 길이(3글자)처럼 — 모두 가짜
     const ent = () => { const id = 'e' + (++k); setup.entrants.push({ id, player_id: null, guest: SUR[(k - 1) % SUR.length] + FAKE[(k - 1) % FAKE.length], arrive: null }); return id; };

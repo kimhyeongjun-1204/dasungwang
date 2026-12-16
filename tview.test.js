@@ -522,4 +522,17 @@ test('홈 마감 뒤: 내 예측 팀마다 우승 확률, "전부 맞힐 확률 
   assert.ok(/예측 마감 · 2명 참여/.test(html));
 });
 
+test('홈 예측 카드(12/16 급수): 조 제목에 급수 얼굴과 급수 색', () => {
+  const { html } = draw('home', { live: {}, ui: { me: 'p99' }, pred: OPEN(), pk: {} });
+  const card = (html.match(/tv-pred[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(/<div class="tv-pg" style="--g:var\(--tq-g1\)"><b class="tv-pg-h"><i class="face face-lb"/.test(card), card.slice(0, 600));
+  assert.ok(/<div class="tv-pg" style="--g:var\(--tq-g3\)"><b class="tv-pg-h"><i class="face face-bf"/.test(card), '소갈비 초록');
+});
+
+test('홈(12/16 급수): 실시간 코트·내 경기의 조 표시에 작은 얼굴, 색은 급수 색', () => {
+  const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p01' } });
+  assert.ok(/<span class="tv-sd" style="--g:var\(--tq-g1\)"><i class="face face-lb tv-sdf" aria-hidden="true"><\/i>랍스터<\/span>/.test(html), String(html.match(/<span class="tv-sd[^]{0,120}/)));
+  assert.ok(/<span class="tv-sd" style="--g:var\(--tq-g3\)"><i class="face face-bf tv-sdf"/.test(html), '소갈비 초록');
+});
+
 console.log(`\n${passed} passed`);

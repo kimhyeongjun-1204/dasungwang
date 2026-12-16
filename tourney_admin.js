@@ -26,7 +26,7 @@ var TAdmin = (function () {
   }
   // 12/14 돼장 대진(밴드 공지 + 카톡): 1시드 2바퀴 21점 2코트 / 2시드 1바퀴 21점 / 3시드 1바퀴 25점 1코트, 코트 고정, 스페셜·플옵 없음
   // 12/16 돼장 카톡: 박복균·황용담(남복) 핸디 삭제 → 혼복 vs 여복 3만 남음, 2시드는 3·4코트 같이 씀
-  var DEF_1218 = [['1시드', 'league2', 21, 2, null], ['2시드', 'league', 21, [3, 4], { MW: 0, MX: 0, XW: 3 }], ['3시드', 'league', 25, 1, null]];
+  var DEF_1218 = [['1시드 랍스터', 'league2', 21, 2, null], ['2시드 소갈비', 'league', 21, [3, 4], { MW: 0, MX: 0, XW: 3 }], ['3시드 닭갈비', 'league', 25, 1, null]];   // 12/16 김형준: 1조 랍스터 2조 소갈비 3조 닭갈비(얼굴·급수 색)
   function newTour() {
     var courts = [1, 2, 3, 4], groups = DEF_1218.map(function (d, i) {
       var cs = [].concat(d[3]), g = { id: String(i + 1), name: d[0], format: d[1], target: d[2], poTarget: 21, handicap: 0, court: cs[0] };
@@ -421,7 +421,7 @@ var TAdmin = (function () {
     var cnt = [1, 2, 3, 4, 5, 6].map(function (n) { return '<button type="button" data-act="t-a-gcount" data-v="' + n + '" aria-pressed="' + (s.groups.length === n) + '"' + (L ? ' disabled' : '') + '>' + n + '개</button>'; }).join('');
     return lockNote(lock) + '<div class="f"><span>조 수</span><div class="ta-seg" role="group">' + cnt + '</div></div>' + s.groups.map(function (g, i) {
       var a = 'data-g="' + esc(g.id) + '"';
-      return '<div class="ta-g" style="--gc: var(--tq-g' + (i + 1) + ')">' +
+      return '<div class="ta-g" style="--gc: ' + TN().groupColor(s, g.id) + '">' +
         '<label class="f">' + (i + 1) + '번째 조 이름<input type="text" id="ta-gname-' + esc(g.id) + '" value="' + esc(g.name) + '" maxlength="20" placeholder="예) ' + esc(DEF_NAMES[i] || '랍스터') + '" autocomplete="off"></label>' +
         '<div class="f"><span>방식</span>' + seg(FORMATS, g.format, a + ' data-k="format"', L) + '</div>' +
         '<div class="ta-2"><div class="f"><span>목표 점수</span>' + seg([[21, '21점'], [25, '25점']], g.target, a + ' data-k="target"', L) + '</div>' +
@@ -441,7 +441,7 @@ var TAdmin = (function () {
     var esc = ctx.esc, s = A.t.setup, pm = pmOf(ctx);
     if (!s.groups.some(function (g) { return g.id === A.gsel; })) A.gsel = s.groups[0] ? s.groups[0].id : '1';
     var tabs = '<div class="ta-gtabs" role="tablist">' + s.groups.map(function (g, i) {
-      return '<button role="tab" data-act="t-a-gsel" data-v="' + esc(g.id) + '" aria-selected="' + (g.id === A.gsel) + '" style="--gc: var(--tq-g' + (i + 1) + ')"><b>' + esc(g.name || g.id + '조') + '</b><span class="num">' + teamsIn(s, g.id).length + '팀</span></button>';
+      return '<button role="tab" data-act="t-a-gsel" data-v="' + esc(g.id) + '" aria-selected="' + (g.id === A.gsel) + '" style="--gc: ' + TN().groupColor(s, g.id) + '"><b>' + esc(g.name || g.id + '조') + '</b><span class="num">' + teamsIn(s, g.id).length + '팀</span></button>';
     }).join('') + '</div>';
     var ts = teamsIn(s, A.gsel), free = freeEntrants(s);
     var list = ts.length ? '<ol class="ta-teams">' + ts.map(function (t) {
@@ -475,7 +475,7 @@ var TAdmin = (function () {
     // 시드마다 리그 크기 안내 (5팀이면 라운드마다 한 팀 쉬는 게 정상)
     var infos = s.groups.map(function (g) { return { g: g, x: groupInfo(s, g.id) }; }).filter(function (o) { return o.x.matches; });
     if (infos.length) out += '<div class="ta-info"><span>총 <b class="num">' + infos.reduce(function (a, o) { return a + o.x.matches; }, 0) + '</b>경기 · 코트 <span class="num">' + A.t.courts.length + '</span>면</span><ul>' + infos.map(function (o) {
-      return '<li style="--gc: var(--tq-g' + (gIdx(s, o.g.id) + 1) + ')"><b>' + esc(o.g.name) + '</b> <span class="num">' + o.x.teams + '</span>팀 · <span class="num">' + o.x.matches + '</span>경기 · 팀당 <b class="num">' + o.x.perTeam + '</b>경기' +
+      return '<li style="--gc: ' + TN().groupColor(s, o.g.id) + '"><b>' + esc(o.g.name) + '</b> <span class="num">' + o.x.teams + '</span>팀 · <span class="num">' + o.x.matches + '</span>경기 · 팀당 <b class="num">' + o.x.perTeam + '</b>경기' +
         (o.x.rest ? '<span class="small muted"> · 라운드마다 한 팀 쉬어요</span>' : '') + '</li>';
     }).join('') + '</ul></div>';
     if (lock.length) out += '<p class="ta-lock">진행 중이거나 끝난 경기가 있어 대진을 다시 만들 수 없어요. (' + lock.length + '경기, 서버도 막아요)</p>';
@@ -485,7 +485,7 @@ var TAdmin = (function () {
       var ms = s.matches.filter(function (m) { return m.group === g.id; }).sort(function (x, y) { return (x.no || 0) - (y.no || 0); });
       var tm = {}; s.teams.forEach(function (t) { tm[t.id] = t; });
       var open = A.showM[g.id];
-      return '<div class="ta-mg" style="--gc: var(--tq-g' + (i + 1) + ')"><button type="button" class="ta-mg-h" data-act="t-a-showm" data-v="' + esc(g.id) + '" aria-expanded="' + !!open + '"><b>' + esc(g.name) + '</b><span class="small muted"><span class="num">' + ms.length + '</span>경기 · ' + TN().gCourts(g).join('·') + '코트</span><span class="ta-more">' + (open ? '접기' : '보기') + '</span></button>' +
+      return '<div class="ta-mg" style="--gc: ' + TN().groupColor(s, g.id) + '"><button type="button" class="ta-mg-h" data-act="t-a-showm" data-v="' + esc(g.id) + '" aria-expanded="' + !!open + '"><b>' + esc(g.name) + '</b><span class="small muted"><span class="num">' + ms.length + '</span>경기 · ' + TN().gCourts(g).join('·') + '코트</span><span class="ta-more">' + (open ? '접기' : '보기') + '</span></button>' +
         (open ? '<ol class="ta-ms">' + ms.map(function (m) {
           return '<li><span class="ta-mno num">' + esc(poName(m)) + '</span><span>' + esc(teamName(tm[m.a], s, pm)) + ' <i class="ta-vs">vs</i> ' + esc(teamName(tm[m.b], s, pm)) +
             (m.start_a || m.start_b ? ' <small class="ta-st num">' + (m.start_a || 0) + ':' + (m.start_b || 0) + ' 시작</small>' : '') + '</span></li>';
@@ -577,7 +577,7 @@ var TAdmin = (function () {
         }).join('') + '</select>';
       };
       var num = function (side) { return '<input type="number" id="ta-sst-' + side + '-' + esc(m.id) + '" value="' + (m['start_' + side] || 0) + '" min="0" max="20" inputmode="numeric" aria-label="' + esc(poName(m)) + ' ' + (side === 'a' ? '왼쪽' : '오른쪽') + ' 시작 점수">'; };
-      return '<div class="ta-slot" style="--gc: var(--tq-g' + (gIdx(s, m.group) + 1) + ')"><span class="ta-mno">' + esc(gName(s, m.group)) + ' ' + esc(poName(m)) + '</span>' +
+      return '<div class="ta-slot" style="--gc: ' + TN().groupColor(s, m.group) + '"><span class="ta-mno">' + esc(gName(s, m.group)) + ' ' + esc(poName(m)) + '</span>' +
         '<span class="ta-slot-r">' + sel('a') + num('a') + '<i class="ta-vs">vs</i>' + num('b') + sel('b') + '</span></div>';
     }).join('') + (A.slotErr ? '<p class="ta-warn-t small" role="alert">' + esc(A.slotErr) + '</p>' : '') +
       '<button class="btn sm" data-act="t-a-save"' + (A.busy ? ' disabled' : '') + '>고친 칸 저장</button></div>';
@@ -594,7 +594,7 @@ var TAdmin = (function () {
     var body = s.groups.filter(function (g) { return needOf[g.id] || po.indexOf(g) >= 0; }).map(function (g) {
       var lg = s.matches.filter(function (m) { return m.group === g.id && !isPoM(m); });
       var dn = lg.filter(function (m) { return live[m.id] && live[m.id].status === 'done'; }).length;
-      return '<div class="ta-po" style="--gc: var(--tq-g' + (gIdx(s, g.id) + 1) + ')"><b>' + esc(g.name) + '</b> <span class="small muted">리그 <span class="num">' + dn + '/' + lg.length + '</span> 끝</span>' +
+      return '<div class="ta-po" style="--gc: ' + TN().groupColor(s, g.id) + '"><b>' + esc(g.name) + '</b> <span class="small muted">리그 <span class="num">' + dn + '/' + lg.length + '</span> 끝</span>' +
         (needOf[g.id] ? vLots(ctx, needOf[g.id], tm) : '') + '</div>';
     }).join('');
     if (po.length) {

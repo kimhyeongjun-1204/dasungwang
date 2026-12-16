@@ -80,7 +80,7 @@ test('tourId·newTour: 기본값 송년 뚠뚠배 · 2026-12-18 · 풍덕초 · 
   assert.deepStrictEqual([t.id, t.name, t.date, t.venue, t.courts, t.status, t.rev], ['ddb20261218', '송년 뚠뚠배', '2026-12-18', '풍덕초', [1, 2, 3, 4], 'draft', 0]);
   assert.deepStrictEqual(Object.keys(t.setup).sort(), ['entrants', 'groups', 'matches', 'teams']);
   // 12/14 밴드 공지 + 카톡: 1시드 2바퀴 21점 2코트 / 2시드 1바퀴 21점 3코트(남복·여복·혼복 핸디) / 3시드 1바퀴 25점 1코트
-  assert.deepStrictEqual(t.setup.groups.map(g => [g.name, g.format, g.target, g.court]), [['1시드', 'league2', 21, 2], ['2시드', 'league', 21, 3], ['3시드', 'league', 25, 1]]);
+  assert.deepStrictEqual(t.setup.groups.map(g => [g.name, g.format, g.target, g.court]), [['1시드 랍스터', 'league2', 21, 2], ['2시드 소갈비', 'league', 21, 3], ['3시드 닭갈비', 'league', 25, 1]], '12/16 김형준: 1조 랍스터 2조 소갈비 3조 닭갈비');
   assert.deepStrictEqual(t.setup.groups[1].kindH, { MW: 0, MX: 0, XW: 3 }, '12/16 돼장: 박복균·황용담(남복) 핸디 삭제');
   assert.deepStrictEqual(t.setup.groups[1].courts, [3, 4], '12/16 돼장: 2시드 3·4코트');
   assert.deepStrictEqual(t.setup.groups.map(g => g.id), ['1', '2', '3']);
@@ -467,8 +467,8 @@ test("12/2 김형준: 관리 화면(새 대회 조 단계)에도 '시드'라는 
   const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
   const A = TA._A(); A.done = { 1: true, 2: true }; A.t.setup.entrants = SETUP().entrants;
   const html = TA.render(c, T.st);
-  assert.ok(/id="ta-gname-1"[^>]*value="1시드"/.test(html), '조 이름 칸(12/14 돼장 공지대로 기본 이름이 1시드)');
-  const noNames = html.replace(/value="[123]시드"/g, '').replace(/>[123]시드</g, '><');
+  assert.ok(/id="ta-gname-1"[^>]*value="1시드 랍스터"/.test(html), '조 이름 칸(12/14 돼장 공지 1시드 + 12/16 김형준 랍스터)');
+  const noNames = html.replace(/value="[123]시드[^"]*"/g, '').replace(/>[123]시드[^<]*</g, '><');
   assert.ok(!/시드/.test(noNames), '조 이름(데이터) 말고 앱 글자엔 시드 없음: ' + (noNames.match(/.{0,40}시드.{0,20}/) || [''])[0]);
 });
 test('조 화면: 플레이오프 핸디 칸은 플레이오프 방식일 때만(12/14 기본 대진은 셋 다 리그라 없음), 바꾸면 +3', () => {
@@ -825,6 +825,14 @@ test('화면: 조 단계 "같이 쓰는 코트" 버튼(2시드 3·4코트), 기�
   const hit = html.match(/data-g="2" data-k="court2"[^>]*>/g) || [];
   assert.ok(/data-act="t-a-g" data-g="2" data-k="court2" data-v="4" aria-pressed="true"/.test(html), '2시드 4코트 켜짐: ' + hit.join(' | '));
   assert.ok(/data-act="t-a-g" data-g="2" data-k="court2" data-v="3"[^>]*disabled/.test(html), '기본 코트 버튼은 못 끔');
+});
+
+test('관리 화면 조 색은 급수 색(소갈비 초록 g3, 닭갈비 분홍 g4)', () => {
+  const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
+  const A = TA._A(); A.done = { 1: true, 2: true }; A.t.setup.entrants = SETUP().entrants;
+  const html = TA.render(c, T.st);
+  assert.ok(/class="ta-g" style="--gc: var\(--tq-g3\)"[\s\S]*?id="ta-gname-2"/.test(html), '2번째 조(소갈비) 초록');
+  assert.ok(/class="ta-g" style="--gc: var\(--tq-g4\)"[\s\S]*?id="ta-gname-3"/.test(html), '3번째 조(닭갈비) 분홍');
 });
 
 Promise.all(pending).then(() => { console.log(`\n${passed} passed`); process.exit(); });

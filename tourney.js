@@ -641,8 +641,19 @@ var Tourney = (function () {
     }).sort(function (a, b) { return b.prob - a.prob || (a.p < b.p ? -1 : a.p > b.p ? 1 : 0); });
   }
 
+
+  // ===== 12/16 조 급수 색(김형준 "1조 랍스터 2조 소갈비 3조 닭갈비, 다승왕처럼 아이콘·테두리") =====
+  // 다승왕과 같은 색: 캐비어·랍스터 빨강(g1) · 소갈비·양갈비 초록(g3) · 돼지갈비·닭갈비 분홍(g4). 급수 없는 조는 조 순서(g1~g4)
+  var GRADES = ['돼지갈비', '캐비어', '랍스터', '소갈비', '양갈비', '닭갈비'];   // 긴 것 먼저
+  var GRADE_G = { '캐비어': 1, '랍스터': 1, '소갈비': 3, '양갈비': 3, '돼지갈비': 4, '닭갈비': 4 };
+  function gradeOf(name) { for (var i = 0; i < GRADES.length; i++) if (String(name || '').indexOf(GRADES[i]) >= 0) return GRADES[i]; return null; }
+  function groupColor(setup, gid) {
+    var gs = (setup && setup.groups) || [], i = gs.map(function (g) { return g.id; }).indexOf(gid), k = i >= 0 ? gradeOf(gs[i].name) : null;
+    return 'var(--tq-g' + (k ? GRADE_G[k] : (i < 0 ? 0 : i % 4) + 1) + ')';
+  }
+
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
     groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts,
-    predGroups: predGroups, maskName: maskName, leagueDone: leagueDone, champOdds: champOdds, predOdds: predOdds, predRank: predRank };
+    predGroups: predGroups, maskName: maskName, leagueDone: leagueDone, champOdds: champOdds, predOdds: predOdds, predRank: predRank, gradeOf: gradeOf, groupColor: groupColor };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;
