@@ -434,4 +434,19 @@ test('12/16 김형준 "통일": 화면 이름은 뚱뚱배(LABEL·예측 화면 
     assert.ok(!/뚠뚠배/.test(fs.readFileSync(path.join(__dirname, f), 'utf8')), f + '에 뚠뚠배');
 });
 
+test('12/16 앱 맨 위 오른쪽 이름: 예측 화면이면 "🏆 우승 예측", 나머지 뚱뚱배 화면은 "🏆 뚱뚱배"', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  assert.ok(/ddb: TApp\.st\.view === 'pred' \? '🏆 우승 예측' : '🏆 ' \+ TApp\.LABEL/.test(src), String(src.match(/ddb: [^}]*/)));
+});
+
+test('12/16 t-pred·t-admin: 앱이 준 tabTo로 탭을 바꿈(뒤로 가기 기록이 남아 폰 뒤로 가기가 앱 홈으로), 없으면 ui.tab만', async () => {
+  const T = need(); reset(T);
+  const c = fakeCtx({ list: [TOUR('a', '2026-12-18')], ui: { tab: 'home' } }); const got = []; c.tabTo = v => { got.push(v); c.ui.tab = v; };
+  T.init(c); await T.load(); global.window.scrollTo = () => { };
+  T.onAct('t-pred', { getAttribute: () => null }, {});
+  assert.deepStrictEqual(got, ['ddb']); assert.strictEqual(T.st.view, 'pred');
+  const src = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  assert.ok(/tabTo: function \(v\) \{ if \(v !== 'home' && ui\.tab === 'home'\) navPush\('tab'\); ui\.tab = v; LS\.set\(KEY\.tab, v\); \}/.test(src), 'app.js ctx.tabTo = 탭 버튼과 같은 기록');
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed`); process.exit(); });

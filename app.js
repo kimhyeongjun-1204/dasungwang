@@ -2003,7 +2003,7 @@
     // 뚱뚱배 빔프로젝터(#tv)·전자 점수판(#board/코트): 로그인 없이 공개 데이터만, 화면 전체
     if (TApp.standalone()) { app.innerHTML = TApp.standalonePage() + (ui.toast ? '<div class="toast" role="status">' + esc(ui.toast) + '</div>' : ''); return; }
     var main = member.ok ? mainView() : viewLogin();
-    var top = !member.ok ? '' : DSW_TABS.indexOf(ui.tab) >= 0 ? header() : clubBar({ home: '', records: '🏆 기록 보관소', signup: '🏸 운동 참가 신청', my: '🙂 내 정보', ddb: '🏆 ' + TApp.LABEL }[ui.tab] || '');
+    var top = !member.ok ? '' : DSW_TABS.indexOf(ui.tab) >= 0 ? header() : clubBar({ home: '', records: '🏆 기록 보관소', signup: '🏸 운동 참가 신청', my: '🙂 내 정보', ddb: TApp.st.view === 'pred' ? '🏆 우승 예측' : '🏆 ' + TApp.LABEL }[ui.tab] || '');   // 12/16 예측 화면은 '우승 예측'
     var html = top + '<main>' + saveBar() + main + '</main>' + (member.ok ? bottomNav() : '');
     if (dirty() || ui.busy && ui.busy.indexOf('편성') !== 0) {
       html += '<div class="savebar" role="region" aria-label="저장"><div class="in"><span>' + esc(ui.busy || '저장 안 된 변경이 있어요') + '</span>' +
@@ -2444,6 +2444,7 @@
     saved = state; work = clone(saved);
     // 뚱뚱배 화면 파일이 쓰는 app.js 안쪽 (tourney_app.js)
     TApp.init({ ui: ui, remote: function () { return remote; }, token: function () { return token; }, member: function () { return member; },
+      tabTo: function (v) { if (v !== 'home' && ui.tab === 'home') navPush('tab'); ui.tab = v; LS.set(KEY.tab, v); },   // 12/16 예측 박스 → 폰 뒤로 가기가 앱 홈으로
       render: render, toast: toast, adminExpired: adminExpired, esc: esc, md: md, pm: pm, today: todayKST, ls: LS, gradeCh: GRADE_CH });
     TApp.load();
     window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });

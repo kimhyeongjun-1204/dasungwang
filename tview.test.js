@@ -389,19 +389,18 @@ test('standings: 추첨 필요 표시 / 리그 끝 1~3위 확정 / league_po 최
 });
 
 console.log('화면: 홈 카드');
-test('homeCard: 대회 기간(navOn)만, D-day, 대회 이름, 누르면 tab ddb', () => {
+test('homeCard: 12/16 김형준 "뚱뚱배 링크를 빼라" — 앱 홈에 뚱뚱배 대회 카드 없음(하단 뚱뚱배 탭으로), 예측 상자만', () => {
+  const PB = { closed: false, n: 0, counts: {}, list: null };   // OPEN은 아래에서 정의돼서 여기선 따로
   let { html } = draw('homeCard', { today: '2026-12-01', ui: { me: 'p01' } });
-  assert.ok(/data-act="tab" data-v="ddb"/.test(html));
-  assert.ok(html.includes('D-17'));
-  assert.ok(html.includes('아듀 2026 뚱뚱배'));
-  assert.ok(html.includes('<u class="tv-meu">김하나</u>·이두리'), '내 팀(12/16 내 이름 밑줄)');
-  assert.ok(!html.includes('진행 중'), '당일 아니면 진행 수 없음');
-  html = draw('homeCard', { today: '2026-11-01' }).html;
-  assert.strictEqual(html, '', '30일보다 전이면 안 보임');
-  html = draw('homeCard', { today: '2026-12-18', live: LIVE_MID, ui: { me: 'p99' } }).html;
-  assert.ok(html.includes('D-DAY · 오늘'));
-  assert.ok(html.includes('지금 2경기 진행 중'));
-  assert.ok(!html.includes('내 팀'), '참가자 아니면 내 팀 없음');
+  assert.strictEqual(html, '', '예측판 없으면 아무것도 없음');
+  ({ html } = draw('homeCard', { today: '2026-12-18', live: LIVE_MID, ui: { me: 'p01' }, pred: PB }));
+  assert.ok(!/tv-hc|data-v="ddb"|아듀 2026 뚱뚱배|D-DAY/.test(html), '대회 카드 없음: ' + html.slice(0, 200));
+  assert.ok(/^<button class="ev-card tv-hpred" data-act="t-pred">/.test(html), '예측 상자만');
+  // 12/16 김형준 "다승왕전 디자인 왜 저래 됐니": 예측 상자가 다승왕전 카드와 같은 빨강·파랑이라 쌍둥이처럼 보임 → 뚱뚱배 포스터(밤 보라·금빛 전구)
+  assert.ok(/<span class="tq-lights" aria-hidden="true"><\/span>/.test(html), '금빛 전구 줄');
+  const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_view.css'), 'utf8');
+  assert.ok(/\.ev-card\.tv-hpred \{[^}]*background: radial-gradient\([^}]*var\(--tq-night\)/.test(css), '예측 상자 배경은 뚱뚱배 밤색(다승왕전 빨강·파랑 아님)');
+  assert.strictEqual(draw('homeCard', { today: '2026-11-01', pred: PB }).html, '', '대회 기간 전이면 안 보임');
 });
 
 console.log('동작');
@@ -627,14 +626,14 @@ test('12/16 대회 홈엔 예측 카드 대신 작은 상자(누르면 예측 �
   ({ html } = draw('home', { live: LEAGUE1, ui: { me: 'p99' }, pred: { closed: true, n: 2, counts: {}, list: [] }, predMine: { 1: '1t1', 2: '2t1', 3: '3t1' } }));
   assert.ok(/3개 중 <b[^>]*>1<\/b>개 맞는 중/.test(html.match(/tv-pbox[\s\S]*?<\/button>/)[0]));
 });
-test('12/16 예측 화면(pred): 탭줄 없이 예측만, 맨 위 "‹ 뚱뚱배" 돌아가기', () => {
+test('12/16 예측 화면(pred): 탭줄 없이 예측만, 뚱뚱배로 가는 링크 없음', () => {
   const { html } = draw('pred', { live: {}, ui: { me: 'p99' }, pred: OPEN(1) });
   assert.ok(!/class="tabs tq-tabs"/.test(html), '탭줄 없음');
-  assert.ok(/data-act="t-go" data-v="home"[^>]*>‹ 뚱뚱배/.test(html), '돌아가기');
+  assert.ok(!/‹ 뚱뚱배/.test(html), '12/16 "뚱뚱배 탭은 없애줘": 뚱뚱배로 가는 링크 없음(돌아가기는 맨 위 ‹ 라켓뚱보단)');
   assert.ok(/class="card tv-pred/.test(html) && /data-act="t-v-pk"/.test(html));
   assert.ok(!/<h2>실시간<\/h2>/.test(html), '다른 카드 없음');
 });
-test('12/16 앱 홈 대회 카드 아래 "뚱뚱배 우승 예측" 상자(t-pred), 예측판이 없으면 없음', () => {
+test('12/16 앱 홈 "뚱뚱배 우승 예측" 상자(t-pred), 예측판이 없으면 없음', () => {
   let { html } = draw('homeCard', { today: '2026-12-16', ui: { me: 'p99' }, pred: OPEN(4) });
   assert.ok(/<button class="ev-card tv-hpred" data-act="t-pred">/.test(html), html.slice(-400));
   assert.ok(/우승 예측/.test(html) && !/명 참여/.test(html));

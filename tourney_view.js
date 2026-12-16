@@ -511,22 +511,12 @@ var TView = (function () {
     return out;
   }
 
-  // ---- 클럽 홈 맨 위 카드 ----
+  // ---- 클럽 홈 맨 위: 우승 예측 상자만 ----
+  // 12/16 김형준 "링크(상자)에 뚱뚱배·우승 예측·다승왕 중 뚱뚱배 링크를 빼라": 대회 카드는 없앰, 대회는 하단 뚱뚱배 탭으로
   function viewHomeCard(ctx, st) {
     var t = TApp.cur();
-    if (!t || !TApp.navOn(ctx.today())) return '';
-    var esc = ctx.esc, pm = ctx.pm(), s = t.setup, n = dday(ctx.today(), t.date);
-    var mine = teamOf(s, TApp.me());
-    var playing = (s.matches || []).filter(function (m) { return mState(m, st.live || {}).kind === 'playing'; }).length;
-    return '<button class="ev-card tv-hc" data-act="tab" data-v="ddb" aria-label="' + esc(t.name) + ' 보기">' +
-      '<span class="tq-lights" aria-hidden="true"></span>' +
-      '<span class="tv-hc-top"><span class="tv-hc-dd' + (n === 0 ? ' today' : '') + '">' + esc(ddayLabel(n)) + '</span><span class="tv-hc-rib">' + esc(TApp.LABEL) + '</span></span>' +
-      '<span class="tv-hc-title">' + esc(t.name) + '</span>' +
-      '<span class="tv-hc-sub">' + esc(dateLabel(t.date)) + ' ' + START + (t.venue ? ' · ' + esc(t.venue) : '') + '</span>' +
-      (mine ? '<span class="tv-hc-me">내 팀 <b>' + tnH(s, mine.id, pm) + '</b> · ' + esc(gn(groupById(s, mine.group))) + '</span>' : '') +
-      (n === 0 && playing ? '<span class="tv-hc-live"><i aria-hidden="true"></i>지금 ' + playing + '경기 진행 중</span>' : '') +
-      '<span class="ev-act">' + (n === 0 ? '코트·내 경기 보기' : '대진·순위 보기') + ' <b>›</b></span></button>' +
-      (st.pred ? '<button class="ev-card tv-hpred" data-act="t-pred"><span class="tv-hpred-t">🏆 뚱뚱배 우승 예측</span><span class="tv-hpred-l">' + predLine(st, s, st.live || {}) + '</span><span class="ev-act">예측 보기 <b>›</b></span></button>' : '');   // 12/16 앱 홈 → 예측 화면
+    if (!t || !TApp.navOn(ctx.today()) || !st.pred) return '';
+    return '<button class="ev-card tv-hpred" data-act="t-pred"><span class="tq-lights" aria-hidden="true"></span><span class="tv-hpred-t">🏆 뚱뚱배 우승 예측</span><span class="tv-hpred-l">' + predLine(st, t.setup, st.live || {}) + '</span><span class="ev-act">예측 보기 <b>›</b></span></button>';   // 12/16 앱 홈 → 예측 화면
   }
 
   // ================= 등록 =================
