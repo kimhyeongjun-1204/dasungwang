@@ -255,7 +255,7 @@ var TView = (function () {
     var myT = teamOf(s, TApp.me()), myId = myT ? myT.id : null, TAG = '<span class="tv-mytag">내 팀</span>';
     var tag = function (tid) { return tid && tid === myId ? TAG : ''; };
     // 12/16 김형준: 팀 버튼·앱 홈 상자엔 인원 없이, 14:04 "맨 위 오른쪽 상단에 N명 참여로 표시" → 카드 머리 오른쪽에만
-    var head = '<div class="tv-h"><h2>우승 예측</h2><span class="tv-pn"><b class="num">' + (+b.n || 0) + '</b>명 참여</span></div>';
+    var head = TApp.YE_FLAGS + '<div class="tv-h"><h2>우승 예측</h2><span class="tv-pn"><b class="num">' + (+b.n || 0) + '</b>명 참여</span></div>';
     if (b.closed) {
       if (!mine) return '<section class="card tv-pred done">' + head + '<p class="small muted">예측 마감 · 조마다 우승 팀을 다 맞히면 상품</p></section>';
       // 12/16 김형준: 확률 대신 고른 팀의 지금 순위 상자(1위면 조 색으로 채움). 끝난 경기가 없는 조는 –
@@ -520,7 +520,7 @@ var TView = (function () {
   function viewHomeCard(ctx, st) {
     var t = TApp.cur();
     if (!t || !TApp.navOn(ctx.today()) || !st.pred) return '';
-    return '<button class="ev-card tv-hpred" data-act="t-pred"><span class="tq-lights" aria-hidden="true"></span><span class="tv-hpred-t">🏆 뚱뚱배 우승 예측</span><span class="tv-hpred-l">' + predLine(st, t.setup, st.live || {}) + '</span><span class="ev-act">예측 보기 <b>›</b></span></button>';   // 12/16 앱 홈 → 예측 화면
+    return '<button class="ev-card tv-hpred" data-act="t-pred">' + TApp.YE_DECO + '<span class="tv-hpred-t">🏆 뚱뚱배 우승 예측</span><span class="tv-hpred-l">' + predLine(st, t.setup, st.live || {}) + '</span><span class="ev-act">예측 보기 <b>›</b></span></button>';   // 12/16 앱 홈 → 예측 화면
   }
 
   // ================= 등록 =================

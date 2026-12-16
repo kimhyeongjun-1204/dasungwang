@@ -397,9 +397,11 @@ test('homeCard: 12/16 김형준 "뚱뚱배 링크를 빼라" — 앱 홈에 뚱�
   assert.ok(!/tv-hc|data-v="ddb"|아듀 2026 뚱뚱배|D-DAY/.test(html), '대회 카드 없음: ' + html.slice(0, 200));
   assert.ok(/^<button class="ev-card tv-hpred" data-act="t-pred">/.test(html), '예측 상자만');
   // 12/16 김형준 "다승왕전 디자인 왜 저래 됐니": 예측 상자가 다승왕전 카드와 같은 빨강·파랑이라 쌍둥이처럼 보임 → 뚱뚱배 포스터(밤 보라·금빛 전구)
-  assert.ok(/<span class="tq-lights" aria-hidden="true"><\/span>/.test(html), '금빛 전구 줄');
+  assert.ok(/<span class="ye-flags" aria-hidden="true"><\/span><span class="ye-sparks" aria-hidden="true">(<i><\/i>){6}<\/span>/.test(html), '12/16 연말: 깃발·반짝이');
   const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_view.css'), 'utf8');
-  assert.ok(/\.ev-card\.tv-hpred \{[^}]*background: radial-gradient\([^}]*var\(--tq-night\)/.test(css), '예측 상자 배경은 뚱뚱배 밤색(다승왕전 빨강·파랑 아님)');
+  // 14:32 김형준 시안 "포스터 활용": 오른쪽에 트로피 든 돼지(포스터에서 잘라냄), 왼쪽은 어둡게 글씨, 흰 '예측 보기' 줄은 돼지를 안 가리게 왼쪽만
+  assert.ok(/\.ev-card\.tv-hpred \{[^}]*background: var\(--ye-sky\)/.test(css) && /\.tv-hpred::before \{[^}]*right: 0[^}]*var\(--ye-pig\)[^}]*mask-image: linear-gradient\(90deg, transparent/.test(css), '금빛 밤 위 오른쪽 돼지, 왼쪽 끝은 번짐');
+  assert.ok(/\.tv-hpred \.ev-act \{[^}]*max-width: 62%/.test(css), '흰 줄은 왼쪽 62%까지');
   assert.strictEqual(draw('homeCard', { today: '2026-11-01', pred: PB }).html, '', '대회 기간 전이면 안 보임');
 });
 
@@ -672,6 +674,12 @@ test('12/16 김형준 "예측한 명수 안 보이게": 예측 화면 팀 버튼
   assert.ok(/data-act="t-v-pk"/.test(html));
   const btns = (html.match(/<button type="button" class="tv-pk"[\s\S]*?<\/button>/g) || []).join('');
   assert.ok(btns && !/\d+명/.test(btns), '팀 버튼에 숫자+명 없음');
+});
+
+test('12/16 연말 테마: 예측 화면 카드 맨 위에 깃발 줄(장식만), 팀 버튼·제출 버튼은 그대로', () => {
+  const { html } = draw('pred', { live: {}, ui: { me: 'p99' }, pred: OPEN(2), pk: {} });
+  assert.ok(/<section class="card tv-pred"><span class="ye-flags" aria-hidden="true"><\/span><div class="tv-h">/.test(html), html.slice(0, 200));
+  assert.ok(/data-act="t-v-pk"/.test(html) && /data-act="t-v-psub"/.test(html));
 });
 
 console.log(`\n${passed} passed`);

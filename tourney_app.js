@@ -250,9 +250,9 @@ var TApp = (function () {
     // 12/16 김형준 "예측 상자로 들어가면 예측 탭만": 탭줄 없이 예측만 + 돌아가기
     if (v === 'pred') return '<div class="tq tq-pred">' + call('pred') + '</div>';   // 12/16 "뚱뚱배 탭은 없애줘": 뚱뚱배로 가는 링크 없음, 돌아가기는 맨 위 ‹ 라켓뚱보단
     var t = cur(), esc = ctx.esc;
-    // 12/1 김형준: 머리는 디자인 그림 그대로(연하게) — 제목·리본·깃발·전구가 그림 안에 있음. 대회 이름은 화면 읽기용으로만
-    var head = t ? '<header class="tq-head art"><h1 class="tq-sr">' + esc(t.name) + '</h1><div class="tq-art" aria-hidden="true"></div>' +
-        '<span class="tq-when">' + esc(ctx.md(t.date)) + (t.venue ? ' · ' + esc(t.venue) : '') + '</span></header>'
+    // 12/16 돼장 "연말 반짝반짝 + 공지(새 포스터) 느낌": 새 포스터 위쪽 그림 + 반짝이 + 칠판(일시·장소). 깃발·전구는 그림 안에 있어서 코드 깃발은 안 씀
+    var head = t ? '<header class="tq-head art">' + YE_SPARKS + '<h1 class="tq-sr">' + esc(t.name) + '</h1><div class="tq-art" aria-hidden="true"></div>' +
+        '<div class="tq-board" role="group" aria-label="일시와 장소"><p><b>일시</b><span>' + esc(ymdDow(t.date)) + ' ' + START + '</span></p>' + (t.venue ? '<p><b>장소</b><span>' + esc(t.venue) + '</span></p>' : '') + '</div></header>'
       : '<header class="tq-head"><span class="tq-flags" aria-hidden="true"></span><span class="tq-lights" aria-hidden="true"></span><span class="tq-ribbon">' + LABEL + '</span>' +
         '<h1 class="tq-title">' + (st.loading ? '불러오는 중…' : '열린 대회가 없어요') + '</h1></header>';
     var nav = t || isAdmin() ? '<nav class="tabs tq-tabs" role="tablist">' + tabs().map(function (x) {
@@ -288,6 +288,17 @@ var TApp = (function () {
 
   // 하단 탭 바꾸기: 앱이 tabTo를 주면 그걸로(탭 버튼과 같은 뒤로 가기 기록), 없으면 ui.tab만 (12/16)
   function tabTo(v) { if (ctx.tabTo) ctx.tabTo(v); else ctx.ui.tab = v; }
+  // 12/16 연말 장식(깃발 줄·반짝이 6개) — 화면 파일들도 TApp.YE_DECO로 씀
+  var YE_FLAGS = '<span class="ye-flags" aria-hidden="true"></span>';
+  var YE_SPARKS = '<span class="ye-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
+  var YE_DECO = YE_FLAGS + YE_SPARKS;
+  var START = '17:30';
+  var DOW_K = ['일', '월', '화', '수', '목', '금', '토'];
+  function ymdDow(d) {   // '2026-12-18' → '2026.12.18(금)'
+    var p = String(d || '').split('-'); if (p.length < 3) return d || '';
+    return p[0] + '.' + p[1] + '.' + p[2] + '(' + DOW_K[new Date(d + 'T00:00:00Z').getUTCDay()] + ')';
+  }
+
   // ---- app.js가 넘겨주는 이벤트 ----
   function onAct(name, el, ev) {
     if (name === 't-go') { go(el.getAttribute('data-v')); return true; }
@@ -310,7 +321,7 @@ var TApp = (function () {
     load: load, refreshLive: refreshLive, cur: cur, liveMap: liveMap, resMap: resMap, awayMap: awayMap, pick: pick,
     tablet: tablet, tabletLogin: tabletLogin, tabletCourt: tabletCourt, tabletOut: tabletOut,
     isAdmin: isAdmin, isStaff: isStaff, me: me, isEntrant: isEntrant, action: action, errText: errText, ERR: ERR,
-    predSubmit: predSubmit, predMineLoad: predMineLoad, predOn: predOn, navOn: navOn, page: page, homeCard: homeCard, go: go, standalone: standalone, standalonePage: standalonePage,
+    predSubmit: predSubmit, predMineLoad: predMineLoad, predOn: predOn, navOn: navOn, page: page, homeCard: homeCard, YE_DECO: YE_DECO, YE_FLAGS: YE_FLAGS, go: go, standalone: standalone, standalonePage: standalonePage,
     onAct: onAct, onInput: onInput, ctx: function () { return ctx; },
   };
 })();
