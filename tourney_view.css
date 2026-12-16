@@ -198,7 +198,7 @@ button.tv-ct:hover { border-color: var(--tv-plum); }
 .tv-hc .ev-act b { color: var(--tq-plum); }
 
 /* 12/16 우승 예측 카드 */
-.tv-pred { position: relative; overflow: clip; gap: 10px; padding-top: 28px; --ye-string: var(--ye-gold); }   /* 12/16 연말: 맨 위 노란 줄 → 깃발 줄 */
+.tv-pred { position: relative; overflow: clip; gap: 10px; padding-top: 28px; }   /* 12/16 연말: 맨 위 노란 줄 → 깃발 줄 */
 .tv-pred p { margin: 0; }
 .tv-pr-ok { font-weight: 700; color: var(--win-text); }
 .tv-pg { display: flex; flex-direction: column; gap: 6px; }
@@ -278,7 +278,6 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 .tv-hpred .ev-act { position: relative; max-width: 62%; }   /* 흰 줄이 돼지를 안 가리게 */
 .tv-hpred .ev-act b { color: var(--ye-wine); }
 .tq-pred .tq-back { display: block; margin: 0 auto 4px 0; text-align: left; }
-.tv-pred .ye-flags::after { display: none; }   /* 흰 카드 위에선 전구가 얼룩처럼 보여서 깃발만 */
 
 /* 16:31 에셋 팩: 최종 순위(리그 끝 1~3위 확정 · 플레이오프 끝) 카드 오른쪽 위 트로피 돼지 — 순위 줄은 그대로 */
 .tv-final.win { position: relative; padding-right: 92px; }
