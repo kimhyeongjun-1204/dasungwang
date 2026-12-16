@@ -63,7 +63,7 @@ function poDone() {
   live[f.id] = D(21, 16); live[t3.id] = D(15, 21);
   return { s, live, f, t3 };
 }
-const TOUR = (setup, date) => ({ id: 't1', name: '아듀 2026 뚠뚠배', date: date || '2026-12-18', venue: '풍덕초 체육관', courts: [1, 2, 3], status: 'live', setup, rev: 1 });
+const TOUR = (setup, date) => ({ id: 't1', name: '아듀 2026 뚱뚱배', date: date || '2026-12-18', venue: '풍덕초 체육관', courts: [1, 2, 3], status: 'live', setup, rev: 1 });
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function fakeCtx(o) {
   o = o || {};
@@ -393,7 +393,7 @@ test('homeCard: 대회 기간(navOn)만, D-day, 대회 이름, 누르면 tab ddb
   let { html } = draw('homeCard', { today: '2026-12-01', ui: { me: 'p01' } });
   assert.ok(/data-act="tab" data-v="ddb"/.test(html));
   assert.ok(html.includes('D-17'));
-  assert.ok(html.includes('아듀 2026 뚠뚠배'));
+  assert.ok(html.includes('아듀 2026 뚱뚱배'));
   assert.ok(html.includes('<u class="tv-meu">김하나</u>·이두리'), '내 팀(12/16 내 이름 밑줄)');
   assert.ok(!html.includes('진행 중'), '당일 아니면 진행 수 없음');
   html = draw('homeCard', { today: '2026-11-01' }).html;
@@ -627,10 +627,10 @@ test('12/16 대회 홈엔 예측 카드 대신 작은 상자(누르면 예측 �
   ({ html } = draw('home', { live: LEAGUE1, ui: { me: 'p99' }, pred: { closed: true, n: 2, counts: {}, list: [] }, predMine: { 1: '1t1', 2: '2t1', 3: '3t1' } }));
   assert.ok(/3개 중 <b[^>]*>1<\/b>개 맞는 중/.test(html.match(/tv-pbox[\s\S]*?<\/button>/)[0]));
 });
-test('12/16 예측 화면(pred): 탭줄 없이 예측만, 맨 위 "‹ 뚠뚠배" 돌아가기', () => {
+test('12/16 예측 화면(pred): 탭줄 없이 예측만, 맨 위 "‹ 뚱뚱배" 돌아가기', () => {
   const { html } = draw('pred', { live: {}, ui: { me: 'p99' }, pred: OPEN(1) });
   assert.ok(!/class="tabs tq-tabs"/.test(html), '탭줄 없음');
-  assert.ok(/data-act="t-go" data-v="home"[^>]*>‹ 뚠뚠배/.test(html), '돌아가기');
+  assert.ok(/data-act="t-go" data-v="home"[^>]*>‹ 뚱뚱배/.test(html), '돌아가기');
   assert.ok(/class="card tv-pred/.test(html) && /data-act="t-v-pk"/.test(html));
   assert.ok(!/<h2>실시간<\/h2>/.test(html), '다른 카드 없음');
 });

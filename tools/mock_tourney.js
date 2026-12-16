@@ -212,7 +212,7 @@ function create(ctx) {
     [['e1', extra], ['e30', 'e31'], ['e3', extra], ['e40', 'e41'], ['e5', extra], ['e10', 'e11'], ['e7', extra], ['e20', 'e21']].forEach((e, i) => setup.teams.push({ id: '5t' + (i + 1), group: '5', e, name: null }));
     setup.matches = T.groupMatches(setup, { slotMinutes: 15 });
     const day = new Date(ctx.now() + 9 * 3600e3).toISOString().slice(0, 10);
-    S.tournaments.push({ id: 'ddb2026', name: '송년 뚠뚠배', date: day, venue: '풍덕초 체육관', courts: [1, 2, 3, 4], status: 'live', setup, rev: 1, updated_at: iso() });
+    S.tournaments.push({ id: 'ddb2026', name: '송년 뚱뚱배', date: day, venue: '풍덕초 체육관', courts: [1, 2, 3, 4], status: 'live', setup, rev: 1, updated_at: iso() });
     const t = S.tournaments[0], at = n => new Date(ctx.now() - n * 60e3).toISOString();
     // MOCK_SCENE=pull → 4코트(소갈비) 리그를 다 끝낸 상태: 플레이오프 추가 전이라 4코트가 비어 '다른 코트 경기 당겨오기'가 보임
     [[4, 1, 3], [3, 2, 2], [1, 3, 2], [2, 4, process.env.MOCK_SCENE === 'pull' ? 99 : 3]].forEach(([g, court, nDone]) => {
@@ -237,7 +237,7 @@ function create(ctx) {
     [0, 0, -3, 0, 0, 9].forEach((h, i) => setup.teams.push({ id: '3t' + (i + 1), group: '3', e: [ent(), ent()], name: null, hcap: h }));
     setup.matches = T.groupMatches(setup, { slotMinutes: 15 });
     const day = new Date(ctx.now() + 9 * 3600e3).toISOString().slice(0, 10);
-    S.tournaments.push({ id: 'ddb2026', name: '송년 뚠뚠배', date: day, venue: '풍덕초 체육관', courts: [1, 2, 3, 4], status: 'live', setup, rev: 1, updated_at: iso() });
+    S.tournaments.push({ id: 'ddb2026', name: '송년 뚱뚱배', date: day, venue: '풍덕초 체육관', courts: [1, 2, 3, 4], status: 'live', setup, rev: 1, updated_at: iso() });
     const t = S.tournaments[0], at = n => new Date(ctx.now() - n * 60e3).toISOString();
     // 예측(가짜 회원 id로): 조마다 팀을 돌려 가며
     const pm = new Map(), gs = T.predGroups(setup);
@@ -274,7 +274,7 @@ function create(ctx) {
     });
     setup.matches = T.groupMatches(setup, { slotMinutes: 15 });
     const day = new Date(ctx.now() + 9 * 3600e3).toISOString().slice(0, 10);
-    S.tournaments.push({ id: 'ddb2026', name: '송년 뚠뚠배', date: day, venue: '풍덕초 체육관', courts: [1, 2, 3, 4], status: 'published', setup, rev: 1, updated_at: iso() });
+    S.tournaments.push({ id: 'ddb2026', name: '송년 뚱뚱배', date: day, venue: '풍덕초 체육관', courts: [1, 2, 3, 4], status: 'published', setup, rev: 1, updated_at: iso() });
     if (mode !== 'live') return;
     const t = S.tournaments[0], at = n => new Date(ctx.now() - n * 60e3).toISOString();
     // 조마다 1번 경기는 끝, 1시드 2번은 1코트 진행 중, 2시드 2번은 2코트 진행 중

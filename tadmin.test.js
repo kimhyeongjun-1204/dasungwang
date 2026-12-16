@@ -73,11 +73,11 @@ function SETUP() {
 }
 
 console.log('tourney_admin.js — 순수 함수');
-test('tourId·newTour: 기본값 송년 뚠뚠배 · 2026-12-18 · 풍덕초 · 코트 1~4 · 12/14 돼장 대진(3개 시드, 코트 고정)', () => {
+test('tourId·newTour: 기본값 2026 아듀 뚱뚱배(12/16 이름 통일) · 2026-12-18 · 풍덕초 · 코트 1~4 · 12/14 돼장 대진(3개 시드, 코트 고정)', () => {
   assert.strictEqual(need('tourId')('2026-12-18'), 'ddb20261218');
   assert.strictEqual(TA.tourId('2027-01-05'), 'ddb20270105');
   const t = need('newTour')();
-  assert.deepStrictEqual([t.id, t.name, t.date, t.venue, t.courts, t.status, t.rev], ['ddb20261218', '송년 뚠뚠배', '2026-12-18', '풍덕초', [1, 2, 3, 4], 'draft', 0]);
+  assert.deepStrictEqual([t.id, t.name, t.date, t.venue, t.courts, t.status, t.rev], ['ddb20261218', '2026 아듀 뚱뚱배', '2026-12-18', '풍덕초', [1, 2, 3, 4], 'draft', 0]);
   assert.deepStrictEqual(Object.keys(t.setup).sort(), ['entrants', 'groups', 'matches', 'teams']);
   // 12/14 밴드 공지 + 카톡: 1시드 2바퀴 21점 2코트 / 2시드 1바퀴 21점 3코트(남복·여복·혼복 핸디) / 3시드 1바퀴 25점 1코트
   assert.deepStrictEqual(t.setup.groups.map(g => [g.name, g.format, g.target, g.court]), [['1시드 랍스터', 'league2', 21, 2], ['2시드 소갈비', 'league', 21, 3], ['3시드 닭갈비', 'league', 25, 1]], '12/16 김형준: 1조 랍스터 2조 소갈비 3조 닭갈비');
@@ -261,7 +261,7 @@ test('steps: 1 정보 → 2 명단 → 3 시드 → 4 페어 → 5 대진, 확�
 test('summary: 끝난 단계 요약 한 줄', () => {
   const f = need('summary');
   const t = TA.newTour(); t.setup = SETUP();
-  assert.strictEqual(f(1, t, PM), '송년 뚠뚠배 · 12/18 · 풍덕초 · 코트 1·2·3·4');
+  assert.strictEqual(f(1, t, PM), '2026 아듀 뚱뚱배 · 12/18 · 풍덕초 · 코트 1·2·3·4');
   assert.strictEqual(f(2, t, PM), '참가 8명 (게스트 3)');
   assert.strictEqual(f(3, t, PM), '2개 조 · 1시드 랍스터 · 2시드', '요약 문구도 조 (이름은 돼장이 넣은 그대로)');
   assert.strictEqual(f(4, t, PM), '4팀 · 짝 없음 0');
@@ -375,11 +375,11 @@ test('돼장만: 돼장이 아니면 관리 화면 내용 없음', () => {
 });
 test('처음: 새 대회 만들기 버튼 + 공개된 대회 이어서 고치기 목록', () => {
   const c = fakeCtx(); resetT(); T.init(c); TA._reset();
-  T.st.list = [{ id: 'ddb2026', name: '여름 뚠뚠배', date: '2026-07-01', venue: 'x', courts: [1], status: 'published', rev: 3, setup: SETUP() }];
+  T.st.list = [{ id: 'ddb2026', name: '여름 뚱뚱배', date: '2026-07-01', venue: 'x', courts: [1], status: 'published', rev: 3, setup: SETUP() }];
   const html = TA.render(c, T.st);
   assert.ok(/data-act="t-a-new"/.test(html));
   assert.ok(/data-act="t-a-open" data-v="ddb2026"/.test(html));
-  assert.ok(/여름 뚠뚠배/.test(html));
+  assert.ok(/여름 뚱뚱배/.test(html));
 });
 test('새 대회 만들기 → 단계 1~6, 이 기기에 임시 저장(ddw-tdraft)', () => {
   const c = fakeCtx(); resetT(); T.init(c); TA._reset();
@@ -406,15 +406,15 @@ test('임시 저장이 있으면 그 대회를 다시 염(닫아도 안 날아�
 test('입력칸: 대회 이름·날짜를 바꾸면 상태에만 담고 render 안 함, 날짜를 바꾸면 새 대회 id도 바뀜(rev 0일 때만)', () => {
   const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
   const n = c.calls.filter(x => x[0] === 'render').length;
-  T.onInput({ target: { id: 'ta-name', value: '아듀 2026 뚠뚠배' } });
+  T.onInput({ target: { id: 'ta-name', value: '아듀 2026 뚱뚱배' } });
   T.onInput({ target: { id: 'ta-date', value: '2026-12-19' } });
   const A = TA._A();
-  assert.strictEqual(A.t.name, '아듀 2026 뚠뚠배'); assert.strictEqual(A.t.date, '2026-12-19'); assert.strictEqual(A.t.id, 'ddb20261219');
+  assert.strictEqual(A.t.name, '아듀 2026 뚱뚱배'); assert.strictEqual(A.t.date, '2026-12-19'); assert.strictEqual(A.t.id, 'ddb20261219');
   assert.strictEqual(c.calls.filter(x => x[0] === 'render').length, n, 'render 안 함');
   A.t.rev = 2;
   T.onInput({ target: { id: 'ta-date', value: '2026-12-20' } });
   assert.strictEqual(A.t.id, 'ddb20261219', '저장한 뒤엔 id 고정');
-  assert.ok(JSON.parse(c.store['ddw-tdraft']).t.name === '아듀 2026 뚠뚠배', '입력도 임시 저장');
+  assert.ok(JSON.parse(c.store['ddw-tdraft']).t.name === '아듀 2026 뚱뚱배', '입력도 임시 저장');
 });
 test('명단 붙여넣기 → 회원 맞추기·게스트·중복 표시, 단계 2 확정', () => {
   const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new'); act('t-a-ok', { 'data-v': '1' });

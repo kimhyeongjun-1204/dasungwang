@@ -34,7 +34,7 @@ var TAdmin = (function () {
       if (d[4]) g.kindH = Object.assign({}, d[4]);
       return g;
     });
-    return { id: tourId('2026-12-18'), name: '송년 뚠뚠배', date: '2026-12-18', venue: '풍덕초', courts: courts, status: 'draft', rev: 0,
+    return { id: tourId('2026-12-18'), name: '2026 아듀 뚱뚱배', date: '2026-12-18', venue: '풍덕초', courts: courts, status: 'draft', rev: 0,
       setup: { groups: groups, entrants: [], teams: [], matches: [] } };
   }
 

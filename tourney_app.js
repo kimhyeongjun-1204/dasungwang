@@ -3,7 +3,7 @@
 // 화면 파일은 TApp.view / TApp.act / TApp.input 으로만 붙고, app.js 안쪽 변수는 TApp.ctx(app.js가 넘겨줌)로만 씀
 var TApp = (function () {
   'use strict';
-  var LABEL = '뚠뚠배';
+  var LABEL = '뚱뚱배';
   var VKEY = 'ddw-tview';
   var st = {
     list: null,      // 공개된 대회(돼장은 초안 포함 못 봄 — 초안은 관리 화면이 따로 들고 있음)
@@ -217,7 +217,7 @@ var TApp = (function () {
   }
 
   // ---- 화면 ----
-  // 하단 탭에 '뚠뚠배'를 띄울 때: 공개된 대회가 오늘부터 30일 안이거나 어제였을 때 (기록 자리를 잠시 빌림)
+  // 하단 탭에 '뚱뚱배'를 띄울 때: 공개된 대회가 오늘부터 30일 안이거나 어제였을 때 (기록 자리를 잠시 빌림)
   function navOn(today) {
     return (st.list || []).some(function (t) {
       var d0 = addDays(today, -1), d1 = addDays(today, 30);
@@ -228,7 +228,7 @@ var TApp = (function () {
   function tabs() {
     var out = [['home', '홈'], ['bracket', '대진'], ['standings', '순위']];
     if (isStaff()) out.push(['progress', '경기 진행']);
-    return out;   // 12/16 김형준 "관리탭은 없어도 됨": 관리는 다승왕 관리 화면의 '🏆 뚠뚠배 대회 관리'(t-admin)로만
+    return out;   // 12/16 김형준 "관리탭은 없어도 됨": 관리는 다승왕 관리 화면의 '🏆 뚱뚱배 대회 관리'(t-admin)로만
   }
   function curView() {
     var ok = tabs().map(function (x) { return x[0]; }).concat(st.ref ? ['ref'] : [], isStaff() ? ['score'] : [], isAdmin() ? ['admin'] : [], cur() && predOn() ? ['pred'] : []);
@@ -242,13 +242,13 @@ var TApp = (function () {
     try { return views[name] ? views[name](ctx, st) : stub(name); }
     catch (e) { if (window.console) console.error(e); return '<section class="card empty"><b>화면을 그리다 오류가 났어요.</b><span class="small muted">' + ctx.esc(e.message) + '</span></section>'; }
   }
-  // 하단 탭 '뚠뚠배' 화면 전체
+  // 하단 탭 '뚱뚱배' 화면 전체
   function page() {
     if (canLoad()) load();
     var v = curView();
     if (v === 'ref') return call('ref');   // 심판 점수판은 화면 전체
     // 12/16 김형준 "예측 상자로 들어가면 예측 탭만": 탭줄 없이 예측만 + 돌아가기
-    if (v === 'pred') return '<div class="tq tq-pred"><button class="tq-back" data-act="t-go" data-v="home">‹ 뚠뚠배</button>' + call('pred') + '</div>';
+    if (v === 'pred') return '<div class="tq tq-pred"><button class="tq-back" data-act="t-go" data-v="home">‹ 뚱뚱배</button>' + call('pred') + '</div>';
     var t = cur(), esc = ctx.esc;
     // 12/1 김형준: 머리는 디자인 그림 그대로(연하게) — 제목·리본·깃발·전구가 그림 안에 있음. 대회 이름은 화면 읽기용으로만
     var head = t ? '<header class="tq-head art"><h1 class="tq-sr">' + esc(t.name) + '</h1><div class="tq-art" aria-hidden="true"></div>' +
@@ -292,7 +292,7 @@ var TApp = (function () {
     if (name === 't-reload') { load(); return true; }
     if (name === 't-pred') { ctx.ui.tab = 'ddb'; go('pred'); return true; }   // 12/16 앱 홈 예측 상자
     if (name === 't-pick') { st.tid = el.getAttribute('data-v'); st.live = {}; st.res = {}; st.away = {}; load(); return true; }
-    // 돼장 관리 화면 버튼: 공개된 대회가 없어 하단 탭에 뚠뚠배가 없을 때도 들어가는 길
+    // 돼장 관리 화면 버튼: 공개된 대회가 없어 하단 탭에 뚱뚱배가 없을 때도 들어가는 길
     if (name === 't-admin') { ctx.ui.tab = 'ddb'; go('admin'); return true; }
     if (name === 't-ref') { st.back = curView() === 'ref' ? st.back : curView(); st.ref = el.getAttribute('data-m'); go('ref'); return true; }
     if (name === 't-ref-close') { st.ref = null; go(st.back || 'home'); return true; }
