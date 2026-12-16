@@ -241,13 +241,14 @@ var TView = (function () {
     var head = '<div class="tv-h"><h2>우승 예측</h2><span class="small muted">' + b.n + '명 참여</span></div>';
     if (b.closed) {
       if (!mine) return '<section class="card tv-pred done">' + head + '<p class="small muted">예측 마감 · ' + b.n + '명 참여 · 조마다 우승 팀을 다 맞히면 상품</p></section>';
-      var odds = TT.predOdds(s, live), all = 1;
+      // 12/16 김형준: 확률 대신 고른 팀의 지금 순위 상자(1위면 조 색으로 채움). 끝난 경기가 없는 조는 –
+      var me1 = TT.predRanks(s, live, [{ p: 'me', picks: mine }])[0], played = gs.filter(function (g) { return me1.ranks[g] != null; }).length;
       var rows = gs.map(function (g) {
-        var p = (odds[g] && odds[g][mine[g]]) || 0; all *= p;
-        return '<div class="tv-pr" style="--g:' + gColor(s, g) + '"><span class="tv-pr-g">' + faceHtml(ctx, gFace(ctx, groupById(s, g))) + gName(g) + '</span><b class="tv-pr-t">' + esc(teamName(s, mine[g], pm)) + '</b><span class="num tv-pr-p' + (p === 0 ? ' out' : p === 1 ? ' in' : '') + '">' + pct(p) + '</span></div>';
+        var k = me1.ranks[g];
+        return '<div class="tv-pr" style="--g:' + gColor(s, g) + '"><span class="tv-pr-g">' + faceHtml(ctx, gFace(ctx, groupById(s, g))) + gName(g) + '</span><b class="tv-pr-t">' + esc(teamName(s, mine[g], pm)) + '</b><span class="tv-pr-rk' + (k === 1 ? ' top' : '') + '">' + (k ? k + '위' : '–') + '</span></div>';
       }).join('');
-      return '<section class="card tv-pred done">' + head + '<p class="tv-pr-all">전부 맞힐 확률 약 <b class="num">' + pct(all) + '</b></p>' + rows +
-        '<p class="small muted">팀 옆 숫자 = 지금 성적으로 남은 경기를 굴려 본 그 조 우승 확률</p></section>';
+      return '<section class="card tv-pred done">' + head + '<p class="tv-pr-all">지금 순위로 <b class="num">' + gs.length + '</b>개 중 <b class="num">' + me1.hit + '</b>개 맞는 중' + (played < gs.length ? '<small class="muted"> · 아직 시작 안 한 조 ' + (gs.length - played) + '개</small>' : '') + '</p>' + rows +
+        '<p class="small muted">상자 = 내가 고른 팀의 지금 조 순위. 리그가 끝났을 때 모두 1위면 성공</p></section>';
     }
     var mt = ctx.member && ctx.member(), logged = !!(mt && mt.ok && mt.token);
     if (!logged) return '<section class="card tv-pred">' + head + '<p class="small muted">조마다 우승할 팀을 하나씩 골라요. 다 맞히면 상품! 로그인하면 예측할 수 있어요. (첫 경기 시작 전까지)</p></section>';
@@ -267,7 +268,6 @@ var TView = (function () {
     var dis = !full || same || (st.busy && st.busy.pred);
     return out + '<button type="button" class="btn tv-psub" data-act="t-v-psub"' + (dis ? ' disabled' : '') + '>' + (mine ? '바꾸기' : '예측 내기') + '</button></section>';
   }
-  function pct(p) { return p >= 1 ? '100%' : p <= 0 ? '0%' : p < 0.01 ? '1% 미만' : Math.round(p * 100) + '%'; }
   function teamsIn(s, gid) { return (s.teams || []).filter(function (t) { return t.group === gid; }); }
   function viewHome(ctx, st) {
     var t = TApp.cur(), s = t.setup, pm = ctx.pm(), esc = ctx.esc, live = st.live || {};

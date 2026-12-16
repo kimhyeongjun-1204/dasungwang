@@ -579,10 +579,15 @@ var TLive = (function () {
       return '<aside class="tlv-pred over">' + head + '<p class="tlv-pr-cap">다 맞힌 사람</p>' + (win.length ? '<ul class="tlv-pr-win">' + win.map(function (r) { return '<li>' + esc(nm(r.p)) + '</li>'; }).join('') + '</ul>'
         : '<p class="tlv-pr-msg">아무도 다 맞히지 못했어요</p>') + '</aside>';
     }
-    var pct = function (p) { return p >= 1 ? '100%' : p < 0.01 ? '1% 미만' : Math.round(p * 100) + '%'; };
-    return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-cap">예측 성공 유력</p><ol class="tlv-pr-list">' + alive.slice(0, 5).map(function (r, i) {
-      return '<li class="tlv-pr-row"><span class="num tlv-pr-i">' + (i + 1) + '</span><b>' + esc(TT().maskName(nm(r.p))) + '</b><span class="num tlv-pr-p">' + pct(r.prob) + '</span></li>';
-    }).join('') + '</ol><p class="tlv-pr-sub">전부 맞힐 수 있는 사람 <b class="num">' + alive.length + '</b>명</p></aside>';
+    // 12/16 김형준: 확률 대신 고른 팀의 지금 순위를 조 얼굴 상자로(1위면 조 색으로 채움). 순서는 1위 수 → 순위 합
+    var rows = TT().predRanks(s, st.live, list, TT().predOdds(s, st.live)).filter(function (r) { return r.alive; });
+    var gs = TT().predGroups(s);
+    return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-cap">예측 성공 유력</p><ol class="tlv-pr-list">' + rows.slice(0, 5).map(function (r, i) {
+      return '<li class="tlv-pr-row"><span class="num tlv-pr-i">' + (i + 1) + '</span><b>' + esc(TT().maskName(nm(r.p))) + '</b><span class="tlv-pbs">' + gs.map(function (g) {
+        var k = r.ranks[g];
+        return '<span class="tlv-pb' + (k === 1 ? ' top' : '') + '" style="' + gVar(s, g) + '">' + gFace(ctx, s, g, true) + '<span class="num">' + (k ? k + '위' : '–') + '</span></span>';
+      }).join('') + '</span></li>';
+    }).join('') + '</ol><p class="tlv-pr-sub">전부 맞힐 수 있는 사람 <b class="num">' + rows.length + '</b>명</p></aside>';
   }
 
   // ---------- 5. 전자 점수판 (#board/코트) ----------

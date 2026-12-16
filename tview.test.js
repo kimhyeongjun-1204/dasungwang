@@ -510,13 +510,15 @@ test('홈 마감 전, 로그인 안 했으면 버튼 대신 로그인 안내', (
   assert.ok(/로그인하면 예측할 수 있어요/.test(html));
   assert.ok(!/data-act="t-v-psub"/.test(html) && !/data-act="t-v-pk"/.test(html));
 });
-test('홈 마감 뒤: 내 예측 팀마다 우승 확률, "전부 맞힐 확률 약 N%", 안 냈으면 "예측 마감 · N명 참여"', () => {
+test('홈 마감 뒤: 내 예측 팀마다 지금 순위 상자, "지금 순위로 3개 중 N개 맞는 중", 안 냈으면 "예측 마감 · N명 참여"', () => {
   const mine = { 1: '1t1', 2: '2t2', 3: '3t1' };
   const closed = { closed: true, n: 2, counts: {}, list: [{ p: 'p99', picks: mine }, { p: 'p01', picks: { 1: '1t2', 2: '2t1', 3: '3t2' } }] };
   let { html } = draw('home', { live: LEAGUE1, ui: { me: 'p99' }, pred: closed, predMine: mine });
   const card = (html.match(/tv-pred[\s\S]*?<\/section>/) || [''])[0];
-  assert.ok(/전부 맞힐 확률 약 <b[^>]*>\d+%/.test(card), card);
-  assert.ok(/김하나·이두리[^%]*100%/.test(card.replace(/<[^>]+>/g, '')), '1시드 리그 끝, 1t1 1위 → 100%');
+  assert.ok(!/%/.test(card), '12/16 확률 없음: ' + card);
+  assert.ok(/지금 순위로 <b[^>]*>3<\/b>개 중 <b[^>]*>1<\/b>개 맞는 중/.test(card), card);
+  assert.ok(/김하나·이두리<\/b><span class="tv-pr-rk top">1위<\/span>/.test(card), '1시드 1t1 1위 상자');
+  assert.strictEqual((card.match(/<span class="tv-pr-rk">–<\/span>/g) || []).length, 2, '끝난 경기가 없는 조(소갈비·닭갈비)는 순위 대신 –');
   assert.ok(!/data-act="t-v-pk"/.test(html), '마감 뒤엔 못 고름');
   ({ html } = draw('home', { live: LEAGUE1, ui: { me: 'p98' }, pred: closed }));
   assert.ok(/예측 마감 · 2명 참여/.test(html));

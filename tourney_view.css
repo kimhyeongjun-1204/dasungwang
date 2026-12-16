@@ -221,3 +221,5 @@ button.tv-ct:hover { border-color: var(--tv-plum); }
 .tv-pg .tv-pk[aria-pressed="true"] { border-color: var(--g, var(--tq-plum)); background: color-mix(in srgb, var(--g, #E8B53A) 12%, #fff); }
 .tv-pr-g { display: inline-flex; align-items: center; gap: 4px; color: var(--g, var(--text-2)); font-weight: 700; }
 .tv-pr-g .face { width: 18px; height: 18px; }
+.tv-pr-rk { min-width: 44px; padding: 4px 8px; border-radius: 8px; border: 1.5px solid color-mix(in srgb, var(--g, #999) 45%, #fff); color: var(--g, var(--text)); font-weight: 800; text-align: center; }
+.tv-pr-rk.top { background: var(--g, var(--tq-plum)); border-color: var(--g, var(--tq-plum)); color: #fff; }

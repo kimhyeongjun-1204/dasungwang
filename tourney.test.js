@@ -849,6 +849,29 @@ test('champOdds: 한 경기 이길 확률은 성적 반영((승+1)/(경기+2) �
   assert.ok(o['1t0'] > 0.55 && o['1t0'] < 0.65, 'A 3/4 vs B 2/4 → 0.6: ' + o['1t0']);
   assert.ok(Math.abs(o['1t0'] + o['1t1'] - 1) < 1e-9, '둘 중 하나');
 });
+test('predRanks(12/16 김형준 "확률 없애고 내 예측 팀 순위를 상자로"): 사람마다 조별 고른 팀 지금 순위·1위 수, 정렬은 가능한 사람 먼저 → 1위 많은 순 → 순위 합 작은 순 → id', () => {
+  const s = predSetup(), live = {};
+  done(s, live, '1t0', '1t1', 21, 5); done(s, live, '1t2', '1t3', 21, 9);   // 1시드: 1t0·1t2 1승(1t0 득실 더 큼 → 1위)
+  done(s, live, '2t0', '2t1', 21, 5);                                        // 2시드: 2t0 1위, 2t1 3위(0승 1패, 득실 꼴찌)
+  const list = [{ p: 'b', picks: { 1: '1t2', 2: '2t0' } }, { p: 'a', picks: { 1: '1t0', 2: '2t0' } }, { p: 'c', picks: { 1: '1t1', 2: '2t1' } }, { p: 'd', picks: { 1: '1t0', 2: '2t2' } }];
+  const odds = { 1: { '1t0': 0.5, '1t1': 0.1, '1t2': 0.3, '1t3': 0.1 }, 2: { '2t0': 0.6, '2t1': 0, '2t2': 0.4 } };
+  const r = need('predRanks')(s, live, list, odds);
+  assert.deepStrictEqual(r.map(x => x.p), ['a', 'b', 'd', 'c'], JSON.stringify(r.map(x => [x.p, x.hit, x.sum, x.alive])));
+  assert.deepStrictEqual(r[0].ranks, { 1: 1, 2: 1 }); assert.strictEqual(r[0].hit, 2);
+  assert.deepStrictEqual(r[1].ranks, { 1: 2, 2: 1 });
+  assert.strictEqual(r[3].alive, false, '2t1 우승 확률 0 → 맨 뒤');
+});
+test('predRanks 정렬: 1위 수가 순위 합보다 먼저, 다 맞힐 수 없는 사람은 순위가 좋아도 맨 뒤', () => {
+  const s = predSetup(), live = {};
+  done(s, live, '1t0', '1t1', 21, 5); done(s, live, '1t2', '1t3', 21, 9);   // 1시드 순위: 1t0 1 · 1t2 2 · 1t3 3 · 1t1 4
+  done(s, live, '2t0', '2t1', 21, 5);                                        // 2시드 순위: 2t0 1 · 2t2 2 · 2t1 3
+  const odds = { 1: { '1t0': 0.4, '1t1': 0.1, '1t2': 0.3, '1t3': 0.2 }, 2: { '2t0': 0.6, '2t1': 0, '2t2': 0.4 } };
+  const list = [{ p: 'f', picks: { 1: '1t2', 2: '2t2' } },   // 2위·2위: 1위 0개, 합 4
+    { p: 'e', picks: { 1: '1t1', 2: '2t0' } },              // 4위·1위: 1위 1개, 합 5
+    { p: 'g', picks: { 1: '1t0', 2: '2t1' } }];             // 1위·3위지만 2t1 우승 불가
+  const r = T.predRanks(s, live, list, odds);
+  assert.deepStrictEqual(r.map(x => [x.p, x.hit, x.sum, x.alive]), [['e', 1, 5, true], ['f', 0, 4, true], ['g', 1, 4, false]]);
+});
 test('predRank: 사람마다 전부 맞힐 확률(조별 곱) 높은 순, 같으면 id 순, 0이면 alive false', () => {
   const odds = { 1: { a: 0.6, b: 0.4 }, 2: { c: 0.5, d: 0.5, e: 0 } };
   const r = need('predRank')(odds, [{ p: 'x', picks: { 1: 'b', 2: 'c' } }, { p: 'y', picks: { 1: 'a', 2: 'd' } }, { p: 'w', picks: { 1: 'a', 2: 'c' } }, { p: 'z', picks: { 1: 'a', 2: 'e' } }]);

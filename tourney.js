@@ -622,6 +622,25 @@ var Tourney = (function () {
     });
     return out;
   }
+  // 12/16 김형준 "확률 없애고 내 예측 팀 순위를 상자로": 사람마다 조별 고른 팀의 지금 순위(그 조에 끝난 경기가 없으면 null)
+  // 정렬: 아직 다 맞힐 수 있는 사람(odds 곱 > 0) 먼저 → 지금 1위 수 많은 순 → 순위 합 작은 순 → id
+  function predRanks(setup, live, list, odds) {
+    live = live || {};
+    var gs = predGroups(setup), rk = {};
+    gs.forEach(function (g) {
+      var any = (setup.matches || []).some(function (m) { var L = live[m.id]; return String(m.group) === g && (!m.stage || m.stage === 'league') && L && L.status === 'done'; });
+      rk[g] = {}; if (any) standings(setup, live, g).forEach(function (r) { rk[g][r.team] = r.rank; });
+    });
+    return (list || []).map(function (x) {
+      var ranks = {}, hit = 0, sum = 0, p = 1;
+      gs.forEach(function (g) {
+        var r = (x.picks && rk[g][x.picks[g]]) || null; ranks[g] = r;
+        if (r === 1) hit++; sum += r || 0;
+        if (odds) p *= (odds[g] && odds[g][x.picks && x.picks[g]]) || 0;
+      });
+      return { p: x.p, picks: x.picks, ranks: ranks, hit: hit, sum: sum, alive: !odds || p > 0 };
+    }).sort(function (a, b) { return (b.alive - a.alive) || (b.hit - a.hit) || (a.sum - b.sum) || (a.p < b.p ? -1 : a.p > b.p ? 1 : 0); });
+  }
   // 화면용: 끝난 경기가 그대로면 다시 굴리지 않음(점수 +1마다 다시 그려서)
   var oddsMemo = { s: null, k: null, v: null };
   function predOdds(setup, live) {
@@ -654,6 +673,6 @@ var Tourney = (function () {
 
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
     groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts,
-    predGroups: predGroups, maskName: maskName, leagueDone: leagueDone, champOdds: champOdds, predOdds: predOdds, predRank: predRank, gradeOf: gradeOf, groupColor: groupColor };
+    predGroups: predGroups, maskName: maskName, leagueDone: leagueDone, champOdds: champOdds, predOdds: predOdds, predRank: predRank, predRanks: predRanks, gradeOf: gradeOf, groupColor: groupColor };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;

@@ -858,12 +858,14 @@ test('빔 마감 뒤, 리그 절반 전: 순위 없이 "절반이 끝나면" 안
   assert.ok(/절반이 끝나면/.test(p), p);
   assert.ok(!/tlv-pr-row/.test(p));
 });
-test('빔 리그 절반 넘음: 예측 성공 유력 순서(이름 가림 "강**" + 확률), 전부 맞힐 수 있는 사람 수', () => {
+test('빔 리그 절반 넘음: 예측 성공 유력 순서(이름 가림 "강**" + 고른 팀 지금 순위 상자), 전부 맞힐 수 있는 사람 수', () => {
   // 1시드 1t1 2승(끝), 2시드 2-1·2-2 끝(2t1 2승) → p1(1t1·2t1) 100%, p2·p3 0%
   const live = { '1-1': D2(21, 10), '1-2': D2(21, 12), '1-3': D2(21, 19), '2-1': D2(21, 12), '2-2': D2(21, 15) };
   const p = tvPred({ closed: true, n: 3, counts: {}, list: PRED_L }, live);
   const rows = [...p.matchAll(/class="tlv-pr-row[^"]*"[^>]*>([\s\S]*?)<\/li>/g)].map(x => x[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
-  assert.deepStrictEqual(rows, ['1 강** 100%'], '0%인 사람은 목록에서 뺌: ' + JSON.stringify(rows));
+  assert.deepStrictEqual(rows, ['1 강** 1위 1위'], '12/16 확률 대신 고른 팀 지금 순위 상자, 우승이 안 되는 사람은 뺌: ' + JSON.stringify(rows));
+  assert.ok(!/%/.test(p), '확률(%) 없음');
+  assert.ok(/<span class="tlv-pb top" style="--gc:var\(--tq-g1\)"/.test(p), '1위 상자는 채움(top) + 조 색');
   assert.ok(/전부 맞힐 수 있는 사람 <b[^>]*>1<\/b>명/.test(p), p);
   assert.ok(!/강하나/.test(p), '끝나기 전엔 이름 가림');
 });
