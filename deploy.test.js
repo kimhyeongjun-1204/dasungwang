@@ -987,4 +987,10 @@ test('12/16 연말 테마(돼장 "연말 반짝반짝 + 공지 느낌", 김형�
   assert.ok(/\.tlv-court, \.tlv-st \{[^}]*background: #fff/.test(live), '코트·순위 칸은 흰 카드 그대로');
 });
 
+test('12/16 하단 탭이 4개가 되자(참가 뺌) 5칸 격자에 왼쪽으로 몰림 → 탭 수만큼 같은 폭', () => {
+  const css = fs.readFileSync(path.join(__dirname, 'app.css'), 'utf8');
+  const r = css.match(/\.bnav \.in \{[^}]*\}/)[0];
+  assert.ok(!/repeat\(5, 1fr\)/.test(r) && /grid-auto-flow: column/.test(r) && /grid-auto-columns: minmax\(0, 1fr\)/.test(r), r);
+});
+
 Promise.all(pending).then(() => console.log(`\n${passed} passed`));

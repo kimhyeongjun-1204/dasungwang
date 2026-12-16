@@ -282,3 +282,19 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 /* 16:31 에셋 팩: 최종 순위(리그 끝 1~3위 확정 · 플레이오프 끝) 카드 오른쪽 위 트로피 돼지 — 순위 줄은 그대로 */
 .tv-final.win { position: relative; padding-right: 92px; }
 .tv-win-pig { position: absolute; top: 8px; right: 10px; width: 76px; height: 96px; background: var(--ye-trophy) center / contain no-repeat; pointer-events: none; }
+
+/* ---- 12/16 16:41 김형준 "우승 예측 페이지 가운데 정렬 + 테마에 맞게": 머리만 금빛 밤(앱 홈 예측 상자와 같은 얼굴) + 고민 돼지, 아래 고르는 곳은 흰 카드 그대로 ---- */
+.tv-pred > .tv-h { position: relative; display: grid; justify-items: center; gap: 4px; margin: -28px calc(var(--sp-4) * -1) 0; padding: 34px 104px 16px; min-height: 108px; align-content: center; text-align: center;
+  background: var(--ye-sky); color: var(--ye-cream); }
+.tv-pred > .tv-h h2 { font-family: var(--font-tq); font-weight: 400; font-size: 26px; color: var(--ye-cream); text-shadow: 0 0 12px rgb(255 214 130 / .55); }
+.tv-pred > .tv-h .tv-pn { color: rgb(255 240 201 / .85); font-size: 13px; }
+.tv-pred > .tv-h .tv-pn b { color: var(--ye-cream); }
+.tv-pred > .tv-h::after { content: ""; position: absolute; right: 8px; bottom: 0; width: 86px; height: 96px; background: var(--ye-think) center bottom / contain no-repeat; filter: drop-shadow(0 3px 6px rgb(0 0 0 / .35)); pointer-events: none; }
+.tv-pred > .ye-flags { z-index: 1; }
+.tv-pred > p { text-align: center; }
+.tv-pred .tv-pg { gap: 8px; padding-top: 4px; }
+.tv-pred .tv-pg-h { justify-self: center; align-self: center; font-size: 15px; }
+.tv-pred .tv-pg-l { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tv-pred .tv-pk { justify-content: center; text-align: center; padding: 6px 8px; }
+.tv-pred .tv-pbtns { position: sticky; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); z-index: 2; margin: 0 calc(var(--sp-4) * -1) calc(var(--sp-4) * -1); padding: 10px var(--sp-4) var(--sp-4);
+  background: linear-gradient(rgb(255 255 255 / 0), #fff 14px); }

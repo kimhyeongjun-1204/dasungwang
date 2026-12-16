@@ -686,4 +686,15 @@ test('12/16 연말 테마: 예측 화면 카드 맨 위에 깃발 줄(장식만)
   assert.ok(/data-act="t-v-pk"/.test(html) && /data-act="t-v-psub"/.test(html));
 });
 
+test('12/16 16:41 김형준 "우승 예측 페이지 가운데 정렬 + 테마에 맞게 캐릭터·디자인": 머리는 금빛 밤 + 고민 돼지, 팀 버튼은 2칸 꽉 찬 격자(가운데), 예측 내기는 아래 붙음', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_view.css'), 'utf8');
+  const rule = sel => (css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\>]/g, '\\$&') + ' \\{[^}]*\\}', 'g')) || []).join(' ');
+  assert.ok(/background: var\(--ye-sky\)/.test(rule('.tv-pred > .tv-h')) && /text-align: center/.test(rule('.tv-pred > .tv-h')), '머리: 금빛 밤, 가운데: ' + rule('.tv-pred > .tv-h'));
+  assert.ok(/var\(--ye-think\)/.test(rule('.tv-pred > .tv-h::after')), '고민 돼지');
+  assert.ok(/display: grid/.test(rule('.tv-pg-l')) && /repeat\(2, minmax\(0, 1fr\)\)/.test(rule('.tv-pg-l')), '팀 버튼 2칸 격자: ' + rule('.tv-pg-l'));
+  assert.ok(/justify-content: center/.test(rule('.tv-pred .tv-pk')) && /text-align: center/.test(rule('.tv-pred .tv-pk')), '버튼 글자 가운데');
+  assert.ok(/justify-self: center/.test(rule('.tv-pred .tv-pg-h')), '조 이름 가운데');
+  assert.ok(/position: sticky/.test(rule('.tv-pred .tv-pbtns')), '예측 내기 버튼은 아래 붙음');
+});
+
 console.log(`\n${passed} passed`);
