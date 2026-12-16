@@ -1294,10 +1294,10 @@ test('closedLabel: 막아 둔 날 중 신청자가 있으면 "신청 마감"(밴
   assert.strictEqual(L.closedLabel({ closed: true, entries: [] }), '쉬는 날');
   assert.strictEqual(L.closedLabel({ closed: false, entries: [{ status: 'in' }] }), null, '안 막은 날은 null');
 });
-test('app.js: 막아 둔 날 문구 세 곳(주 카드·날 카드 칩·안내)이 closedLabel을 씀, 돼장 체크칸은 "신청 막기"', () => {
+test('app.js: 막아 둔 날 문구 두 곳(날 카드 칩·안내 — 12/16 홈 주 카드는 없앰)이 closedLabel을 씀, 돼장 체크칸은 "신청 막기"', () => {
   const app = require('fs').readFileSync(require('path').join(__dirname, 'app.js'), 'utf8');
   assert.ok(!/'쉬는 날'/.test(app.replace(/\/\/.*$/gm, '')), "'쉬는 날'을 직접 쓰는 곳이 남음");
-  assert.ok((app.match(/L\.closedLabel\(row\)/g) || []).length >= 3);
+  assert.ok((app.match(/L\.closedLabel\(row\)/g) || []).length >= 2);
   assert.ok(/> 신청 막기 <span class="muted">\(쉬는 날·마감\)<\/span><\/label>/.test(app));
 });
 

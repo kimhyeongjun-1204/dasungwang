@@ -200,8 +200,9 @@
   function bottomNav() {
     var on = DSW_TABS.indexOf(ui.tab) >= 0 ? 'week' : ui.tab;
     // 뚱뚱배(2026-12-01): 대회 기간(공개된 대회가 30일 안~다음 날)엔 기록 자리에 뚱뚱배, 기록은 내 정보 안에서
+    // 12/16 김형준 "운동 참가 메뉴는 안 쓰니 없애줘": 참가 탭 뺌(viewSignup 코드는 남김 — 다시 쓰면 홈 다음 자리에 참가 탭만 되살림)
     var fifth = TApp.navOn(todayKST()) ? ['ddb', TApp.LABEL, '🏆'] : ['records', '기록', '🏆'];
-    return '<nav class="bnav" aria-label="메뉴"><div class="in">' + [['home', '홈', '🏠'], ['signup', '참가', '🏸'], ['week', '다승왕', '🐷'], fifth, ['my', '내 정보', '🙂']].map(function (t) {
+    return '<nav class="bnav" aria-label="메뉴"><div class="in">' + [['home', '홈', '🏠'], ['week', '다승왕', '🐷'], fifth, ['my', '내 정보', '🙂']].map(function (t) {
       return '<button data-act="tab" data-v="' + t[0] + '"' + (on === t[0] ? ' aria-current="page"' : '') + '><i aria-hidden="true">' + t[2] + '</i>' + t[1] + '</button>';
     }).join('') + '</div></nav>';
   }
@@ -219,17 +220,7 @@
   function bandLink(post, cls, inner) { return '<a class="' + cls + '" href="' + Club.postUrl(post) + '" target="_blank" rel="noopener">' + inner + '</a>'; }
   function viewHome() {
     var t = todayKST(), h = L.homeSummary(work, t, ui.me || null), out = '';
-    var wk = sgShownWeeks(t)[0], my = 0, myWait = 0;   // 이번 주가 끝났으면 다음 주
-    if (!sg.at && !sg.busy) loadSignups();
-    var days = []; for (var d = wk.from; d <= wk.to; d = addDay(d)) days.push(d);
-    out += '<section class="card hm-join"><div class="hm-head"><h2>운동 참가 <span class="small muted num">' + md(wk.from) + '–' + md(wk.to) + '</span></h2></div>' +
-      '<div class="hm-days" style="grid-template-columns:repeat(' + days.length + ',minmax(0,1fr))">' + days.map(function (x) {
-        var row = sg.rows[x], sd = row ? L.signupDay(row, ui.me) : null, mine = sd && sd.mine;
-        if (mine) { if (mine.status === 'in') my++; else myWait++; }
-        var em = x < t ? '지남' : row && row.closed ? L.closedLabel(row) : mine ? (mine.status === 'in' ? '신청함' : '대기 ' + mine.no) : !row ? '…' : sd.full ? '꽉 참' : sd.left + '자리';
-        return '<span class="hm-day' + (x === t ? ' today' : x < t ? ' past' : '') + (mine ? ' mine-' + mine.status : '') + '"><b>' + dowOf(x) + '</b><small class="num">' + md(x) + '</small><em>' + em + '</em></span>';
-      }).join('') + '</div>' +
-      '<button class="btn primary hm-band" data-act="tab" data-v="signup">' + (my || myWait ? '내 신청 ' + my + '일' + (myWait ? ' · 대기 ' + myWait + '일' : '') + ' · 신청하러 가기 ›' : '참가 신청하러 가기 ›') + '</button></section>';
+    // 12/16 김형준 "운동 참가 메뉴는 안 쓰니 없애줘": 홈 맨 위 운동 참가 카드(이번 주 요일·남은 자리·신청하러 가기)를 뺌
     var st = h.status === 'live' ? '● 시즌 진행 중' : h.status === 'upcoming' ? '시즌 시작 전' : '시즌 종료';
     var nextTxt = h.next ? (h.next === t ? '오늘' : '이번 주') + ' ' + md(h.next) + '(수) 17:30' : '시즌이 끝났어요';
     var tier = /^(hell|heaven|mid)$/.test(h.myTier || '') ? ' · 내 배정 <b class="' + h.myTier + '">' + TIER_LABEL[h.myTier] + '</b>' : '';
@@ -1429,11 +1420,7 @@
       (rows ? (function () { var R = L.attendRank(rows, t), m = R.filter(function (x) { return x.pid === ui.me; })[0];
         return '<p class="my-rank small"><b>' + (+ym.slice(5, 7)) + '월 출석 ' + (m ? m.n + '회 · ' + m.rank + '위' : '0회') + '</b> <span class="muted">(' + R.length + '명 중)</span></p>'; })() : '') +
       (rows ? '<p class="my-legend small"><span class="lg-done">✓ 운동함 <b class="num">' + cnt.done + '</b></span><span class="lg-plan">✓ 신청 <b class="num">' + cnt.plan + '</b></span><span class="lg-wait">대기 <b class="num">' + cnt.wait + '</b></span></p>' : '<p class="muted small">불러오는 중…</p>') + '</section>';
-    // 다가오는 신청 (이번 주·다음 주 명단에서)
-    var up = Object.keys(sg.rows).sort().filter(function (d) { return d >= t; }).map(function (d) { var m = L.signupDay(sg.rows[d], ui.me).mine; return m ? { d: d, m: m } : null; }).filter(Boolean);
-    out += '<section class="card"><h2>다가오는 운동</h2>' + (up.length ? '<ul class="my-up">' + up.map(function (x) {
-      return '<li><b class="num">' + md(x.d) + '(' + dowOf(x.d) + ')</b>' + (x.m.status === 'in' ? '<span class="chip sg-in">신청함</span>' : '<span class="chip sg-wait">대기 ' + x.m.no + '번</span>') + '</li>';
-    }).join('') + '</ul>' : '<p class="muted small">아직 신청한 날이 없어요.</p>') + '<button class="btn" data-act="tab" data-v="signup">참가 신청하러 가기 ›</button></section>';
+    // 12/16 다가오는 신청 카드(참가 신청 바로가기 포함)는 참가 메뉴와 같이 뺌
     // 대회 기록: 앱 대회만(다승왕전, 뚱뚱배는 앱에서 열리면)
     var r = L.myDsw(work, ui.me);
     out += '<section class="card"><h2>대회 기록</h2><div class="my-t"><b>돼지지옥 다승왕전</b><span class="num">' + (r.n ? r.n + '주 · ' + r.w + '승 ' + r.l + '패' : '아직 안 나갔어요') + '</span></div>' +
@@ -2473,7 +2460,7 @@
     loadAllPreds().then(render);
     setInterval(predTick, 1000);
     // 참가 탭·홈을 보고 있으면 30초마다 명단 새로 (다른 사람 신청·취소 반영)
-    setInterval(function () { if (member.ok && (ui.tab === 'signup' || ui.tab === 'home') && document.visibilityState === 'visible' && !sg.busy) loadSignups(); }, 30000);
+    setInterval(function () { if (member.ok && ui.tab === 'signup' && document.visibilityState === 'visible' && !sg.busy) loadSignups(); }, 30000);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && pred.week) { refreshPred(); loadAllPreds().then(render); } });
   }
   try { remote = R.connect(window.DDW_CONFIG, window.supabase); }
