@@ -81,7 +81,7 @@ var TApp = (function () {
     var R = ctx.remote(), t0 = Date.now();
     return Promise.all([R.tLive(t.id), R.availability(t.date).catch(function () { return null; })]).then(function (x) {
       st.live = mergeLive(st.live, liveMap(x[0]), st.liveAt, t0); st.res = mergeRes(st.res, resMap(x[0]), st.liveAt, t0); if (x[1]) st.away = awayMap(x[1]); st.at = Date.now(); ctx.render();
-      // 예측은 첫 경기 시작에 닫힘 → 닫힌 판(이름 목록)을 한 번 다시 읽음
+      // 경기가 바뀔 때 예측판도 한 번 다시 읽음(12/16 16:20부터 마감은 대회 날 17:30 — 서버 t_pred_deadline)
       if (st.pred && !st.pred.closed && Object.keys(st.live).some(function (k) { var L = st.live[k]; return L && (L.status === 'playing' || L.status === 'done'); }))
         predBoard(t.id).then(function (b) { if (b) { st.pred = b; ctx.render(); } });
     }, function () { });

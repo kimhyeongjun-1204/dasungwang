@@ -2341,3 +2341,5 @@ $ node logic.test.js; node deploy.test.js   (테스트 먼저 FAIL 2건 확인 �
 - 가짜 서버(tools/mock_tourney.js)도 같은 규칙. MOCK_PRED_CLOSED=1이면 마감
 - 테스트 먼저 FAIL(SQL 3 · tview 1) → SQL 41 ok(로컬 Postgres 16, begin…rollback) · tview 62 · 나머지 그대로. 새 함수는 anon 실행 권한 없음 확인
 - 운영 읽기(16:3x, 공개 키로 읽기만): t_pred_board closed=false·1명 참여, t_live 0행, 대회 상태 live(rev 2) — 시험 경기는 이미 지워져 지금은 열려 있음
+- 추가(같은 PR): '첫 경기' 문구가 두 곳 더 남아 있었음 — 빔 우승 예측 칸("첫 경기 시작에 마감" → "12/18(금) 17:30 마감"), 로그인 안 한 예측 화면("(첫 경기 시작 전까지)" → "(12/18(금) 17:30까지)"). 둘 다 테스트 먼저(tlive FAIL 1)
+- 실수: 로그인 안 한 화면 테스트를 noMember 없이 써서 로그인한 화면을 검사함 → 고치기 전에도 통과. noMember를 넣고, 옛 문구로 되돌리면 FAIL 나는 것(변이) 확인
