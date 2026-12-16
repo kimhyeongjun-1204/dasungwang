@@ -696,6 +696,8 @@ test('12/16 16:41 김형준 "우승 예측 페이지 가운데 정렬 + 테마�
   assert.ok(/justify-content: center/.test(rule('.tv-pred .tv-pk')) && /text-align: center/.test(rule('.tv-pred .tv-pk')), '버튼 글자 가운데');
   assert.ok(/justify-self: center/.test(rule('.tv-pred .tv-pg-h')), '조 이름 가운데');
   assert.ok(/position: sticky/.test(rule('.tv-pred .tv-pbtns')), '예측 내기 버튼은 아래 붙음');
+});
+
 test('12/16 마감 = 대회 날 17:30: 로그인 안 한 화면에도 "첫 경기"가 아니라 그 시각', () => {
   const { html } = draw('pred', { live: {}, ui: { me: null }, pred: OPEN(0), noMember: true });
   assert.ok(/로그인하면 예측할 수 있어요/.test(html), '로그인 안 한 화면');
