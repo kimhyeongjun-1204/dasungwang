@@ -250,9 +250,8 @@ var TApp = (function () {
     // 12/16 김형준 "예측 상자로 들어가면 예측 탭만": 탭줄 없이 예측만 + 돌아가기
     if (v === 'pred') return '<div class="tq tq-pred">' + call('pred') + '</div>';   // 12/16 "뚱뚱배 탭은 없애줘": 뚱뚱배로 가는 링크 없음, 돌아가기는 맨 위 ‹ 라켓뚱보단
     var t = cur(), esc = ctx.esc;
-    // 12/1 김형준: 머리는 디자인 그림 그대로(연하게) — 제목·리본·깃발·전구가 그림 안에 있음. 대회 이름은 화면 읽기용으로만
-    // 12/16 돼장 "연말 반짝반짝 + 공지(새 포스터) 느낌": 금빛 밤 액자 + 깃발·반짝이 + 그림 + 칠판(일시·장소)
-    var head = t ? '<header class="tq-head art">' + YE_DECO + '<h1 class="tq-sr">' + esc(t.name) + '</h1><div class="tq-art" aria-hidden="true"></div>' +
+    // 12/16 돼장 "연말 반짝반짝 + 공지(새 포스터) 느낌": 새 포스터 위쪽 그림 + 반짝이 + 칠판(일시·장소). 깃발·전구는 그림 안에 있어서 코드 깃발은 안 씀
+    var head = t ? '<header class="tq-head art">' + YE_SPARKS + '<h1 class="tq-sr">' + esc(t.name) + '</h1><div class="tq-art" aria-hidden="true"></div>' +
         '<div class="tq-board" role="group" aria-label="일시와 장소"><p><b>일시</b><span>' + esc(ymdDow(t.date)) + ' ' + START + '</span></p>' + (t.venue ? '<p><b>장소</b><span>' + esc(t.venue) + '</span></p>' : '') + '</div></header>'
       : '<header class="tq-head"><span class="tq-flags" aria-hidden="true"></span><span class="tq-lights" aria-hidden="true"></span><span class="tq-ribbon">' + LABEL + '</span>' +
         '<h1 class="tq-title">' + (st.loading ? '불러오는 중…' : '열린 대회가 없어요') + '</h1></header>';
@@ -291,7 +290,8 @@ var TApp = (function () {
   function tabTo(v) { if (ctx.tabTo) ctx.tabTo(v); else ctx.ui.tab = v; }
   // 12/16 연말 장식(깃발 줄·반짝이 6개) — 화면 파일들도 TApp.YE_DECO로 씀
   var YE_FLAGS = '<span class="ye-flags" aria-hidden="true"></span>';
-  var YE_DECO = YE_FLAGS + '<span class="ye-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
+  var YE_SPARKS = '<span class="ye-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
+  var YE_DECO = YE_FLAGS + YE_SPARKS;
   var START = '17:30';
   var DOW_K = ['일', '월', '화', '수', '목', '금', '토'];
   function ymdDow(d) {   // '2026-12-18' → '2026.12.18(금)'

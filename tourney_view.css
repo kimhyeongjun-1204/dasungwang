@@ -270,9 +270,13 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 .tv-hpred .tv-hpred-l b { color: #fff; }
 /* 12/16 앱 홈 예측 상자: 다승왕전 카드(빨강·파랑)와 구분되게 뚱뚱배 포스터 느낌(밤 보라·금빛 전구·금색 제목) */
 /* 12/16 연말: 앱 홈 예측 상자 = 포스터 금빛 밤 + 깃발 줄 + 반짝이. 흰 '예측 보기' 줄은 그대로(누르는 곳이 바로 보이게) */
-.ev-card.tv-hpred { position: relative; overflow: hidden; padding-top: 28px; border-top: 0; background: var(--ye-sky); box-shadow: 0 6px 18px rgb(43 26 30 / .28); }
+.ev-card.tv-hpred { position: relative; overflow: hidden; padding-top: 28px; border-top: 0; box-shadow: 0 6px 18px rgb(43 26 30 / .28); background: var(--ye-sky); }
+/* 14:32 김형준 시안 "포스터 활용": 오른쪽에 트로피 든 돼지(포스터), 왼쪽 끝은 투명하게 번져서 경계가 안 보이게. 글씨는 왼쪽 어두운 곳 */
+.tv-hpred::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 56%; pointer-events: none; background: var(--ye-pig) right center / cover no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); }
+.tv-hpred .tv-hpred-l { position: relative; }
 .tv-hpred .tv-hpred-t { position: relative; font-family: var(--font-tq); font-size: 21px; font-weight: 400; color: var(--ye-cream); text-shadow: 0 0 12px rgb(255 214 130 / .55), 0 1px 0 rgb(120 70 20 / .6); }
-.tv-hpred .ev-act { position: relative; }
+.tv-hpred .ev-act { position: relative; max-width: 62%; }   /* 흰 줄이 돼지를 안 가리게 */
 .tv-hpred .ev-act b { color: var(--ye-wine); }
 .tq-pred .tq-back { display: block; margin: 0 auto 4px 0; text-align: left; }
 .tv-pred .ye-flags::after { display: none; }   /* 흰 카드 위에선 전구가 얼룩처럼 보여서 깃발만 */

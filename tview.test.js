@@ -399,7 +399,9 @@ test('homeCard: 12/16 김형준 "뚱뚱배 링크를 빼라" — 앱 홈에 뚱�
   // 12/16 김형준 "다승왕전 디자인 왜 저래 됐니": 예측 상자가 다승왕전 카드와 같은 빨강·파랑이라 쌍둥이처럼 보임 → 뚱뚱배 포스터(밤 보라·금빛 전구)
   assert.ok(/<span class="ye-flags" aria-hidden="true"><\/span><span class="ye-sparks" aria-hidden="true">(<i><\/i>){6}<\/span>/.test(html), '12/16 연말: 깃발·반짝이');
   const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_view.css'), 'utf8');
-  assert.ok(/\.ev-card\.tv-hpred \{[^}]*background: var\(--ye-sky\)/.test(css), '예측 상자 배경은 포스터 금빛 밤(다승왕전 빨강·파랑 아님)');
+  // 14:32 김형준 시안 "포스터 활용": 오른쪽에 트로피 든 돼지(포스터에서 잘라냄), 왼쪽은 어둡게 글씨, 흰 '예측 보기' 줄은 돼지를 안 가리게 왼쪽만
+  assert.ok(/\.ev-card\.tv-hpred \{[^}]*background: var\(--ye-sky\)/.test(css) && /\.tv-hpred::before \{[^}]*right: 0[^}]*var\(--ye-pig\)[^}]*mask-image: linear-gradient\(90deg, transparent/.test(css), '금빛 밤 위 오른쪽 돼지, 왼쪽 끝은 번짐');
+  assert.ok(/\.tv-hpred \.ev-act \{[^}]*max-width: 62%/.test(css), '흰 줄은 왼쪽 62%까지');
   assert.strictEqual(draw('homeCard', { today: '2026-11-01', pred: PB }).html, '', '대회 기간 전이면 안 보임');
 });
 
