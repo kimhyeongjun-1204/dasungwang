@@ -848,9 +848,9 @@ test('빔: 예측판이 없으면 예측 칸 없음', () => {
   const c = open({ ui: { me: null } }); TA.st.pred = null;
   assert.ok(!/tlv-pred/.test(TL.views.tv(c, TA.st)));
 });
-test('빔 마감 전: "우승 예측 · N명 참여 · 첫 경기 시작에 마감"', () => {
+test('빔 마감 전: "우승 예측 · 첫 경기 시작에 마감"(참여 인원은 12/16부터 안 보임)', () => {
   const p = tvPred({ closed: false, n: 3, counts: {}, list: null });
-  assert.ok(/우승 예측/.test(p) && /3명 참여/.test(p) && /첫 경기 시작에 마감/.test(p), p);
+  assert.ok(/우승 예측/.test(p) && !/명 참여/.test(p) && /첫 경기 시작에 마감/.test(p), '12/16 참여 인원 숨김: ' + p);
   assert.ok(!/tlv-pr-row/.test(p));
 });
 test('빔 마감 뒤, 리그 절반 전: 순위 없이 "절반이 끝나면" 안내', () => {

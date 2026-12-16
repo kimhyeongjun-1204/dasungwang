@@ -481,7 +481,7 @@ test('홈: 예측판이 없으면(서버 준비 전·못 읽음) 예측 카드 �
 test('홈 마감 전: 조마다 팀 버튼, 참여 인원, 다 고르기 전엔 "예측 내기" 못 누름', () => {
   const { html } = draw('pred', { live: {}, ui: { me: 'p99' }, pred: OPEN(5) });
   assert.ok(html.includes('class="card tv-pred'), '카드');
-  assert.ok(/우승 예측/.test(html) && /5명 참여/.test(html));
+  assert.ok(/우승 예측/.test(html) && !/명 참여/.test(html), '12/16 김형준 "예측한 명수 안 보이게"');
   const btns = [...html.matchAll(/data-act="t-v-pk" data-g="(\w+)" data-t="(\w+)"/g)].map(x => x[1] + ':' + x[2]);
   assert.deepStrictEqual(btns, ['1:1t1', '1:1t2', '1:1t3', '1:1t4', '2:2t1', '2:2t2', '2:2t3', '3:3t1', '3:3t2', '3:3t3']);
   assert.ok(/data-act="t-v-psub"[^>]*disabled/.test(html), '다 안 골랐으면 못 냄');
@@ -523,7 +523,7 @@ test('홈 마감 뒤: 내 예측 팀마다 지금 순위 상자, "지금 순위�
   assert.strictEqual((card.match(/<span class="tv-pr-rk">–<\/span>/g) || []).length, 2, '끝난 경기가 없는 조(소갈비·닭갈비)는 순위 대신 –');
   assert.ok(!/data-act="t-v-pk"/.test(html), '마감 뒤엔 못 고름');
   ({ html } = draw('pred', { live: LEAGUE1, ui: { me: 'p98' }, pred: closed }));
-  assert.ok(/예측 마감 · 2명 참여/.test(html));
+  assert.ok(/예측 마감/.test(html) && !/명 참여/.test(html));
 });
 
 test('홈 예측 카드(12/16 급수): 조 제목에 급수 얼굴과 급수 색', () => {
@@ -621,7 +621,7 @@ test('12/16 대회 홈엔 예측 카드 대신 작은 상자(누르면 예측 �
   let { html } = draw('home', { live: {}, ui: { me: 'p99' }, pred: OPEN(3) });
   assert.ok(!/data-act="t-v-pk"/.test(html), '홈엔 팀 버튼 없음');
   assert.ok(/<button class="card tv-pbox" data-act="t-go" data-v="pred">/.test(html));
-  assert.ok(/조마다 우승 팀 고르기/.test(html) && /3명 참여/.test(html));
+  assert.ok(/조마다 우승 팀 고르기/.test(html) && !/명 참여/.test(html));
   ({ html } = draw('home', { live: {}, ui: { me: 'p99' }, pred: OPEN(3), predMine: { 1: '1t1', 2: '2t1', 3: '3t1' } }));
   assert.ok(/냈어요/.test(html.match(/tv-pbox[\s\S]*?<\/button>/)[0]));
   ({ html } = draw('home', { live: LEAGUE1, ui: { me: 'p99' }, pred: { closed: true, n: 2, counts: {}, list: [] }, predMine: { 1: '1t1', 2: '2t1', 3: '3t1' } }));
@@ -637,7 +637,7 @@ test('12/16 예측 화면(pred): 탭줄 없이 예측만, 맨 위 "‹ 뚱뚱배
 test('12/16 앱 홈 대회 카드 아래 "뚱뚱배 우승 예측" 상자(t-pred), 예측판이 없으면 없음', () => {
   let { html } = draw('homeCard', { today: '2026-12-16', ui: { me: 'p99' }, pred: OPEN(4) });
   assert.ok(/<button class="ev-card tv-hpred" data-act="t-pred">/.test(html), html.slice(-400));
-  assert.ok(/우승 예측/.test(html) && /4명 참여/.test(html));
+  assert.ok(/우승 예측/.test(html) && !/명 참여/.test(html));
   ({ html } = draw('homeCard', { today: '2026-12-16', ui: { me: 'p99' } }));
   assert.ok(!/t-pred/.test(html));
 });
@@ -650,6 +650,12 @@ test('12/16 같은 조합 막기: 고른 조합이 이미 누가 낸 조합이�
   assert.ok(!/이미 다른 사람이/.test(html) && !/data-act="t-v-psub"[^>]*disabled/.test(html), '한 팀만 달라도 됨');
   ({ html } = draw('pred', { live: {}, ui: { me: 'p99' }, pred: b, predMine: { 1: '1t1', 2: '2t1', 3: '3t1' }, pedit: true, pk: { 1: '1t1', 2: '2t1', 3: '3t1' } }));
   assert.ok(!/이미 다른 사람이/.test(html), '내가 낸 조합은 막지 않음');
+});
+
+test('12/16 김형준 "예측한 명수 안 보이게": 예측 화면 팀 버튼에 고른 인원(N명) 없음', () => {
+  const { html } = draw('pred', { live: {}, ui: { me: 'p99' }, pred: OPEN(5), pk: {} });
+  assert.ok(/data-act="t-v-pk"/.test(html));
+  assert.ok(!/\d+명/.test((html.match(/tv-pred[\s\S]*?<\/section>/) || [''])[0]), '숫자+명 없음');
 });
 
 console.log(`\n${passed} passed`);
