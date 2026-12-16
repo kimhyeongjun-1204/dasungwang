@@ -231,6 +231,43 @@ var TView = (function () {
     return '<div class="tv-next"><span class="tv-next-t">다음 경기</span><b>' + main + '</b><div class="small">vs ' + opp + ' · ' + esc(noLabel(n.m)) +
       '<span class="muted"> · 한 경기 평균 ' + cy.min + '분 기준 ' + (cy.measured ? '(오늘 기록)' : '예상') + '</span></div></div>';
   }
+
+  // ===== 12/16 우승 예측 카드: 조마다 우승 팀 하나(돼장 "그 조 우승 침"). 첫 경기 시작에 마감 =====
+  function predCard(ctx, st, s, live) {
+    var b = st.pred; if (!b) return '';
+    var esc = ctx.esc, pm = ctx.pm(), TT = window.Tourney || Tourney, gs = TT.predGroups(s), mine = st.predMine;
+    var gName = function (gid) { return esc(gn(groupById(s, gid))); };
+    var head = '<div class="tv-h"><h2>우승 예측</h2><span class="small muted">' + b.n + '명 참여</span></div>';
+    if (b.closed) {
+      if (!mine) return '<section class="card tv-pred done">' + head + '<p class="small muted">예측 마감 · ' + b.n + '명 참여 · 조마다 우승 팀을 다 맞히면 상품</p></section>';
+      var odds = TT.predOdds(s, live), all = 1;
+      var rows = gs.map(function (g) {
+        var p = (odds[g] && odds[g][mine[g]]) || 0; all *= p;
+        return '<div class="tv-pr"><span class="tv-pr-g">' + gName(g) + '</span><b class="tv-pr-t">' + esc(teamName(s, mine[g], pm)) + '</b><span class="num tv-pr-p' + (p === 0 ? ' out' : p === 1 ? ' in' : '') + '">' + pct(p) + '</span></div>';
+      }).join('');
+      return '<section class="card tv-pred done">' + head + '<p class="tv-pr-all">전부 맞힐 확률 약 <b class="num">' + pct(all) + '</b></p>' + rows +
+        '<p class="small muted">팀 옆 숫자 = 지금 성적으로 남은 경기를 굴려 본 그 조 우승 확률</p></section>';
+    }
+    var mt = ctx.member && ctx.member(), logged = !!(mt && mt.ok && mt.token);
+    if (!logged) return '<section class="card tv-pred">' + head + '<p class="small muted">조마다 우승할 팀을 하나씩 골라요. 다 맞히면 상품! 로그인하면 예측할 수 있어요. (첫 경기 시작 전까지)</p></section>';
+    var pk = S.pk || (mine ? Object.assign({}, mine) : {});
+    var full = gs.every(function (g) { return pk[g]; }), same = mine && gs.every(function (g) { return pk[g] === mine[g]; });
+    var counts = b.counts || {};
+    var out = '<section class="card tv-pred">' + head +
+      '<p class="small muted">조마다 우승할 팀을 하나씩 골라요. 다 맞히면 상품! 첫 경기 시작 전까지 바꿀 수 있어요.</p>' +
+      (mine ? '<p class="tv-pr-ok">냈어요 ✓</p>' : '') +
+      gs.map(function (g) {
+        return '<div class="tv-pg"><b class="tv-pg-h">' + gName(g) + '</b><div class="tv-pg-l">' + teamsIn(s, g).map(function (t) {
+          var n = (counts[g] && counts[g][t.id]) || 0;
+          return '<button type="button" class="tv-pk" data-act="t-v-pk" data-g="' + esc(g) + '" data-t="' + esc(t.id) + '" aria-pressed="' + (pk[g] === t.id) + '">' + esc(teamName(s, t.id, pm)) +
+            (n ? '<small class="num">' + n + '명</small>' : '') + '</button>';
+        }).join('') + '</div></div>';
+      }).join('');
+    var dis = !full || same || (st.busy && st.busy.pred);
+    return out + '<button type="button" class="btn tv-psub" data-act="t-v-psub"' + (dis ? ' disabled' : '') + '>' + (mine ? '바꾸기' : '예측 내기') + '</button></section>';
+  }
+  function pct(p) { return p >= 1 ? '100%' : p <= 0 ? '0%' : p < 0.01 ? '1% 미만' : Math.round(p * 100) + '%'; }
+  function teamsIn(s, gid) { return (s.teams || []).filter(function (t) { return t.group === gid; }); }
   function viewHome(ctx, st) {
     var t = TApp.cur(), s = t.setup, pm = ctx.pm(), esc = ctx.esc, live = st.live || {};
     var me = TApp.me(), mine = teamOf(s, me);
@@ -246,6 +283,7 @@ var TView = (function () {
     } else {
       out += '<section class="card tv-guest"><b>이번 대회 참가자가 아니에요</b><span class="small muted">경기와 순위는 함께 볼 수 있어요.</span></section>';
     }
+    out += predCard(ctx, st, s, live);
     // 실시간 코트 (12/2 김형준: '지금 코트' → '실시간', 내 경기 위로. 회원 폰 '심판 하기'는 없앰 — 심판은 코트 태블릿)
     var cs = courtsNow(t, live), any = cs.some(function (c) { return c.m; });
     out += '<section class="card tv-courts"><div class="tv-h"><h2>실시간</h2>' + liveDot(st) + '</div>' +
@@ -449,6 +487,14 @@ var TView = (function () {
     TApp.view('standings', viewStandings);
     TApp.view('homeCard', viewHomeCard);
     TApp.act('t-v-g', function (el, ev, ctx) { S.g = el.getAttribute('data-v'); ctx.render(); });
+    TApp.act('t-v-pk', function (el, ev, ctx) {
+      var st = TApp.st; S.pk = S.pk || (st.predMine ? Object.assign({}, st.predMine) : {});
+      S.pk[el.getAttribute('data-g')] = el.getAttribute('data-t'); if (ctx && ctx.render) ctx.render();
+    });
+    TApp.act('t-v-psub', function () {
+      var pk = S.pk || TApp.st.predMine; if (!pk) return;
+      TApp.predSubmit(Object.assign({}, pk)).then(function () { S.pk = null; }, function () { });
+    });
   }
 
   return {

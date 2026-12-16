@@ -23,7 +23,36 @@ function create(ctx) {
     return s.matches.every(m => teams.has(m.a) && teams.has(m.b));
   }
 
+  // 우승 예측(12/16) — supabase migrations_2026-12-16_tourney_pred.sql 흉내
+  const preds = new Map();   // tid → Map(pid → picks)
+  const predClosed = tid => S.live.some(l => l.tournament_id === tid && (l.status === 'playing' || l.status === 'done'));
   const rpc = {
+    t_pred_submit: (a, res) => {
+      const pid = ctx.memberOf(a.token); if (!pid) return ctx.fail(res, 'unauthorized');
+      if (!ctx.players().some(p => p.id === pid && p.active !== false)) return ctx.fail(res, 'bad_player');
+      const t = tour(a.p_tid); if (!t || !['published', 'live'].includes(t.status)) return ctx.fail(res, 'not_open');
+      if (predClosed(t.id)) return ctx.fail(res, 'closed');
+      const gs = T.predGroups(t.setup), pk = a.p_picks;
+      if (!pk || typeof pk !== 'object' || Array.isArray(pk) || !gs.length || Object.keys(pk).sort().join() !== gs.join() ||
+        gs.some(g => !t.setup.teams.some(x => x.id === pk[g] && x.group === g))) return ctx.fail(res, 'bad_picks');
+      if (!preds.has(t.id)) preds.set(t.id, new Map());
+      preds.get(t.id).set(pid, pk); ctx.send(res, 200, JSON.stringify(iso()));
+    },
+    t_pred_mine: (a, res) => {
+      const pid = ctx.memberOf(a.token); if (!pid) return ctx.fail(res, 'unauthorized');
+      const m = preds.get(a.p_tid); ctx.send(res, 200, JSON.stringify((m && m.get(pid)) || null));
+    },
+    t_pred_board: (a, res) => {
+      const t = tour(a.p_tid); if (!t || t.status === 'draft') return ctx.send(res, 200, 'null');
+      const m = preds.get(t.id) || new Map(), c = predClosed(t.id), counts = {};
+      m.forEach(pk => Object.keys(pk).forEach(g => { counts[g] = counts[g] || {}; counts[g][pk[g]] = (counts[g][pk[g]] || 0) + 1; }));
+      const list = c ? [...m.keys()].sort().map(p => ({ p, picks: m.get(p) })) : null;
+      ctx.send(res, 200, JSON.stringify({ closed: c, n: m.size, counts, list }));
+    },
+    admin_t_pred_delete: (a, res) => {
+      if (ctx.roleOf(a.token) !== 'admin') return ctx.fail(res, 'unauthorized');
+      const m = preds.get(a.p_tid); ctx.send(res, 200, JSON.stringify(!!(m && m.delete(a.p_pid))));
+    },
     tablet_login: (a, res) => {
       if (TB.lockedUntil > ctx.now()) return ctx.fail(res, 'locked');
       if (String(a.p_pin || '') !== TB.pin) {
@@ -205,7 +234,12 @@ function create(ctx) {
     const day = new Date(ctx.now() + 9 * 3600e3).toISOString().slice(0, 10);
     S.tournaments.push({ id: 'ddb2026', name: '송년 뚠뚠배', date: day, venue: '풍덕초 체육관', courts: [1, 2, 3, 4], status: 'live', setup, rev: 1, updated_at: iso() });
     const t = S.tournaments[0], at = n => new Date(ctx.now() - n * 60e3).toISOString();
-    [[1, 2], [2, 3], [3, 3], [4, 2]].forEach(([court, nDone]) => {
+    // 예측(가짜 회원 id로): 조마다 팀을 돌려 가며
+    const pm = new Map(), gs = T.predGroups(setup);
+    ctx.players().slice(0, 14).forEach((p, i) => pm.set(p.id, Object.fromEntries(gs.map((g, j) => { const ts = setup.teams.filter(x => x.group === g); return [g, ts[(i + j) % ts.length].id]; }))));
+    preds.set(t.id, pm);
+    // MOCK_SCENE=half → 리그 절반 넘게 끝(빔 '예측 성공 유력' 보기)
+    (process.env.MOCK_SCENE === 'half' ? [[1, 9], [2, 12], [3, 9], [4, 9]] : [[1, 2], [2, 3], [3, 3], [4, 2]]).forEach(([court, nDone]) => {
       const q = T.courtQueue(t.setup, court);
       q.slice(0, nDone).forEach((m, i) => S.live.push({ tournament_id: t.id, match_id: m.id, status: 'done', court: null, played_court: court, score_a: i % 2 ? 17 : m.target, score_b: i % 2 ? m.target : 15, referee: null, version: 30, started_at: at(60 - i * 15), finished_at: at(46 - i * 15), updated_at: at(46 - i * 15) }));
       const m = q[nDone]; S.live.push({ tournament_id: t.id, match_id: m.id, status: 'playing', court, played_court: court, score_a: m.start_a + 6, score_b: m.start_b + 4, referee: null, version: 21, started_at: at(7), finished_at: null, updated_at: at(1) });

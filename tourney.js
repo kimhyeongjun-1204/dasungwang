@@ -580,7 +580,69 @@ var Tourney = (function () {
       suggest: freeCourts.length && ready.length ? { m: ready[0].m, court: freeCourts[0] } : null };
   }
 
+
+  // ===== 12/16 뚱뚱배 우승 예측: 각 조 우승 팀 하나씩(돼장 "그 조 우승 침") =====
+  // 예측할 조 = 스페셜이 아니고 팀이 둘 이상(서버 t_pred_groups와 같게, id 순)
+  function predGroups(setup) {
+    return (setup.groups || []).filter(function (g) {
+      return g.format !== 'special' && (setup.teams || []).filter(function (t) { return t.group === g.id; }).length >= 2;
+    }).map(function (g) { return String(g.id); }).sort();
+  }
+  function maskName(n) { n = String(n || ''); return n.length < 2 ? n : n.charAt(0) + new Array(n.length).join('*'); }
+  function leagueDone(setup, live) {
+    var gs = predGroups(setup), d = 0, t = 0;
+    (setup.matches || []).forEach(function (m) {
+      if (gs.indexOf(String(m.group)) < 0 || (m.stage && m.stage !== 'league')) return;
+      t++; var L = live && live[m.id]; if (L && L.status === 'done') d++;
+    });
+    return { done: d, total: t };
+  }
+  // 남은 리그 경기를 n번 굴려 조마다 1위 확률. 한 경기 이길 확률 = 두 팀 (승+1)/(경기+2) 비율. 끝난 조는 지금 1위가 1
+  function champOdds(setup, live, opt) {
+    opt = opt || {}; live = live || {};
+    var n = opt.n || 2000, rand = rng(opt.seed == null ? 1 : opt.seed), out = {};
+    predGroups(setup).forEach(function (gid) {
+      var ms = (setup.matches || []).filter(function (m) { return String(m.group) === gid && (!m.stage || m.stage === 'league'); });
+      var left = ms.filter(function (m) { var L = live[m.id]; return !L || L.status !== 'done'; });
+      var cnt = {}; teamsOf(setup, gid).forEach(function (t) { cnt[t.id] = 0; });
+      var base = standings(setup, live, gid), str = {};
+      base.forEach(function (r) { str[r.team] = (r.w + 1) / (r.w + r.l + 2); });
+      var runs = left.length ? n : 1;
+      for (var k = 0; k < runs; k++) {
+        var sim = Object.assign({}, live);
+        left.forEach(function (m) {
+          var pa = str[m.a] / (str[m.a] + str[m.b]), aw = rand() < pa, tg = m.target || 21;
+          var lose = Math.max(0, Math.min(tg - 1, Math.round(tg * (0.45 + rand() * 0.45))));
+          sim[m.id] = { status: 'done', score_a: aw ? tg : lose, score_b: aw ? lose : tg };
+        });
+        var top = standings(setup, sim, gid)[0];
+        if (top) cnt[top.team]++;
+      }
+      out[gid] = {}; Object.keys(cnt).forEach(function (t) { out[gid][t] = cnt[t] / runs; });
+    });
+    return out;
+  }
+  // 화면용: 끝난 경기가 그대로면 다시 굴리지 않음(점수 +1마다 다시 그려서)
+  var oddsMemo = { s: null, k: null, v: null };
+  function predOdds(setup, live) {
+    live = live || {};
+    var k = (setup.matches || []).map(function (m) { var L = live[m.id]; return L && L.status === 'done' ? m.id + ':' + L.score_a + ':' + L.score_b : ''; }).join('|');
+    if (oddsMemo.s === setup && oddsMemo.k === k) return oddsMemo.v;
+    var v = champOdds(setup, live, { n: 2000, seed: 1 });
+    oddsMemo = { s: setup, k: k, v: v };
+    return v;
+  }
+  // 사람마다 전부 맞힐 확률 = 조별 고른 팀 우승 확률의 곱. 높은 순, 같으면 id 순
+  function predRank(odds, list) {
+    var gs = Object.keys(odds || {});
+    return (list || []).map(function (x) {
+      var p = 1; gs.forEach(function (g) { p *= (odds[g] && odds[g][x.picks && x.picks[g]]) || 0; });
+      return { p: x.p, picks: x.picks, prob: p, alive: p > 0 };
+    }).sort(function (a, b) { return b.prob - a.prob || (a.p < b.p ? -1 : a.p > b.p ? 1 : 0); });
+  }
+
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
-    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts };
+    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts,
+    predGroups: predGroups, maskName: maskName, leagueDone: leagueDone, champOdds: champOdds, predOdds: predOdds, predRank: predRank };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;

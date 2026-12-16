@@ -286,3 +286,21 @@ button.tl-row:hover { background: var(--surface-2); }
 .tl-tab .tl-pull .tl-pull-h small { color: #7A6A5A; }
 .tl-tab .tl-pull-r { font-size: 16px; padding: 10px 12px; }
 .tl-tab .tl-pull .tl-put { min-height: 48px; font-size: 16px; }
+
+/* 12/16 빔 우승 예측: 순위표 오른쪽 좁은 칸 */
+.tlv-bot { display: flex; gap: 1.25vw; min-height: 0; padding-right: 2.1vw; }
+.tlv-bot .tlv-sts { flex: 1; min-width: 0; padding-right: 0; }
+.tlv-pred { flex: 0 0 17vw; display: flex; flex-direction: column; gap: 0.5vw; min-width: 0; padding: 0.95vw 1.1vw; background: #fff; border: 1px solid #E6DDE2; border-top: 0.35vw solid var(--tq-gold, #E8B53A); border-radius: 1vw; box-shadow: 0 0.1vw 0.3vw rgb(42 22 49 / .06); }
+.tlv-pred h2 { margin: 0; font-size: 1.35vw; font-weight: 900; color: var(--tq-plum, #4A2340); }
+.tlv-pr-n { font-size: 0.95vw; color: #6B5A66; }
+.tlv-pr-cap { margin: 0.4vw 0 0; font-size: 1vw; font-weight: 800; color: #8A5A00; }
+.tlv-pr-msg { margin: 0.6vw 0 0; font-size: 1.1vw; line-height: 1.45; color: #4A3A46; }
+.tlv-pr-sub { margin: auto 0 0; font-size: 1vw; color: #6B5A66; }
+.tlv-pr-sub b { font-size: 1.3vw; color: var(--tq-plum, #4A2340); }
+.tlv-pr-list, .tlv-pr-win { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35vw; }
+.tlv-pr-row { display: flex; align-items: center; gap: 0.6vw; padding: 0.35vw 0.5vw; border-radius: 0.6vw; font-size: 1.35vw; }
+.tlv-pr-row:first-child { background: #FFF4D6; }
+.tlv-pr-i { width: 1.6vw; font-weight: 900; color: #8A5A00; text-align: center; }
+.tlv-pr-row b { flex: 1; min-width: 0; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tlv-pr-p { font-weight: 800; color: var(--tq-plum, #4A2340); }
+.tlv-pr-win li { font-size: 1.5vw; font-weight: 900; color: var(--tq-plum, #4A2340); }

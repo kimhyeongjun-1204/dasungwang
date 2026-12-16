@@ -795,4 +795,67 @@ test('myNext: 두 코트 조 경기는 그 경기 코트 기준으로 몇 경기
   assert.strictEqual(r.court, r.m.court);
 });
 
+// ===== 12/16 뚱뚱배 우승 예측(돼장 "그 조 우승 침", 각 조 1팀씩) =====
+console.log('우승 예측');
+function predSetup() {
+  const s = mkSetup([{ id: '1', n: 4 }, { id: '2', n: 3 }, { id: '9', n: 2, format: 'special' }]);
+  s.matches = T.groupMatches(s);
+  return s;
+}
+const done = (s, live, a, b, sa, sb) => { const m = s.matches.find(x => x.stage === 'league' && ((x.a === a && x.b === b) || (x.a === b && x.b === a))); live[m.id] = { status: 'done', score_a: m.a === a ? sa : sb, score_b: m.a === a ? sb : sa }; };
+test('predGroups: 스페셜 빼고 팀 둘 이상인 조(서버 t_pred_groups와 같게, id 순)', () => {
+  const s = predSetup(); s.groups.push({ id: '5', name: '빈', format: 'league' });
+  assert.deepStrictEqual(need('predGroups')(s), ['1', '2']);
+});
+test('maskName: 첫 글자 + 나머지 * ("박희수" → "박**", "곤자" → "곤*", 한 글자 그대로)', () => {
+  assert.strictEqual(need('maskName')('박희수'), '박**');
+  assert.strictEqual(T.maskName('곤자'), '곤*');
+  assert.strictEqual(T.maskName('곤'), '곤');
+  assert.strictEqual(T.maskName(''), '');
+});
+test('leagueDone: 예측 조 리그 경기 끝난 수 / 전체(스페셜·플레이오프 빼고)', () => {
+  const s = predSetup(), live = {};
+  assert.deepStrictEqual(need('leagueDone')(s, live), { done: 0, total: 9 });
+  done(s, live, '1t0', '1t1', 21, 10);
+  assert.deepStrictEqual(T.leagueDone(s, live), { done: 1, total: 9 });
+});
+test('champOdds: 조마다 팀별 우승 확률 합 1, 리그가 끝난 조는 1위가 1, 같은 seed면 같은 값', () => {
+  const s = predSetup(), live = {};
+  const o0 = need('champOdds')(s, live, { n: 400, seed: 7 });
+  assert.deepStrictEqual(Object.keys(o0).sort(), ['1', '2']);
+  ['1', '2'].forEach(g => { const sum = Object.values(o0[g]).reduce((x, y) => x + y, 0); assert.ok(Math.abs(sum - 1) < 1e-9, g + ' 합 ' + sum); });
+  assert.ok(Object.values(o0['1']).every(p => p > 0.1 && p < 0.45), '아무것도 안 했으면 비슷: ' + JSON.stringify(o0['1']));
+  // 2시드 3경기 모두 끝: 2t0 2승
+  done(s, live, '2t0', '2t1', 21, 5); done(s, live, '2t0', '2t2', 21, 9); done(s, live, '2t1', '2t2', 21, 19);
+  const o1 = T.champOdds(s, live, { n: 400, seed: 7 });
+  assert.strictEqual(o1['2']['2t0'], 1); assert.strictEqual(o1['2']['2t1'], 0);
+  // 1시드 1t0이 2승 0패, 나머지 2t… → 1t0이 가장 높음
+  done(s, live, '1t0', '1t1', 21, 3); done(s, live, '1t0', '1t2', 21, 4);
+  const o2 = T.champOdds(s, live, { n: 400, seed: 7 });
+  const best = Object.keys(o2['1']).sort((x, y) => o2['1'][y] - o2['1'][x])[0];
+  assert.strictEqual(best, '1t0', JSON.stringify(o2['1']));
+  assert.deepStrictEqual(T.champOdds(s, live, { n: 400, seed: 7 }), o2, '같은 seed 같은 값');
+  // 수학적으로 1위가 안 되는 팀은 0: 1t1·1t2가 0승 2패로 끝나 1t0(2승)을 못 넘음
+  done(s, live, '1t1', '1t3', 5, 21); done(s, live, '1t2', '1t3', 8, 21);
+  const o3 = T.champOdds(s, live, { n: 400, seed: 7 });
+  assert.strictEqual(o3['1']['1t1'], 0); assert.strictEqual(o3['1']['1t2'], 0);
+});
+test('champOdds: 한 경기 이길 확률은 성적 반영((승+1)/(경기+2) 비율) — 2승 팀 vs 1승1패 팀 마지막 경기, 이기는 팀이 우승이면 약 60%', () => {
+  const s = mkSetup([{ id: '1', n: 4 }]); s.matches = T.groupMatches(s); const live = {};
+  done(s, live, '1t0', '1t2', 21, 20); done(s, live, '1t0', '1t3', 21, 20);   // A 2승(득실 +2)
+  done(s, live, '1t1', '1t2', 21, 0); done(s, live, '1t1', '1t3', 0, 21);    // B 1승 1패(득실 0)
+  done(s, live, '1t2', '1t3', 21, 19);
+  const o = T.champOdds(s, live, { n: 4000, seed: 3 })['1'];
+  assert.ok(o['1t0'] > 0.55 && o['1t0'] < 0.65, 'A 3/4 vs B 2/4 → 0.6: ' + o['1t0']);
+  assert.ok(Math.abs(o['1t0'] + o['1t1'] - 1) < 1e-9, '둘 중 하나');
+});
+test('predRank: 사람마다 전부 맞힐 확률(조별 곱) 높은 순, 같으면 id 순, 0이면 alive false', () => {
+  const odds = { 1: { a: 0.6, b: 0.4 }, 2: { c: 0.5, d: 0.5, e: 0 } };
+  const r = need('predRank')(odds, [{ p: 'x', picks: { 1: 'b', 2: 'c' } }, { p: 'y', picks: { 1: 'a', 2: 'd' } }, { p: 'w', picks: { 1: 'a', 2: 'c' } }, { p: 'z', picks: { 1: 'a', 2: 'e' } }]);
+  assert.deepStrictEqual(r.map(x => x.p), ['w', 'y', 'x', 'z']);
+  assert.ok(Math.abs(r[0].prob - 0.3) < 1e-9);
+  assert.deepStrictEqual(r.map(x => x.alive), [true, true, true, false]);
+  assert.deepStrictEqual(T.predRank(odds, [{ p: 'q', picks: { 1: 'zz', 2: 'c' } }]).map(x => x.prob), [0], '없는 팀 0');
+});
+
 console.log('\n' + passed + ' passed');

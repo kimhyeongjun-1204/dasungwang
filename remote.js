@@ -143,6 +143,11 @@ var Remote = (function () {
       },
       // 심판 태블릿(12/2): PIN 4자리 → 태블릿 열쇠(하루, 틀리면 null, 5번 틀리면 1분 잠김 locked). 열쇠로는 start·point·finish만
       tabletLogin: function (pin) { return rpc('tablet_login', { p_pin: pin }); },
+      // 우승 예측(12/16, migrations_2026-12-16_tourney_pred.sql): 회원 열쇠로 내기·내 것 보기, 공개판은 누구나(마감 전엔 수만)
+      tPredSubmit: function (token, tid, picks) { return rpc('t_pred_submit', { token: token, p_tid: tid, p_picks: picks }); },
+      tPredMine: function (token, tid) { return rpc('t_pred_mine', { token: token, p_tid: tid }); },
+      tPredBoard: function (tid) { return rpc('t_pred_board', { p_tid: tid }); },
+      adminTPredDelete: function (token, tid, pid) { return rpc('admin_t_pred_delete', { token: token, p_tid: tid, p_pid: pid }); },
       // 돼장만: 태블릿 PIN 바꾸기(숫자 4자리, 아니면 bad_pin) — 바꾸면 모든 태블릿이 다시 PIN을 넣어야 함
       adminSetTabletPin: function (token, pin) { return rpc('admin_set_tablet_pin', { token: token, new_pin: pin }); },
       // 그 대회 진행 상태·대회 줄이 바뀌면 onChange(table). live(): 구독 중인지(아니면 앱이 주기적으로 다시 읽음)

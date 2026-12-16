@@ -77,9 +77,11 @@ function fakeCtx(o) {
 // TApp 상태를 깔고 화면 하나 그리기
 function draw(view, o) {
   o = o || {};
-  const c = fakeCtx(o); TA.init(c);
+  const c = fakeCtx(o); TA.init(c); if (o.noMember) c.member = () => ({ ok: false, token: null });
   TA.st.list = [TOUR(o.setup || mkSetup(), o.date)]; TA.st.tid = 't1'; TA.st.live = o.live || {}; TA.st.away = {}; TA.st.err = ''; TA.st.ref = null;
   TA.st.view = view; TA.st.loading = false; TA.st.at = Date.parse('2026-12-18T09:21:00Z');
+  TA.st.pred = o.pred === undefined ? null : o.pred; TA.st.predMine = o.predMine || null; TA.st.busy = {};
+  if (V._state) V._state.pk = o.pk || null;
   if (o.g !== undefined && V._state) V._state.g = o.g;
   return { html: view === 'homeCard' ? TA.homeCard() : TA.page(), c };
 }
@@ -466,6 +468,58 @@ test('home 12/8: 내 팀 칸에 다음 경기 — 몇 코트 · 몇 경기 뒤 �
   html = draw('home', { live: {}, ui: { me: 'p01' } }).html;   // 1t1은 1코트 맨 앞
   const t = html.replace(/<[^>]+>/g, '');
   assert.ok(/곧 내 차례/.test(t) && /1코트로/.test(t));
+});
+
+console.log('12/16 우승 예측 카드');
+const OPEN = n => ({ closed: false, n: n || 0, counts: { 1: { '1t1': 2 }, 2: {}, 3: {} }, list: null });
+test('홈: 예측판이 없으면(서버 준비 전·못 읽음) 예측 카드 없음', () => {
+  const { html } = draw('home', { live: {}, ui: { me: 'p99' } });
+  assert.ok(!html.includes('tv-pred'));
+});
+test('홈 마감 전: 조마다 팀 버튼, 참여 인원, 다 고르기 전엔 "예측 내기" 못 누름', () => {
+  const { html } = draw('home', { live: {}, ui: { me: 'p99' }, pred: OPEN(5) });
+  assert.ok(html.includes('class="card tv-pred'), '카드');
+  assert.ok(/우승 예측/.test(html) && /5명 참여/.test(html));
+  const btns = [...html.matchAll(/data-act="t-v-pk" data-g="(\w+)" data-t="(\w+)"/g)].map(x => x[1] + ':' + x[2]);
+  assert.deepStrictEqual(btns, ['1:1t1', '1:1t2', '1:1t3', '1:1t4', '2:2t1', '2:2t2', '2:2t3', '3:3t1', '3:3t2', '3:3t3']);
+  assert.ok(/data-act="t-v-psub"[^>]*disabled/.test(html), '다 안 골랐으면 못 냄');
+  assert.ok(html.includes('김하나·이두리'), '팀 이름');
+  assert.ok(/첫 경기 시작 전까지/.test(html), '마감 안내');
+});
+test('t-v-pk로 고르면 눌림 표시, 다 고르면 "예측 내기" → TApp.predSubmit(고른 것)', () => {
+  const { html } = draw('home', { live: {}, ui: { me: 'p99' }, pred: OPEN(), pk: { 1: '1t2', 2: '2t1', 3: '3t3' } });
+  assert.ok(/data-g="1" data-t="1t2" aria-pressed="true"/.test(html));
+  assert.ok(/data-g="1" data-t="1t1" aria-pressed="false"/.test(html));
+  assert.ok(/data-act="t-v-psub"/.test(html) && !/data-act="t-v-psub"[^>]*disabled/.test(html), '다 골랐으면 누를 수 있음');
+  const el = (g, t) => ({ getAttribute: k => ({ 'data-g': g, 'data-t': t })[k] || null });
+  TA.onAct('t-v-pk', el('1', '1t3'), {});
+  assert.deepStrictEqual(V._state.pk, { 1: '1t3', 2: '2t1', 3: '3t3' });
+  let got = null; const orig = TA.predSubmit; TA.predSubmit = p => { got = p; return Promise.resolve(); };
+  try { TA.onAct('t-v-psub', el(), {}); } finally { TA.predSubmit = orig; }
+  assert.deepStrictEqual(got, { 1: '1t3', 2: '2t1', 3: '3t3' });
+});
+test('홈 마감 전, 이미 냈으면 낸 팀이 눌려 있고 "냈어요", 바꾸지 않았으면 버튼은 "바꾸기"로 못 누름', () => {
+  const mine = { 1: '1t1', 2: '2t2', 3: '3t1' };
+  const { html } = draw('home', { live: {}, ui: { me: 'p99' }, pred: OPEN(1), predMine: mine });
+  assert.ok(/data-g="2" data-t="2t2" aria-pressed="true"/.test(html));
+  assert.ok(/냈어요/.test(html));
+  assert.ok(/data-act="t-v-psub"[^>]*disabled[^>]*>바꾸기/.test(html), String(html.match(/<button[^>]*t-v-psub[^<]*/)));
+});
+test('홈 마감 전, 로그인 안 했으면 버튼 대신 로그인 안내', () => {
+  const { html } = draw('home', { live: {}, ui: { me: null }, pred: OPEN(), noMember: true });
+  assert.ok(/로그인하면 예측할 수 있어요/.test(html));
+  assert.ok(!/data-act="t-v-psub"/.test(html) && !/data-act="t-v-pk"/.test(html));
+});
+test('홈 마감 뒤: 내 예측 팀마다 우승 확률, "전부 맞힐 확률 약 N%", 안 냈으면 "예측 마감 · N명 참여"', () => {
+  const mine = { 1: '1t1', 2: '2t2', 3: '3t1' };
+  const closed = { closed: true, n: 2, counts: {}, list: [{ p: 'p99', picks: mine }, { p: 'p01', picks: { 1: '1t2', 2: '2t1', 3: '3t2' } }] };
+  let { html } = draw('home', { live: LEAGUE1, ui: { me: 'p99' }, pred: closed, predMine: mine });
+  const card = (html.match(/tv-pred[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(/전부 맞힐 확률 약 <b[^>]*>\d+%/.test(card), card);
+  assert.ok(/김하나·이두리[^%]*100%/.test(card.replace(/<[^>]+>/g, '')), '1시드 리그 끝, 1t1 1위 → 100%');
+  assert.ok(!/data-act="t-v-pk"/.test(html), '마감 뒤엔 못 고름');
+  ({ html } = draw('home', { live: LEAGUE1, ui: { me: 'p98' }, pred: closed }));
+  assert.ok(/예측 마감 · 2명 참여/.test(html));
 });
 
 console.log(`\n${passed} passed`);

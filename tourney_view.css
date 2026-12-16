@@ -196,3 +196,21 @@ button.tv-ct:hover { border-color: var(--tv-plum); }
 .tv-hc-live i { width: 7px; height: 7px; border-radius: 50%; background: #FF5A4E; box-shadow: 0 0 0 3px rgb(255 90 78 / .3); }
 .tv-hc .ev-act { justify-self: stretch; }
 .tv-hc .ev-act b { color: var(--tq-plum); }
+
+/* 12/16 우승 예측 카드 */
+.tv-pred { gap: 10px; border-top: 4px solid var(--tq-gold, #E8B53A); }
+.tv-pred p { margin: 0; }
+.tv-pr-ok { font-weight: 700; color: var(--win-text); }
+.tv-pg { display: flex; flex-direction: column; gap: 6px; }
+.tv-pg-h { font-size: 14px; }
+.tv-pg-l { display: flex; flex-wrap: wrap; gap: 6px; }
+.tv-pk { min-height: 44px; padding: 6px 12px; border-radius: 12px; border: 1px solid var(--line, #E6DDE2); background: var(--surface, #fff); color: var(--text); font: inherit; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.tv-pk small { font-size: 12px; color: var(--text-2); }
+.tv-pk[aria-pressed="true"] { border: 2px solid var(--tq-plum, #4A2340); background: color-mix(in srgb, var(--tq-gold, #E8B53A) 22%, #fff); font-weight: 700; }
+.tv-psub { width: 100%; }
+.tv-pr-all { font-size: 15px; }
+.tv-pr-all b { font-size: 20px; color: var(--tq-plum, #4A2340); }
+.tv-pr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line, #EEE6EA); }
+.tv-pr-g { font-size: 12px; color: var(--text-2); }
+.tv-pr-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-pr-p { font-weight: 700; } .tv-pr-p.out { color: var(--tq-lose); } .tv-pr-p.in { color: var(--win-text); }
