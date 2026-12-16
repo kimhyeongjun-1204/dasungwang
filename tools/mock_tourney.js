@@ -36,6 +36,8 @@ function create(ctx) {
       if (!pk || typeof pk !== 'object' || Array.isArray(pk) || !gs.length || Object.keys(pk).sort().join() !== gs.join() ||
         gs.some(g => !t.setup.teams.some(x => x.id === pk[g] && x.group === g))) return ctx.fail(res, 'bad_picks');
       if (!preds.has(t.id)) preds.set(t.id, new Map());
+      const key = o => gs.map(g => o[g]).join('|');   // 12/16 같은 조합은 먼저 낸 사람만
+      if ([...preds.get(t.id)].some(([q, o]) => q !== pid && key(o) === key(pk))) return ctx.fail(res, 'taken');
       preds.get(t.id).set(pid, pk); ctx.send(res, 200, JSON.stringify(iso()));
     },
     t_pred_mine: (a, res) => {
@@ -47,7 +49,8 @@ function create(ctx) {
       const m = preds.get(t.id) || new Map(), c = predClosed(t.id), counts = {};
       m.forEach(pk => Object.keys(pk).forEach(g => { counts[g] = counts[g] || {}; counts[g][pk[g]] = (counts[g][pk[g]] || 0) + 1; }));
       const list = c ? [...m.keys()].sort().map(p => ({ p, picks: m.get(p) })) : null;
-      ctx.send(res, 200, JSON.stringify({ closed: c, n: m.size, counts, list }));
+      const taken = c ? null : [...m.values()];
+      ctx.send(res, 200, JSON.stringify({ closed: c, n: m.size, counts, taken, list }));
     },
     admin_t_pred_delete: (a, res) => {
       if (ctx.roleOf(a.token) !== 'admin') return ctx.fail(res, 'unauthorized');
@@ -222,11 +225,13 @@ function create(ctx) {
   function seed1214() {
     const FAKE = '가람 나래 다온 라온 마루 바다 사랑 아라 자람 차오 카이 타래 파랑 하늘 한결 그루 노을 두리 마음 별하 새봄 솔빛 아름 여울 은솔 조아 지음 초롱 푸름 해솔 가온 누리 단비 미르 보라 슬기 온새 이든'.split(' ');
     const setup = { groups: [
-      { id: '1', name: '1시드', format: 'league2', target: 21, poTarget: 21, handicap: 0, court: 2 },
-      { id: '2', name: '2시드', format: 'league', target: 21, poTarget: 21, handicap: 0, court: 3, courts: [3, 4], kindH: { MW: 0, MX: 0, XW: 3 } },
-      { id: '3', name: '3시드', format: 'league', target: 25, poTarget: 21, handicap: 0, court: 1 }], entrants: [], teams: [], matches: [] };
+      { id: '1', name: '1시드 랍스터', format: 'league2', target: 21, poTarget: 21, handicap: 0, court: 2 },
+      { id: '2', name: '2시드 소갈비', format: 'league', target: 21, poTarget: 21, handicap: 0, court: 3, courts: [3, 4], kindH: { MW: 0, MX: 0, XW: 3 } },
+      { id: '3', name: '3시드 닭갈비', format: 'league', target: 25, poTarget: 21, handicap: 0, court: 1 }], entrants: [], teams: [], matches: [] };
     let k = 0;
-    const ent = () => { const id = 'e' + (++k); setup.entrants.push({ id, player_id: null, guest: FAKE[(k - 1) % FAKE.length], arrive: null }); return id; };
+    const SUR = '김이박최정강조윤장임한오서신권황';   // 실제 이름 길이(3글자)처럼 — 모두 가짜
+    // MOCK_ME=p001 → 2시드(소갈비) 첫 팀 한 자리를 그 회원으로(내 팀·밑줄·다음 경기 화면 확인용)
+    const ent = () => { const id = 'e' + (++k); setup.entrants.push(id === 'e11' && process.env.MOCK_ME ? { id, player_id: process.env.MOCK_ME, guest: null, arrive: null } : { id, player_id: null, guest: SUR[(k - 1) % SUR.length] + FAKE[(k - 1) % FAKE.length], arrive: null }); return id; };
     for (let i = 0; i < 5; i++) setup.teams.push({ id: '1t' + (i + 1), group: '1', e: [ent(), ent()], name: null });
     ['W', 'W', 'W', 'M', 'W', 'X', 'X', 'X'].forEach((kind, i) => setup.teams.push({ id: '2t' + (i + 1), group: '2', e: [ent(), ent()], name: null, kind }));
     [0, 0, -3, 0, 0, 9].forEach((h, i) => setup.teams.push({ id: '3t' + (i + 1), group: '3', e: [ent(), ent()], name: null, hcap: h }));
@@ -238,7 +243,8 @@ function create(ctx) {
     const pm = new Map(), gs = T.predGroups(setup);
     ctx.players().slice(0, 14).forEach((p, i) => pm.set(p.id, Object.fromEntries(gs.map((g, j) => { const ts = setup.teams.filter(x => x.group === g); return [g, ts[(i + j) % ts.length].id]; }))));
     preds.set(t.id, pm);
-    // MOCK_SCENE=half → 리그 절반 넘게 끝(빔 '예측 성공 유력' 보기)
+    // MOCK_SCENE=pre → 대회 전(공개만, 경기 없음 — 예측 고르기 화면), half → 리그 절반 넘게 끝(빔 '예측 성공 유력' 보기)
+    if (process.env.MOCK_SCENE === 'pre') { t.status = 'published'; preds.get(t.id).delete(process.env.MOCK_ME || ''); return; }
     (process.env.MOCK_SCENE === 'half' ? [[1, 9], [2, 12], [3, 9], [4, 9]] : [[1, 2], [2, 3], [3, 3], [4, 2]]).forEach(([court, nDone]) => {
       const q = T.courtQueue(t.setup, court);
       q.slice(0, nDone).forEach((m, i) => S.live.push({ tournament_id: t.id, match_id: m.id, status: 'done', court: null, played_court: court, score_a: i % 2 ? 17 : m.target, score_b: i % 2 ? m.target : 15, referee: null, version: 30, started_at: at(60 - i * 15), finished_at: at(46 - i * 15), updated_at: at(46 - i * 15) }));

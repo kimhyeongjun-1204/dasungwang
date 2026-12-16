@@ -184,14 +184,20 @@ var TLive = (function () {
     return m ? (m[2].trim() || m[1] + '조') : n;
   }
   function gIdx(setup, gid) { var i = (setup.groups || []).map(function (g) { return g.id; }).indexOf(gid); return i < 0 ? 0 : i; }
-  function gVar(setup, gid) { return '--gc:var(--tq-g' + (Math.min(gIdx(setup, gid), 3) + 1) + ')'; }
+  function gVar(setup, gid) { return '--gc:' + TT().groupColor(setup, gid); }   // 12/16 급수 색(다승왕과 같게)
   function gradeOf(name) { for (var i = 0; i < GRADES.length; i++) if (String(name || '').indexOf(GRADES[i]) >= 0) return GRADES[i]; return null; }
   function gFace(ctx, setup, gid, deco) {
     var g = gOf(setup, gid), k = gradeOf(g.name), ch = k && ctx.gradeCh && ctx.gradeCh[k];
     return ch ? '<i class="face face-' + ch + '"' + (deco ? ' aria-hidden="true"' : ' role="img" aria-label="' + ctx.esc(gLabel(setup, gid)) + '"') + '></i>' : '';
   }
+  // 작은 얼굴 + 조 이름(12/16 김형준 "다승왕처럼 아이콘 … 전반적으로") — 글줄 안에 쓰는 것
+  function gTag(ctx, setup, gid) {
+    var k = gradeOf(gOf(setup, gid).name), ch = k && ctx.gradeCh && ctx.gradeCh[k];
+    return (ch ? '<i class="face face-' + ch + ' tl-gf" aria-hidden="true"></i>' : '') + ctx.esc(gLabel(setup, gid));
+  }
   function dot(setup, gid) { return '<span class="tl-dot" style="' + gVar(setup, gid) + '" aria-hidden="true"></span>'; }
-  function vs(ctx, setup, m) { var pm = ctx.pm(); return ctx.esc(teamName(setup, pm, m.a)) + ' <i>vs</i> ' + ctx.esc(teamName(setup, pm, m.b)); }
+  // 12/16 디자인 검토: 줄이 넘어가도 팀 이름 중간에서 안 끊기게 팀마다 묶음
+  function vs(ctx, setup, m) { var pm = ctx.pm(); return '<span class="tl-tn">' + ctx.esc(teamName(setup, pm, m.a)) + '</span> <i>vs</i> <span class="tl-tn">' + ctx.esc(teamName(setup, pm, m.b)) + '</span>'; }
   function findM(setup, id) { return byId(setup.matches, id); }
   function staffOnly() { return '<section class="card empty"><b>경기 진행은 돼장·도우미만 볼 수 있어요.</b></section>'; }
   // 경과 분은 30초마다 다시 그려서 맞춤 (경기 진행·빔·전자 점수판을 보고 있을 때만)
@@ -241,8 +247,9 @@ var TLive = (function () {
         (q.length ? q.map(function (m, i) {
           var blk = i === 0 && nn && nn.m.id === m.id && nn.why;
           var why = blk ? '<span class="tl-why"><b class="tl-blk">지금 못 함</b> ' + esc(whyLines(nn, s, pm).join(' · ')) + '</span>' : '';
-          return '<div class="tl-row' + (i === 0 ? ' nx' : '') + (blk ? ' blocked' : '') + '" style="' + gVar(s, m.group) + '">' + dot(s, m.group) + (gFace(ctx, s, m.group, true) || '') +
-            '<span class="tl-no num">' + (i === 0 ? '다음' : (i + 1) + '') + '</span><span class="tl-t"><small class="muted">' + esc(gLabel(s, m.group)) + ' ' + stageLabel(m) + '</small> ' + vs(ctx, s, m) + why + '</span></div>';
+          // 12/16 디자인 검토: 조 표시는 왼쪽 얼굴 하나(없으면 점), 글줄엔 몇 번째만
+          return '<div class="tl-row' + (i === 0 ? ' nx' : '') + (blk ? ' blocked' : '') + '" style="' + gVar(s, m.group) + '">' + (gFace(ctx, s, m.group) || dot(s, m.group)) +
+            '<span class="tl-no num">' + (i === 0 ? '다음' : (i + 1) + '') + '</span><span class="tl-t"><small class="muted">' + stageLabel(m) + '</small> ' + vs(ctx, s, m) + why + '</span></div>';
         }).join('') : '<p class="small muted">이 코트에 남은 경기가 없어요.' + (s.groups.some(function (g) { return TT().gCourts(g).indexOf(+no) >= 0 && TT().PO_FORMATS[g.format]; }) ? ' 리그가 끝났으면 관리에서 플레이오프를 추가해 주세요.' : '') + '</p>') + '</section>';
     }).join('');
     // 완료 (접힘)
@@ -265,7 +272,7 @@ var TLive = (function () {
     return '<div class="tl-pull"><p class="tl-pull-h">다른 코트 경기 당겨오기 <small class="muted">밀린 코트의 지금 바로 할 수 있는 경기</small></p><div class="tl-pull-list">' + ps.map(function (p) {
       var m = p.m;
       return '<div class="tl-pull-r" style="' + gVar(s, m.group) + '">' + (gFace(ctx, s, m.group, true) || dot(s, m.group)) +
-        '<span class="tl-pull-t"><small><b>' + p.from + '코트 ' + (p.pos === 1 ? '다음' : p.pos + '번째') + '</b> · ' + esc(gLabel(s, m.group)) + ' ' + stageLabel(m) + ' · 남은 ' + p.left + '경기</small><br>' + vs(ctx, s, m) + '</span>' +
+        '<span class="tl-pull-t"><small><b>' + p.from + '코트 ' + (p.pos === 1 ? '다음' : p.pos + '번째') + '</b> · ' + gTag(ctx, s, m.group) + ' ' + stageLabel(m) + ' · 남은 ' + p.left + '경기</small><br>' + vs(ctx, s, m) + '</span>' +
         '<button class="tl-put" data-act="' + act + '" data-m="' + esc(m.id) + '"' + (act === 't-l-start' ? ' data-c="' + court + '"' : '') + (st.busy[m.id] ? ' disabled' : '') + '>이 코트에서 시작</button></div>';
     }).join('') + '</div></div>';
   }
@@ -458,7 +465,7 @@ var TLive = (function () {
     var close = tab ? '' : '<button class="tl-tb tl-x" data-act="t-ref-close" aria-label="점수판 닫기">✕ 닫기</button>';
     if (r.mode === 'none') return '<div class="tl-ref tl-ref-msg"><p>코트에 들어간 경기가 아니에요.</p><p class="small">돼장·도우미가 코트에 넣으면 점수판을 쓸 수 있어요.</p>' + close + '</div>';
     var nm = function (k) { return esc(teamName(s, pm, m[k], ' · ')); };
-    var info = esc(gLabel(s, m.group)) + ' · ' + stageLabel(m);
+    var info = gTag(ctx, s, m.group) + ' · ' + stageLabel(m);
     if (r.mode === 'done') {
       return '<div class="tl-ref tl-ref-done"><p class="tl-dn-h">끝났어요</p><p class="tl-dn-info">' + info + '</p>' +
         '<div class="tl-dn-sc"><span class="s-a' + (r.winner === 'a' ? ' win' : '') + '">' + nm('a') + '</span><b class="num">' + r.a + ' : ' + r.b + '</b><span class="s-b' + (r.winner === 'b' ? ' win' : '') + '">' + nm('b') + '</span></div>' +
@@ -529,28 +536,36 @@ var TLive = (function () {
       var tm = function (k) {
         var sc = k === 'a' ? L.score_a : L.score_b, o = k === 'a' ? L.score_b : L.score_a;
         return '<div class="tlv-tm' + (sc > o || (sc === o && sc > 0) ? ' lead' : '') + '"><span class="tlv-nb">' + (rk[m[k]] ? '<span class="tlv-rk num">' + rk[m[k]] + '위</span>' : '') +
-          '<span class="tlv-n">' + esc(teamName(s, pm, m[k], ' · ')) + '</span></span><b class="tlv-s num">' + sc + '</b></div>';
+          '<span class="tlv-n">' + tvLines(ctx, s, pm, m[k]) + '</span></span><b class="tlv-s num">' + sc + '</b></div>';
       };
       var hot = m ? TT().closeLevel(m, L) : null;
       return '<div class="tlv-court' + (m ? '' : ' idle') + (hot ? ' ' + hot : '') + '"' + (gid ? ' style="' + gVar(s, gid) + '"' : '') + '><div class="tlv-ch"><b class="tlv-cno">' + c.no + '코트</b>' +
-        (m ? gFace(ctx, s, m.group) + '<span class="tlv-cg">' + esc(gLabel(s, m.group)) + ' · ' + stageLabel(m) + '</span><span class="tlv-on"><i></i>진행 중</span>' : '<span class="tlv-cg idle">쉬는 중</span>') + '</div>' +
+        (m ? gFace(ctx, s, m.group) + '<span class="tlv-cg">' + esc(gLabel(s, m.group)) + '</span><span class="tlv-on num">' + stageLabel(m) + '<span class="tq-sr"> 진행 중</span></span>' : '<span class="tlv-cg idle">쉬는 중</span>') + '</div>' +
         (m ? tm('a') + (hot ? '<div class="tlv-fire" role="img" aria-label="' + (hot === 'golden' ? '골든 포인트' : '박빙') + '">' + FLAME + '</div>' : '') + tm('b') : '<div class="tlv-empty">다음 경기를 준비하고 있어요</div>') +
-        '<div class="tlv-nx">' + (c.next ? '다음 · ' + stageLabel(c.next) + ' ' + vs(ctx, s, c.next) : '다음 경기 없음') + '</div></div>';
+        '<div class="tlv-nx">' + (c.next ? '다음 · ' + stageLabel(c.next) + ' ' + tvVs(ctx, s, pm, c.next) : '다음 경기 없음') + '</div></div>';
     }).join('');
     var sts = v.groups.map(function (gr) {
       var g = gr.g;
       return '<div class="tlv-st" style="' + gVar(s, g.id) + '"><div class="tlv-sth">' + gFace(ctx, s, g.id, true) + '<b>' + esc(gLabel(s, g.id)) + '</b><span>' + (TT().FORMAT_NAME[g.format] || '리그') + ' · ' + gr.done + '/' + gr.total + ' 경기 끝' + (gr.po ? ' · 플레이오프' : '') + '</span></div>' +
         '<table><thead><tr><th>순위</th><th class="t">팀</th><th>승</th><th>패</th><th>득실</th></tr></thead><tbody>' +
         gr.rows.map(function (r) {
-          return '<tr><td class="num">' + r.rank + '</td><td class="t">' + esc(teamName(s, pm, r.team)) + '</td><td class="num">' + r.w + '</td><td class="num">' + r.l + '</td>' +
+          return '<tr><td class="num">' + (gr.done ? r.rank : '–') + '</td><td class="t">' + esc(teamName(s, pm, r.team)) + '</td><td class="num">' + r.w + '</td><td class="num">' + r.l + '</td>' +
             '<td class="num ' + (r.diff > 0 ? 'up' : r.diff < 0 ? 'down' : '') + '">' + (r.diff > 0 ? '+' + r.diff : r.diff < 0 ? '−' + (-r.diff) : '0') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }).join('');
-    return '<div class="tlv"><header class="tlv-head"><span class="tq-lights" aria-hidden="true"></span><h1 class="tlv-title">' + esc(t.name) + '</h1><span class="tlv-ribbon">' + esc(TApp.LABEL) + '</span>' +
-      '<div class="tlv-meta"><span class="tlv-live"><i></i>실시간</span><span>' + esc(ctx.md(t.date)) + (t.venue ? ' · ' + esc(t.venue) : '') + '</span></div></header>' +
+    // 12/16 김형준: 위 제목 줄(대회 이름·리본·실시간·날짜)은 지우고 나머지를 크게 — 이름은 화면 읽기용으로만
+    return '<div class="tlv"><h1 class="tq-sr">' + esc(t.name) + '</h1>' +
       '<section class="tlv-courts" style="grid-template-columns:repeat(' + Math.max(v.courts.length, 1) + ',minmax(0,1fr))">' + courts + '</section>' +
       '<div class="tlv-bot"><section class="tlv-sts" style="grid-template-columns:repeat(' + Math.max(v.groups.length, 1) + ',minmax(0,1fr))">' + sts + '</section>' + tvPred(ctx, st, s, pm) + '</div></div>';
   });
+  // 빔 '다음' 줄: 두 줄로 넘어가도 팀 이름 중간에서 안 끊기게 팀마다 묶음
+  function tvVs(ctx, s, pm, m) { var esc = ctx.esc; return '<span class="tlv-nt">' + esc(teamName(s, pm, m.a)) + '</span> <i>vs</i> <span class="tlv-nt">' + esc(teamName(s, pm, m.b)) + '</span>'; }
+  // 빔 코트 칸 팀 이름: 한 사람씩 줄 바꿈(12/16 크게 — '조영재 · 전철민'이 한 줄이면 잘림). 팀 이름(name)이 있으면 그것 한 줄
+  function tvLines(ctx, s, pm, tid) {
+    var t = byId(s.teams, tid), esc = ctx.esc;
+    if (!t || t.name) return '<span class="tlv-p">' + esc(t ? t.name : '?') + '</span>';
+    return (t.e || []).map(function (eid) { return '<span class="tlv-p">' + esc(entName(s, pm, eid)) + '</span>'; }).join('');
+  }
   // 12/16 우승 예측(김형준 12/14 "빔프 오른쪽에 예측 성공 유력 1. 박** 2. 김** … 어느 정도 경기가 진행된 이후에")
   // 마감 전: 참여 인원 / 마감 뒤 리그 절반 전: 안내만 / 절반 넘으면: 전부 맞힐 확률 높은 5명(이름 가림) + 아직 가능한 사람 수 / 리그 끝: 다 맞힌 사람 이름
   function tvPred(ctx, st, s, pm) {
@@ -566,10 +581,15 @@ var TLive = (function () {
       return '<aside class="tlv-pred over">' + head + '<p class="tlv-pr-cap">다 맞힌 사람</p>' + (win.length ? '<ul class="tlv-pr-win">' + win.map(function (r) { return '<li>' + esc(nm(r.p)) + '</li>'; }).join('') + '</ul>'
         : '<p class="tlv-pr-msg">아무도 다 맞히지 못했어요</p>') + '</aside>';
     }
-    var pct = function (p) { return p >= 1 ? '100%' : p < 0.01 ? '1% 미만' : Math.round(p * 100) + '%'; };
-    return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-cap">예측 성공 유력</p><ol class="tlv-pr-list">' + alive.slice(0, 5).map(function (r, i) {
-      return '<li class="tlv-pr-row"><span class="num tlv-pr-i">' + (i + 1) + '</span><b>' + esc(TT().maskName(nm(r.p))) + '</b><span class="num tlv-pr-p">' + pct(r.prob) + '</span></li>';
-    }).join('') + '</ol><p class="tlv-pr-sub">전부 맞힐 수 있는 사람 <b class="num">' + alive.length + '</b>명</p></aside>';
+    // 12/16 김형준: 확률 대신 고른 팀의 지금 순위를 조 얼굴 상자로(1위면 조 색으로 채움). 순서는 1위 수 → 순위 합
+    var rows = TT().predRanks(s, st.live, list, TT().predOdds(s, st.live)).filter(function (r) { return r.alive; });
+    var gs = TT().predGroups(s);
+    return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-cap">예측 성공 유력</p><ol class="tlv-pr-list">' + rows.slice(0, 5).map(function (r, i) {
+      return '<li class="tlv-pr-row"><span class="num tlv-pr-i">' + (i + 1) + '</span><b>' + esc(TT().maskName(nm(r.p))) + '</b><span class="tlv-pbs">' + gs.map(function (g) {
+        var k = r.ranks[g];
+        return '<span class="tlv-pb' + (k === 1 ? ' top' : '') + '" style="' + gVar(s, g) + '">' + gFace(ctx, s, g, true) + '<span class="num">' + (k ? k + '위' : '–') + '</span></span>';
+      }).join('') + '</span></li>';
+    }).join('') + '</ol><p class="tlv-pr-sub">전부 맞힐 수 있는 사람 <b class="num">' + rows.length + '</b>명</p></aside>';
   }
 
   // ---------- 5. 전자 점수판 (#board/코트) ----------
@@ -581,10 +601,10 @@ var TLive = (function () {
     if (!b.m) {
       var n = b.next;
       return '<div class="tl-board tl-board-idle"><b class="tl-bc">' + court + '코트</b><p>지금 진행 중인 경기가 없어요</p>' +
-        (n ? '<div class="tl-bnext"><span>다음 경기</span><b>' + esc(gLabel(s, n.group)) + ' · ' + stageLabel(n) + '</b><span>' + vs(ctx, s, n) + '</span></div>' : '') + '</div>';
+        (n ? '<div class="tl-bnext"><span>다음 경기</span><b>' + gTag(ctx, s, n.group) + ' · ' + stageLabel(n) + '</b><span>' + vs(ctx, s, n) + '</span></div>' : '') + '</div>';
     }
     var m = b.m, L = b.L;
-    return '<div class="tl-board"><div class="tl-btag">' + court + '코트 · ' + esc(gLabel(s, m.group)) + ' · ' + stageLabel(m) + ' · ' + (m.target || 21) + '점</div><div class="tl-halves">' +
+    return '<div class="tl-board"><div class="tl-btag">' + court + '코트 · ' + gTag(ctx, s, m.group) + ' · ' + stageLabel(m) + ' · ' + (m.target || 21) + '점</div><div class="tl-halves">' +
       ['a', 'b'].map(function (k) {
         return '<div class="tl-half s-' + k + '"><div class="tl-bside"><span class="tl-nm">' + esc(teamName(s, pm, m[k], ' · ')) + '</span><b class="tl-sc num">' + (k === 'a' ? L.score_a : L.score_b) + '</b></div></div>';
       }).join('') + '</div></div>';

@@ -1508,10 +1508,12 @@
     if (push.sub) pushRebind();
     render(); toast(((pm()[pid] || {}).name || '') + ' 님, 반가워요!');
     roleSync();   // 돼장·진행 도우미면 관리 열쇠 받기
+    if (window.TApp) TApp.predMineLoad();   // 뚱뚱배 내 예측(12/16)
   }
   function memberOut(msg) {
     member.ok = false; member.token = null; LS.del(MKEY);
     dropAdmin(); ui.admin = false; ui.op = false;   // 관리 열쇠는 회원 로그인에 붙어 있음
+    if (window.TApp) TApp.predMineLoad();   // 12/16 뚱뚱배 내 예측 비움
     var p = pm()[ui.me];
     ui.lg = { step: p ? 'name' : 'group', gid: p ? p.group : null, pid: null, has: null, busy: false, msg: msg || '' };
     if (p && p.active !== false) lgPick(p.id, msg); else render();   // 초기화됐으면 '비밀번호 만들기'로
@@ -1520,6 +1522,7 @@
   function memberLeave() {
     member.ok = false; member.token = null; LS.del(MKEY);
     dropAdmin(); ui.admin = false; ui.op = false; ui.myOut = false;
+    if (window.TApp) TApp.predMineLoad();   // 12/16 뚱뚱배 내 예측 비움
     ui.lg = { step: 'group', gid: null, pid: null, has: null, busy: false, msg: '', sex: null };
     ui.tab = 'home'; render(); toast('로그아웃했어요.');
   }
@@ -2462,7 +2465,7 @@
     render();
     if (member.token) remote.memberCheck(member.token).then(function (pid) {
       if (!pid) { memberOut('다시 로그인해 주세요.'); return; }
-      if (pid !== ui.me || !member.ok) { ui.me = pid; LS.set(KEY.me, pid); member.ok = true; render(); }
+      if (pid !== ui.me || !member.ok) { ui.me = pid; LS.set(KEY.me, pid); member.ok = true; render(); if (window.TApp) TApp.predMineLoad(); }   // 12/16 뚱뚱배 내 예측
       roleSync();   // 돼장·도우미 역할을 열 때마다 다시 확인(해제됐으면 관리 탭이 사라짐)
     }, function () { });
     // 돼블스플랜: 마감된 주의 예측(보너스 계산용), 카운트다운·다시 읽기 타이머

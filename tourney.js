@@ -622,6 +622,25 @@ var Tourney = (function () {
     });
     return out;
   }
+  // 12/16 김형준 "확률 없애고 내 예측 팀 순위를 상자로": 사람마다 조별 고른 팀의 지금 순위(그 조에 끝난 경기가 없으면 null)
+  // 정렬: 아직 다 맞힐 수 있는 사람(odds 곱 > 0) 먼저 → 지금 1위 수 많은 순 → 순위 합 작은 순 → id
+  function predRanks(setup, live, list, odds) {
+    live = live || {};
+    var gs = predGroups(setup), rk = {};
+    gs.forEach(function (g) {
+      var any = (setup.matches || []).some(function (m) { var L = live[m.id]; return String(m.group) === g && (!m.stage || m.stage === 'league') && L && L.status === 'done'; });
+      rk[g] = {}; if (any) standings(setup, live, g).forEach(function (r) { rk[g][r.team] = r.rank; });
+    });
+    return (list || []).map(function (x) {
+      var ranks = {}, hit = 0, sum = 0, p = 1;
+      gs.forEach(function (g) {
+        var r = (x.picks && rk[g][x.picks[g]]) || null; ranks[g] = r;
+        if (r === 1) hit++; sum += r || 0;
+        if (odds) p *= (odds[g] && odds[g][x.picks && x.picks[g]]) || 0;
+      });
+      return { p: x.p, picks: x.picks, ranks: ranks, hit: hit, sum: sum, alive: !odds || p > 0 };
+    }).sort(function (a, b) { return (b.alive - a.alive) || (b.hit - a.hit) || (a.sum - b.sum) || (a.p < b.p ? -1 : a.p > b.p ? 1 : 0); });
+  }
   // 화면용: 끝난 경기가 그대로면 다시 굴리지 않음(점수 +1마다 다시 그려서)
   var oddsMemo = { s: null, k: null, v: null };
   function predOdds(setup, live) {
@@ -641,8 +660,23 @@ var Tourney = (function () {
     }).sort(function (a, b) { return b.prob - a.prob || (a.p < b.p ? -1 : a.p > b.p ? 1 : 0); });
   }
 
+
+  // ===== 12/16 조 급수 색(김형준 "1조 랍스터 2조 소갈비 3조 닭갈비, 다승왕처럼 아이콘·테두리") =====
+  // 다승왕과 같은 색: 캐비어·랍스터 빨강(g1) · 소갈비·양갈비 초록(g3) · 돼지갈비·닭갈비 분홍(g4). 급수 없는 조는 조 순서(g1~g4)
+  var GRADES = ['돼지갈비', '캐비어', '랍스터', '소갈비', '양갈비', '닭갈비'];   // 긴 것 먼저
+  var GRADE_G = { '캐비어': 1, '랍스터': 1, '소갈비': 3, '양갈비': 3, '돼지갈비': 4, '닭갈비': 4 };
+  // 그 조 리그 경기가 하나라도 끝났나(12/16 디자인 검토: 경기 전엔 모두 공동 1위로 보여서 순위 대신 –)
+  function groupStarted(setup, live, gid) {
+    return (setup.matches || []).some(function (m) { var L = live && live[m.id]; return String(m.group) === String(gid) && !isPo(m) && L && L.status === 'done'; });
+  }
+  function gradeOf(name) { for (var i = 0; i < GRADES.length; i++) if (String(name || '').indexOf(GRADES[i]) >= 0) return GRADES[i]; return null; }
+  function groupColor(setup, gid) {
+    var gs = (setup && setup.groups) || [], i = gs.map(function (g) { return g.id; }).indexOf(gid), k = i >= 0 ? gradeOf(gs[i].name) : null;
+    return 'var(--tq-g' + (k ? GRADE_G[k] : (i < 0 ? 0 : i % 4) + 1) + ')';
+  }
+
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
     groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts,
-    predGroups: predGroups, maskName: maskName, leagueDone: leagueDone, champOdds: champOdds, predOdds: predOdds, predRank: predRank };
+    predGroups: predGroups, maskName: maskName, leagueDone: leagueDone, champOdds: champOdds, predOdds: predOdds, predRank: predRank, predRanks: predRanks, gradeOf: gradeOf, groupColor: groupColor, groupStarted: groupStarted };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;

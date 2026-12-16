@@ -214,3 +214,49 @@ button.tv-ct:hover { border-color: var(--tv-plum); }
 .tv-pr-g { font-size: 12px; color: var(--text-2); }
 .tv-pr-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-pr-p { font-weight: 700; } .tv-pr-p.out { color: var(--tq-lose); } .tv-pr-p.in { color: var(--win-text); }
+/* 12/16 조 표시 안 작은 급수 얼굴, 예측 카드 조 제목 색 */
+.face.tv-sdf { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -0.3em; margin-right: 0.2em; }
+.tv-pg-h { display: inline-flex; align-items: center; gap: 6px; color: var(--g, var(--text)); }
+.tv-pg-h .face { width: 22px; height: 22px; }
+.tv-pg .tv-pk[aria-pressed="true"] { border-color: var(--g, var(--tq-plum)); background: color-mix(in srgb, var(--g, #E8B53A) 12%, #fff); }
+.tv-pr-g { display: inline-flex; align-items: center; gap: 4px; color: var(--g, var(--text-2)); font-weight: 700; }
+.tv-pr-g .face { width: 18px; height: 18px; }
+.tv-pr-rk { min-width: 44px; padding: 4px 8px; border-radius: 8px; border: 1.5px solid color-mix(in srgb, var(--g, #999) 45%, #fff); color: var(--g, var(--text)); font-weight: 800; text-align: center; }
+.tv-pr-rk.top { background: var(--g, var(--tq-plum)); border-color: var(--g, var(--tq-plum)); color: #fff; }
+/* 12/16 내 이름 밑줄 */
+u.tv-meu { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: currentColor; }
+.tv-sd.hf::before { display: none; }   /* 12/16: 얼굴이 있으면 색 점 빼기 */
+.tv-psub:not([disabled]) { background: var(--tq-plum); border-color: var(--tq-plum); color: #fff; }   /* 12/16 디자인 검토: 누를 수 있을 땐 채운 주 버튼 */
+/* 12/16 예측 낸 뒤 요약(접힘) */
+.tv-ps { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line, #EEE6EA); }
+.tv-ps .face { width: 24px; height: 24px; }
+.tv-ps b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-ps-g { font-size: 12px; font-weight: 700; color: var(--g, var(--text-2)); }
+.tv-pedit { align-self: flex-end; min-height: 44px; }
+.tv-pbtns { display: flex; gap: 8px; }
+.tv-pbtns .tv-psub { flex: 1; }
+/* 12/16 디자인 검토: 8팀(소갈비) 리그 표가 폰에서 점수가 겹쳐서 — 칸 최소 너비를 두고 가로로 밀기, 팀 이름 칸은 왼쪽에 붙어 있음 */
+.tv-mx-w { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 0 4px; }
+.tv-mx-w .tv-mx { min-width: calc(104px + var(--n, 4) * 46px); }
+.tv-mx-w .tv-mx .tv-mx-c { width: 104px; }
+.tv-mx-w .tv-mx tbody th { position: sticky; left: 0; z-index: 1; }
+/* 12/16 조 칩: 오른쪽 위 코트, 내 이름은 내 조 색으로 옅게 칠함 */
+.tv-g { position: relative; }
+.tv-gct { position: absolute; top: 4px; right: 6px; font-size: 10px; font-weight: 800; color: var(--g, var(--text-2)); }
+.tv-g[aria-pressed="true"] .tv-gct { color: rgb(255 255 255 / .85); }
+.tv-g b { font-size: 13px; }
+u.tv-meu { background: color-mix(in srgb, var(--mc, #E8B53A) 22%, transparent); border-radius: 4px; padding: 0 2px; }
+/* 12/16 예측 상자(대회 홈·앱 홈) · 예측 화면 */
+.tv-pbox { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; gap: 2px 8px; width: 100%; text-align: left; border-top: 4px solid #F3D27A; font: inherit; color: var(--text); cursor: pointer; }
+.tv-pbox b { font-size: 16px; }
+.tv-pbox-l { grid-column: 1; font-size: 13px; color: var(--text-2); }
+.tv-pbox-go { grid-row: 1 / 3; grid-column: 2; font-size: 22px; color: var(--text-2); }
+.tv-hpred { display: grid; gap: 4px; text-align: left; border-top: 4px solid #F3D27A; }
+.tv-hpred-t { font-weight: 800; font-size: 15px; }
+.tv-hpred-l { font-size: 13px; color: var(--text-2); }
+.tv-ptaken { padding: 8px 10px; border-radius: 8px; background: #FDECEC; color: #B42318; font-size: 13px; font-weight: 700; }
+.tq-pred { padding-top: 4px; }
+.tq-back { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.tv-hpred .tv-hpred-l, .tv-hpred .tv-hpred-l .muted { color: rgb(255 255 255 / .88); }
+.tv-hpred .tv-hpred-l b { color: #fff; }
+.tq-pred .tq-back { display: block; margin: 0 auto 4px 0; text-align: left; }

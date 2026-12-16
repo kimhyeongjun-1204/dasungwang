@@ -22,6 +22,18 @@ var TView = (function () {
     if (t.name) return t.name;
     return (t.e || []).map(function (eid) { return entName(setup, eid, pm); }).join('·');
   }
+  // 12/16 김형준 "내 이름에 밑줄": 팀 이름 HTML(이스케이프됨) — 로그인한 내 이름만 <u class="tv-meu">
+  function hesc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function tnH(setup, tid, pm, col) {   // col: 내 이름을 내 조 색으로 칠함(12/16 예측 화면에서만)
+    var t = teamById(setup, tid);
+    if (!t) return '?';
+    if (t.name) return hesc(t.name);
+    var me = typeof TApp !== 'undefined' && TApp.me ? TApp.me() : null;
+    return (t.e || []).map(function (eid) {
+      var e = (setup.entrants || []).filter(function (x) { return x.id === eid; })[0], n = hesc(entName(setup, eid, pm));
+      return me && e && e.player_id === me ? '<u class="tv-meu"' + (col ? ' style="--mc:' + gColor(setup, t.group) + '"' : '') + '>' + n + '</u>' : n;
+    }).join('·');
+  }
   function dateLabel(d) {
     var p = String(d || '').split('-'); if (p.length < 3) return d || '';
     return (+p[1]) + '/' + (+p[2]) + '(' + DOW[new Date(d + 'T00:00:00Z').getUTCDay()] + ')';
@@ -194,22 +206,24 @@ var TView = (function () {
   }
 
   // ================= 그리기 =================
-  function gColor(setup, gid) { var i = (setup.groups || []).map(function (g) { return g.id; }).indexOf(gid); return 'var(--tq-g' + ((i < 0 ? 0 : i % 4) + 1) + ')'; }
+  function gColor(setup, gid) { return (window.Tourney || Tourney).groupColor(setup, gid); }   // 12/16 급수 색(다승왕과 같게)
   function faceHtml(ctx, ch, cls) { return ch ? '<i class="face face-' + ch + (cls ? ' ' + cls : '') + '" aria-hidden="true"></i>' : ''; }
   function gFace(ctx, g) { return groupFace(g && g.name, ctx.gradeCh); }
   function liveDot(st) { return '<span class="tv-rt"><i aria-hidden="true"></i>실시간' + (st.at ? ' · ' + hhmm(st.at) : '') + '</span>'; }
   function seedTag(ctx, setup, gid) {
     var g = groupById(setup, gid) || { name: gid };
-    return '<span class="tv-sd" style="--g:' + gColor(setup, gid) + '">' + ctx.esc(gn(g)) + '</span>';
+    var ch = gFace(ctx, g);   // 12/16 급수 얼굴(다승왕처럼)
+    return '<span class="tv-sd' + (ch ? ' hf' : '') + '" style="--g:' + gColor(setup, gid) + '">' + (ch ? '<i class="face face-' + ch + ' tv-sdf" aria-hidden="true"></i>' : '') + ctx.esc(gn(g)) + '</span>';
   }
 
   // 시드 고르기 칩 (대진·순위 같이)
   function chips(ctx, setup, gid) {
     var gs = setup.groups || [];
     return '<div class="tv-gs" role="group" aria-label="조 고르기" style="--n:' + Math.max(1, Math.min(gs.length, 4)) + '">' + gs.map(function (g) {
-      var nm = ['', gn(g)];
+      // 12/16 김형준: 칩 이름은 '1시드·2시드'(조 이름 앞부분, 없으면 화면 이름), 오른쪽 위에 몇 코트
+      var nm = splitGroupName(g.name)[0] || gn(g), ct = g.court != null ? TT().gCourts(g).join('·') + '코트' : '';
       return '<button class="tv-g" data-act="t-v-g" data-v="' + ctx.esc(g.id) + '" aria-pressed="' + (g.id === gid) + '" style="--g:' + gColor(setup, g.id) + '">' +
-        faceHtml(ctx, gFace(ctx, g)) + (nm[0] ? '<small>' + ctx.esc(nm[0]) + '</small>' : '') + '<b>' + ctx.esc(nm[1] || nm[0]) + '</b></button>';
+        (ct ? '<span class="tv-gct num">' + ct + '</span>' : '') + faceHtml(ctx, gFace(ctx, g)) + '<b>' + ctx.esc(nm) + '</b></button>';
     }).join('') + '</div>';
   }
   function curGroup(ctx, t) {
@@ -223,7 +237,7 @@ var TView = (function () {
   function nextBox(ctx, s, live, tid) {
     var esc = ctx.esc, pm = ctx.pm(), now = Date.now(), n = TT().myNext(s, live, tid, now);
     if (!n) return '';
-    var opp = esc(teamName(s, n.m.a === tid ? n.m.b : n.m.a, pm));
+    var opp = tnH(s, n.m.a === tid ? n.m.b : n.m.a, pm);
     if (n.kind === 'playing') return '<div class="tv-next now"><b>지금 ' + n.court + '코트에서 경기 중</b><div class="small">vs ' + opp + '</div></div>';
     var cy = TT().cycleMin(s, live, n.m.target), hm = hhmm(n.at);
     var main = n.ahead === 0 ? '곧 내 차례 · <span class="num">' + n.court + '</span>코트로 와 주세요'
@@ -240,16 +254,26 @@ var TView = (function () {
     var head = '<div class="tv-h"><h2>우승 예측</h2><span class="small muted">' + b.n + '명 참여</span></div>';
     if (b.closed) {
       if (!mine) return '<section class="card tv-pred done">' + head + '<p class="small muted">예측 마감 · ' + b.n + '명 참여 · 조마다 우승 팀을 다 맞히면 상품</p></section>';
-      var odds = TT.predOdds(s, live), all = 1;
+      // 12/16 김형준: 확률 대신 고른 팀의 지금 순위 상자(1위면 조 색으로 채움). 끝난 경기가 없는 조는 –
+      var me1 = TT.predRanks(s, live, [{ p: 'me', picks: mine }])[0], played = gs.filter(function (g) { return me1.ranks[g] != null; }).length;
       var rows = gs.map(function (g) {
-        var p = (odds[g] && odds[g][mine[g]]) || 0; all *= p;
-        return '<div class="tv-pr"><span class="tv-pr-g">' + gName(g) + '</span><b class="tv-pr-t">' + esc(teamName(s, mine[g], pm)) + '</b><span class="num tv-pr-p' + (p === 0 ? ' out' : p === 1 ? ' in' : '') + '">' + pct(p) + '</span></div>';
+        var k = me1.ranks[g];
+        return '<div class="tv-pr" style="--g:' + gColor(s, g) + '"><span class="tv-pr-g">' + faceHtml(ctx, gFace(ctx, groupById(s, g))) + gName(g) + '</span><b class="tv-pr-t">' + tnH(s, mine[g], pm, true) + '</b><span class="tv-pr-rk' + (k === 1 ? ' top' : '') + '">' + (k ? k + '위' : '–') + '</span></div>';
       }).join('');
-      return '<section class="card tv-pred done">' + head + '<p class="tv-pr-all">전부 맞힐 확률 약 <b class="num">' + pct(all) + '</b></p>' + rows +
-        '<p class="small muted">팀 옆 숫자 = 지금 성적으로 남은 경기를 굴려 본 그 조 우승 확률</p></section>';
+      return '<section class="card tv-pred done">' + head + '<p class="tv-pr-all">지금 순위로 <b class="num">' + gs.length + '</b>개 중 <b class="num">' + me1.hit + '</b>개 맞는 중' + (played < gs.length ? '<small class="muted"> · 아직 시작 안 한 조 ' + (gs.length - played) + '개</small>' : '') + '</p>' + rows +
+        '<p class="small muted">상자 = 내가 고른 팀의 지금 조 순위. 리그가 끝났을 때 모두 1위면 성공</p></section>';
     }
     var mt = ctx.member && ctx.member(), logged = !!(mt && mt.ok && mt.token);
     if (!logged) return '<section class="card tv-pred">' + head + '<p class="small muted">조마다 우승할 팀을 하나씩 골라요. 다 맞히면 상품! 로그인하면 예측할 수 있어요. (첫 경기 시작 전까지)</p></section>';
+    // 12/16 김형준 "엉"(낸 뒤엔 접기): 냈고 '바꾸기'를 안 눌렀으면 요약만 — 19팀 버튼이 홈을 길게 만들어서
+    if (mine && !S.pedit) {
+      return '<section class="card tv-pred">' + head + '<p class="tv-pr-ok">냈어요 ✓ <small class="muted">첫 경기 시작 전까지 바꿀 수 있어요</small></p>' +
+        gs.map(function (g) {
+          var gg = groupById(s, g), ch = gFace(ctx, gg);
+          return '<div class="tv-ps" style="--g:' + gColor(s, g) + '">' + (ch ? '<i class="face face-' + ch + '" role="img" aria-label="' + esc(gn(gg)) + '"></i>' : '<span class="tv-ps-g">' + gName(g) + '</span>') + '<b>' + tnH(s, mine[g], pm, true) + '</b></div>';
+        }).join('') +
+        '<button type="button" class="btn sm tv-pedit" data-act="t-v-pedit">바꾸기</button></section>';
+    }
     var pk = S.pk || (mine ? Object.assign({}, mine) : {});
     var full = gs.every(function (g) { return pk[g]; }), same = mine && gs.every(function (g) { return pk[g] === mine[g]; });
     var counts = b.counts || {};
@@ -257,17 +281,40 @@ var TView = (function () {
       '<p class="small muted">조마다 우승할 팀을 하나씩 골라요. 다 맞히면 상품! 첫 경기 시작 전까지 바꿀 수 있어요.</p>' +
       (mine ? '<p class="tv-pr-ok">냈어요 ✓</p>' : '') +
       gs.map(function (g) {
-        return '<div class="tv-pg"><b class="tv-pg-h">' + gName(g) + '</b><div class="tv-pg-l">' + teamsIn(s, g).map(function (t) {
+        return '<div class="tv-pg" style="--g:' + gColor(s, g) + '"><b class="tv-pg-h">' + faceHtml(ctx, gFace(ctx, groupById(s, g))) + gName(g) + '</b><div class="tv-pg-l">' + teamsIn(s, g).map(function (t) {
           var n = (counts[g] && counts[g][t.id]) || 0;
-          return '<button type="button" class="tv-pk" data-act="t-v-pk" data-g="' + esc(g) + '" data-t="' + esc(t.id) + '" aria-pressed="' + (pk[g] === t.id) + '">' + esc(teamName(s, t.id, pm)) +
+          return '<button type="button" class="tv-pk" data-act="t-v-pk" data-g="' + esc(g) + '" data-t="' + esc(t.id) + '" aria-pressed="' + (pk[g] === t.id) + '"><span class="tv-pk-n">' + tnH(s, t.id, pm, true) + '</span>' +
             (n ? '<small class="num">' + n + '명</small>' : '') + '</button>';
         }).join('') + '</div></div>';
       }).join('');
-    var dis = !full || same || (st.busy && st.busy.pred);
-    return out + '<button type="button" class="btn tv-psub" data-act="t-v-psub"' + (dis ? ' disabled' : '') + '>' + (mine ? '바꾸기' : '예측 내기') + '</button></section>';
+    // 12/16 김형준: 같은 조합(조마다 같은 팀)은 먼저 낸 사람만 — 서버도 막음(taken)
+    var eqP = function (a, x) { return gs.every(function (g) { return a[g] === x[g]; }); };
+    var taken = full && (b.taken || []).some(function (x) { return eqP(x, pk) && !(mine && eqP(x, mine)); });
+    var dis = !full || same || taken || (st.busy && st.busy.pred);
+    if (taken) out += '<p class="tv-ptaken">이미 다른 사람이 고른 조합이에요. 한 팀 이상 바꿔 주세요.</p>';
+    return out + '<div class="tv-pbtns">' + (mine ? '<button type="button" class="btn tv-pedit-no" data-act="t-v-pedit-no">취소</button>' : '') +
+      '<button type="button" class="btn tv-psub" data-act="t-v-psub"' + (dis ? ' disabled' : '') + '>' + (mine ? '바꾸기' : '예측 내기') + '</button></div></section>';
   }
-  function pct(p) { return p >= 1 ? '100%' : p <= 0 ? '0%' : p < 0.01 ? '1% 미만' : Math.round(p * 100) + '%'; }
   function teamsIn(s, gid) { return (s.teams || []).filter(function (t) { return t.group === gid; }); }
+
+  // 12/16 대회 홈·앱 홈 예측 상자(누르면 예측 화면) — 한 줄 상태
+  function predLine(st, s, live) {
+    var b = st.pred, mine = st.predMine, TT = window.Tourney || Tourney, gs = TT.predGroups(s);
+    if (b.closed) {
+      if (!mine) return b.n + '명 참여 · 결과 보기';
+      var me1 = TT.predRanks(s, live, [{ p: 'me', picks: mine }])[0];
+      return '지금 순위로 ' + gs.length + '개 중 <b class="num">' + me1.hit + '</b>개 맞는 중';
+    }
+    return (mine ? '냈어요 ✓ · 바꾸기' : '조마다 우승 팀 고르기') + ' <span class="muted">· ' + b.n + '명 참여</span>';
+  }
+  function predBox(ctx, st, s, live) {
+    if (!st.pred) return '';
+    return '<button class="card tv-pbox" data-act="t-go" data-v="pred"><b>🏆 우승 예측</b><span class="tv-pbox-l">' + predLine(st, s, live) + '</span><span class="tv-pbox-go" aria-hidden="true">›</span></button>';
+  }
+  function viewPred(ctx, st) {
+    var t = TApp.cur(); if (!t) return '';
+    return predCard(ctx, st, t.setup, st.live || {}) || '<section class="card empty"><b>예측을 불러오지 못했어요.</b></section>';
+  }
   function viewHome(ctx, st) {
     var t = TApp.cur(), s = t.setup, pm = ctx.pm(), esc = ctx.esc, live = st.live || {};
     var me = TApp.me(), mine = teamOf(s, me);
@@ -275,15 +322,15 @@ var TView = (function () {
     if (mine) {
       var g = groupById(s, mine.group), sm = teamSummary(s, live, mine.group, mine.id);
       out += '<section class="card tv-me" style="--g:' + gColor(s, mine.group) + '"><div class="tv-me-h">' + faceHtml(ctx, pm[me] && ctx.gradeCh[pm[me].grade]) +
-        '<div class="tv-me-n"><small>내 팀 · ' + esc(gn(g)) + '</small><b>' + esc(teamName(s, mine.id, pm)) + '</b></div>' +
-        '<div class="tv-me-rk"><b class="num">' + sm.rank + '위</b><small>' + sm.n + '팀 중</small></div></div>' +
+        '<div class="tv-me-n"><small>내 팀 · ' + esc(gn(g)) + '</small><b>' + tnH(s, mine.id, pm) + '</b></div>' +
+        (TT().groupStarted(s, live, mine.group) ? '<div class="tv-me-rk"><b class="num">' + sm.rank + '위</b><small>' + sm.n + '팀 중</small></div></div>' : '<div class="tv-me-rk"><b class="num">–</b><small>경기 전</small></div></div>') +
         '<div class="tv-stats"><div><b class="num">' + sm.w + '승 ' + sm.l + '패</b><small>전적</small></div>' +
         '<div><b class="num ' + (sm.diff > 0 ? 'up' : sm.diff < 0 ? 'down' : '') + '">' + fmtDiff(sm.diff) + '</b><small>득실</small></div>' +
         '<div><b class="num">' + sm.left + '경기</b><small>남음</small></div></div>' + nextBox(ctx, s, live, mine.id) + '</section>';
     } else {
       out += '<section class="card tv-guest"><b>이번 대회 참가자가 아니에요</b><span class="small muted">경기와 순위는 함께 볼 수 있어요.</span></section>';
     }
-    out += predCard(ctx, st, s, live);
+    out += predBox(ctx, st, s, live);   // 12/16: 홈엔 상자만, 예측은 예측 화면에서
     // 실시간 코트 (12/2 김형준: '지금 코트' → '실시간', 내 경기 위로. 회원 폰 '심판 하기'는 없앰 — 심판은 코트 태블릿)
     var cs = courtsNow(t, live), any = cs.some(function (c) { return c.m; });
     out += '<section class="card tv-courts"><div class="tv-h"><h2>실시간</h2>' + liveDot(st) + '</div>' +
@@ -292,14 +339,14 @@ var TView = (function () {
         var m = c.m, L = live[m.id];
         return '<div class="tv-ct on">' +
           '<span class="tv-ct-h"><span class="tv-cno">' + c.court + '코트</span>' + seedTag(ctx, s, m.group) + '<span class="small muted num">' + esc(noLabel(m)) + '</span></span>' +
-          '<span class="tv-ct-r"><span class="tv-ct-n">' + esc(teamName(s, m.a, pm)) + '</span><b class="num tv-pa">' + L.score_a + '</b></span>' +
-          '<span class="tv-ct-r"><span class="tv-ct-n">' + esc(teamName(s, m.b, pm)) + '</span><b class="num tv-pb">' + L.score_b + '</b></span></div>';
+          '<span class="tv-ct-r"><span class="tv-ct-n">' + tnH(s, m.a, pm) + '</span><b class="num tv-pa">' + L.score_a + '</b></span>' +
+          '<span class="tv-ct-r"><span class="tv-ct-n">' + tnH(s, m.b, pm) + '</span><b class="num tv-pb">' + L.score_b + '</b></span></div>';
       }).join('') + '</div>') + '</section>';
     if (mine) {
       var xs = myMatches(s, live, me);
       out += '<section class="card tv-my"><div class="tv-h"><h2>내 경기</h2><span class="small muted">번호 = 몇 번째 경기</span></div>' +
         (xs.length ? xs.map(function (x) {
-          var ln = myLine(x), opp = esc(teamName(s, x.opp, pm)), meta = seedTag(ctx, s, x.m.group) + '<span class="num">' + esc(noLabel(x.m)) + '</span>';
+          var ln = myLine(x), opp = tnH(s, x.opp, pm), meta = seedTag(ctx, s, x.m.group) + '<span class="num">' + esc(noLabel(x.m)) + '</span>';
           if (ln.kind === 'playing') return '<div class="tv-mm now"><div class="tv-mm-top"><span class="tv-live">' + esc(ln.tag) + '</span><span class="tv-mm-meta">' + meta + '</span><b class="num tv-sc">' + ln.score + '</b></div>' +
             '<div class="tv-mm-vs"><b>우리</b> <span class="muted">vs</span> ' + opp + '</div></div>';
           return '<div class="tv-mm ' + ln.kind + '"><span class="tv-tag ' + (ln.kind === 'done' ? (ln.win ? 'w' : 'l') : 'wait') + '">' + esc(ln.tag) + '</span>' +
@@ -312,7 +359,8 @@ var TView = (function () {
       var rows = stand(s, live, mine.group);
       out += '<section class="card tv-mini"><div class="tv-h"><h2>' + esc(gn(groupById(s, mine.group))) + ' 순위</h2><button class="btn sm" data-act="t-go" data-v="standings">순위 전체 ›</button></div>' +
         rows.map(function (r) {
-          return '<div class="tv-mr' + (r.team === mine.id ? ' me' : '') + '"><span class="tv-rk r' + r.rank + ' num">' + r.rank + '</span><span class="tv-mr-n">' + esc(teamName(s, r.team, pm)) + '</span>' +
+          var rk = TT().groupStarted(s, live, mine.group) ? r.rank : '–';
+          return '<div class="tv-mr' + (r.team === mine.id ? ' me' : '') + '"><span class="tv-rk r' + rk + ' num">' + rk + '</span><span class="tv-mr-n">' + tnH(s, r.team, pm) + '</span>' +
             '<span class="num muted">' + r.w + '승 ' + r.l + '패</span><span class="num tv-df ' + (r.diff > 0 ? 'up' : r.diff < 0 ? 'down' : '') + '">' + fmtDiff(r.diff) + '</span></div>';
         }).join('') + '</section>';
     } else out += leadersCard(ctx, s, live, null, '조별 1위');
@@ -333,7 +381,7 @@ var TView = (function () {
       var started = leagueList(s, live, g.id).some(function (m) { return mState(m, live).kind === 'done'; });
       var r = started ? stand(s, live, g.id)[0] : null;
       return '<div class="tv-lr">' + faceHtml(ctx, gFace(ctx, g)) + '<span class="tv-lr-g">' + esc(gn(g)) + '</span>' +
-        (r ? '<span class="tv-lr-n">' + esc(teamName(s, r.team, pm)) + '</span><span class="num muted">' + r.w + '승 ' + r.l + '패</span>'
+        (r ? '<span class="tv-lr-n">' + tnH(s, r.team, pm) + '</span><span class="num muted">' + r.w + '승 ' + r.l + '패</span>'
           : '<span class="tv-lr-n muted">아직 경기 전</span>') + '</div>';
     }).join('') + '</section>';
   }
@@ -355,16 +403,16 @@ var TView = (function () {
     out += '<section class="card tv-grp" style="--g:' + gColor(s, gid) + '"><div class="tv-gh">' + faceHtml(ctx, gFace(ctx, g), 'tv-gface') +
       '<div><h2>' + esc(gn(g)) + ' · ' + mx.teams.length + '팀</h2><span class="small muted">' + (g.court ? TT().gCourts(g).join('·') + '코트 · ' : '') + (g.target || 21) + '점 ' + formatText(g) + ' · 듀스 없음</span></div></div>' +
       '<ol class="tv-teams">' + mx.teams.map(function (id) {
-        return '<li' + (id === myId ? ' class="me"' : '') + '><span class="tv-lt">' + letter[id] + '</span>' + esc(teamName(s, id, pm)) + (id === myId ? ' <span class="chip tv-mine">내 팀</span>' : '') + '</li>';
+        return '<li' + (id === myId ? ' class="me"' : '') + '><span class="tv-lt">' + letter[id] + '</span><span>' + tnH(s, id, pm) + '</span>' + (id === myId ? ' <span class="chip tv-mine">내 팀</span>' : '') + '</li>';
       }).join('') + '</ol>' +
-      (mx.teams.length > 1 ? '<table class="tv-mx" aria-label="' + esc(gn(g)) + ' 리그 표"><thead><tr><th scope="col" class="tv-mx-c"></th>' + mx.teams.map(function (id) { return '<th scope="col">' + letter[id] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      (mx.teams.length > 1 ? '<div class="tv-mx-w"><table class="tv-mx" style="--n:' + mx.teams.length + '" aria-label="' + esc(gn(g)) + ' 리그 표"><thead><tr><th scope="col" class="tv-mx-c"></th>' + mx.teams.map(function (id) { return '<th scope="col">' + letter[id] + '</th>'; }).join('') + '</tr></thead><tbody>' +
         mx.rows.map(function (r) {
-          return '<tr' + (r.team === myId ? ' class="me"' : '') + '><th scope="row">' + letter[r.team] + ' ' + esc(teamName(s, r.team, pm)) + '</th>' + r.cells.map(function (cl) {
+          return '<tr' + (r.team === myId ? ' class="me"' : '') + '><th scope="row">' + letter[r.team] + ' ' + tnH(s, r.team, pm) + '</th>' + r.cells.map(function (cl) {
             if (cl.self) return '<td class="self"></td>';
             var one = cl.items.length === 1 ? ' class="' + cl.items[0].cls + '"' : '';
             return '<td' + one + '>' + cl.items.map(function (it) { return '<span class="num ' + it.cls + '">' + esc(it.txt) + '</span>'; }).join('') + '</td>';
           }).join('') + '</tr>';
-        }).join('') + '</tbody></table><div class="tv-legend"><span><b>21:18</b> 가로 팀 승리</span><span>번호 = 몇 번째 경기</span></div>' : '') +
+        }).join('') + '</tbody></table></div><div class="tv-legend"><span><b>21:18</b> 가로 팀 승리</span><span>번호 = 몇 번째 경기</span></div>' : '') +
       '</section>';
     // 경기 순서
     var ms = leagueList(s, live, gid);
@@ -376,7 +424,7 @@ var TView = (function () {
   }
   function listRow(ctx, s, m, live, myId) {
     var esc = ctx.esc, pm = ctx.pm(), x = mState(m, live);
-    var nm = function (k) { var w = x.win === k; return '<span class="tv-ln' + (m[k] === myId ? ' mine' : '') + (w ? ' w' : '') + '">' + esc(teamName(s, m[k], pm)) + '</span>'; };
+    var nm = function (k) { var w = x.win === k; return '<span class="tv-ln' + (m[k] === myId ? ' mine' : '') + (w ? ' w' : '') + '">' + tnH(s, m[k], pm) + '</span>'; };
     var stTxt = x.kind === 'wait' ? '<span class="tv-ls wait">대기</span>' : x.kind === 'playing' ? '<span class="tv-ls now">지금 ' + x.court + '코트 <b class="num">' + x.sa + ':' + x.sb + '</b></span>'
       : '<span class="tv-ls done">끝 <b class="num">' + x.sa + ':' + x.sb + '</b></span>';
     return '<div class="tv-lrow ' + x.kind + '"><span class="tv-no num">' + esc(noLabel(m)) + '</span><span class="tv-lvs">' + nm('a') + ' <i>vs</i> ' + nm('b') + '</span>' + stTxt + '</div>';
@@ -395,7 +443,7 @@ var TView = (function () {
     return '<div class="bm' + (b.st.kind === 'playing' ? ' on' : '') + '">' + b.rows.map(function (r) {
       var cls = b.st.kind === 'done' ? (r.win ? 'win' : 'lose') : '';
       var badge = stage && r.seed ? '<span class="sd">' + r.seed + '위</span>' : r.start ? '<span class="sd">' + r.start + ':0</span>' : '';
-      return '<div class="t' + (cls ? ' ' + cls : '') + '">' + badge + '<span class="n">' + esc(teamName(s, r.team, pm)) + '</span><span class="s num">' + (r.score == null ? '–' : r.score) + '</span></div>';
+      return '<div class="t' + (cls ? ' ' + cls : '') + '">' + badge + '<span class="n">' + tnH(s, r.team, pm) + '</span><span class="s num">' + (r.score == null ? '–' : r.score) + '</span></div>';
     }).join('') + '</div>';
   }
   function poStatus(b, name) {
@@ -432,7 +480,7 @@ var TView = (function () {
       var co3 = g.format === 'q6';   // 6강: 준결승 진 두 팀 공동 3위
       out += '<section class="card tv-final"><div class="tv-h"><h2>' + (pd.state === 'po_done' ? '최종 순위' : '리그 끝 · 1~3위 확정') + '</h2></div>' + pd.top.map(function (id, i) {
         var no = co3 && i > 2 ? 3 : i + 1;
-        return '<div class="tv-fr"><span class="tv-rk r' + no + ' num">' + no + '</span><b>' + esc(teamName(s, id, pm)) + '</b>' + (sub[i] ? '<span class="small muted">' + sub[i] + '</span>' : '') + '</div>';
+        return '<div class="tv-fr"><span class="tv-rk r' + no + ' num">' + no + '</span><b>' + tnH(s, id, pm) + '</b>' + (sub[i] ? '<span class="small muted">' + sub[i] + '</span>' : '') + '</div>';
       }).join('') + '</section>';
     } else if (pd.state === 'special') {
       return out + '<section class="card empty"><b>' + esc(gn(g)) + '은 순위 없는 경기예요.</b><span class="small muted">대진에서 경기 순서를 볼 수 있어요.</span></section>';
@@ -441,20 +489,22 @@ var TView = (function () {
         '<button class="btn sm" data-act="t-go" data-v="bracket">플레이오프 보기 ›</button></section>';
     } else if (pd.state === 'po') {
       out += '<section class="card tv-final"><div class="tv-h"><h2>리그 끝 · 4강 진출</h2></div>' + pd.top.map(function (id, i) {
-        return '<div class="tv-fr"><span class="tv-rk r' + (i + 1) + ' num">' + (i + 1) + '</span><b>' + esc(teamName(s, id, pm)) + '</b><span class="small muted">리그 ' + MED[i] + '</span></div>';
+        return '<div class="tv-fr"><span class="tv-rk r' + (i + 1) + ' num">' + (i + 1) + '</span><b>' + tnH(s, id, pm) + '</b><span class="small muted">리그 ' + MED[i] + '</span></div>';
       }).join('') + '<p class="small muted">최종 순위는 플레이오프 뒤에 정해져요: 결승 승자 1위, 패자 2위, 3·4위전 승자 3위.</p>' +
         '<button class="btn sm" data-act="t-go" data-v="bracket">플레이오프 대진 보기 ›</button></section>';
     } else if (pd.state === 'lots') {
       out += '<section class="card tv-final lots"><b>리그는 끝났는데 같은 순위가 있어요.</b><span class="small muted">돼장 추첨으로 순위를 정하면 바로 바뀌어요.</span></section>';
     }
+    var started = TT().groupStarted(s, live, gid);   // 12/16: 경기 전엔 모두 공동 1위라 –
     out += '<section class="card tv-st" style="--g:' + gColor(s, gid) + '"><div class="tv-h"><h2>' + esc(gn(g)) + ' 순위</h2>' + liveDot(st) + '</div>' +
       '<table class="tv-tb"><thead><tr><th scope="col" class="rk">순위</th><th scope="col" class="tm">팀</th><th scope="col">승</th><th scope="col">패</th><th scope="col">득실</th></tr></thead><tbody>' +
       rows.map(function (r) {
         var notes = [], tl = tieLabel(r, rows, pd.state !== 'running');
         if (tl) notes.push('<span class="tv-tie' + (tl === '추첨 필요' ? ' need' : '') + '">' + tl + '</span>');
         if (playingCourt[r.team] != null) notes.push('<span class="tv-now">지금 ' + playingCourt[r.team] + '코트 경기 중</span>');
-        return '<tr' + (r.team === myId ? ' class="me"' : '') + '><td><span class="tv-rk r' + r.rank + ' num">' + r.rank + '</span></td>' +
-          '<td class="tm"><span class="tv-tn">' + esc(teamName(s, r.team, pm)) + '</span>' + (r.team === myId ? ' <span class="chip tv-mine">내 팀</span>' : '') +
+        var rk = started ? r.rank : '–';
+        return '<tr' + (r.team === myId ? ' class="me"' : '') + '><td><span class="tv-rk r' + rk + ' num">' + rk + '</span></td>' +
+          '<td class="tm"><span class="tv-tn">' + tnH(s, r.team, pm) + '</span>' + (r.team === myId ? ' <span class="chip tv-mine">내 팀</span>' : '') +
           (notes.length ? '<span class="tv-notes">' + notes.join('') + '</span>' : '') + '</td>' +
           '<td class="num">' + r.w + '</td><td class="num">' + r.l + '</td><td class="num tv-df ' + (r.diff > 0 ? 'up' : r.diff < 0 ? 'down' : '') + '">' + fmtDiff(r.diff) + '</td></tr>';
       }).join('') + '</tbody></table>' +
@@ -475,9 +525,10 @@ var TView = (function () {
       '<span class="tv-hc-top"><span class="tv-hc-dd' + (n === 0 ? ' today' : '') + '">' + esc(ddayLabel(n)) + '</span><span class="tv-hc-rib">' + esc(TApp.LABEL) + '</span></span>' +
       '<span class="tv-hc-title">' + esc(t.name) + '</span>' +
       '<span class="tv-hc-sub">' + esc(dateLabel(t.date)) + ' ' + START + (t.venue ? ' · ' + esc(t.venue) : '') + '</span>' +
-      (mine ? '<span class="tv-hc-me">내 팀 <b>' + esc(teamName(s, mine.id, pm)) + '</b> · ' + esc(gn(groupById(s, mine.group))) + '</span>' : '') +
+      (mine ? '<span class="tv-hc-me">내 팀 <b>' + tnH(s, mine.id, pm) + '</b> · ' + esc(gn(groupById(s, mine.group))) + '</span>' : '') +
       (n === 0 && playing ? '<span class="tv-hc-live"><i aria-hidden="true"></i>지금 ' + playing + '경기 진행 중</span>' : '') +
-      '<span class="ev-act">' + (n === 0 ? '코트·내 경기 보기' : '대진·순위 보기') + ' <b>›</b></span></button>';
+      '<span class="ev-act">' + (n === 0 ? '코트·내 경기 보기' : '대진·순위 보기') + ' <b>›</b></span></button>' +
+      (st.pred ? '<button class="ev-card tv-hpred" data-act="t-pred"><span class="tv-hpred-t">🏆 뚱뚱배 우승 예측</span><span class="tv-hpred-l">' + predLine(st, s, st.live || {}) + '</span><span class="ev-act">예측 보기 <b>›</b></span></button>' : '');   // 12/16 앱 홈 → 예측 화면
   }
 
   // ================= 등록 =================
@@ -486,14 +537,17 @@ var TView = (function () {
     TApp.view('bracket', viewBracket);
     TApp.view('standings', viewStandings);
     TApp.view('homeCard', viewHomeCard);
+    TApp.view('pred', viewPred);
     TApp.act('t-v-g', function (el, ev, ctx) { S.g = el.getAttribute('data-v'); ctx.render(); });
     TApp.act('t-v-pk', function (el, ev, ctx) {
       var st = TApp.st; S.pk = S.pk || (st.predMine ? Object.assign({}, st.predMine) : {});
       S.pk[el.getAttribute('data-g')] = el.getAttribute('data-t'); if (ctx && ctx.render) ctx.render();
     });
+    TApp.act('t-v-pedit', function (el, ev, ctx) { S.pedit = true; S.pk = null; if (ctx && ctx.render) ctx.render(); });
+    TApp.act('t-v-pedit-no', function (el, ev, ctx) { S.pedit = false; S.pk = null; if (ctx && ctx.render) ctx.render(); });
     TApp.act('t-v-psub', function () {
       var pk = S.pk || TApp.st.predMine; if (!pk) return;
-      TApp.predSubmit(Object.assign({}, pk)).then(function () { S.pk = null; }, function () { });
+      TApp.predSubmit(Object.assign({}, pk)).then(function () { S.pk = null; S.pedit = false; }, function () { });
     });
   }
 

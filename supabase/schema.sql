@@ -1485,6 +1485,8 @@ begin
     if jsonb_typeof(p_picks->k) is distinct from 'string' or not exists (select 1 from jsonb_array_elements(s->'teams') t where t->>'id' = p_picks->>k and t->>'group' = k)
       then raise exception 'bad_picks'; end if;
   end loop;
+  -- 12/16 김형준: 같은 조합(조마다 같은 팀)은 먼저 낸 사람만. 위의 잠금으로 동시에 내도 한 사람만 들어감
+  if exists (select 1 from public.t_pred p where p.tournament_id = p_tid and p.player_id <> pid and p.picks = p_picks) then raise exception 'taken'; end if;
   insert into public.t_pred (tournament_id, player_id, picks, updated_at) values (p_tid, pid, p_picks, at)
     on conflict (tournament_id, player_id) do update set picks = excluded.picks, updated_at = excluded.updated_at;
   return at;
@@ -1511,6 +1513,7 @@ begin
     'counts', coalesce((select jsonb_object_agg(g, tm) from (
         select e.key as g, jsonb_object_agg(e.value, e.n) as tm from (
           select x.key, x.value #>> '{}' as value, count(*) as n from public.t_pred p, jsonb_each(p.picks) x where p.tournament_id = p_tid group by 1, 2) e group by e.key) q), '{}'::jsonb),
+    'taken', case when not c then coalesce((select jsonb_agg(p.picks order by p.picks::text) from public.t_pred p where p.tournament_id = p_tid), '[]'::jsonb) end,   -- 마감 전: 이미 나온 조합(이름 없이)
     'list', case when c then coalesce((select jsonb_agg(jsonb_build_object('p', p.player_id, 'picks', p.picks) order by p.player_id) from public.t_pred p where p.tournament_id = p_tid), '[]'::jsonb) end);
 end $$;
 
