@@ -550,7 +550,7 @@ test('12/16 김형준 "내 이름에 밑줄": 회원 화면 팀 이름에서 내
   ({ html } = draw('standings', { live: LIVE_MID, ui: { me: 'p03' }, g: '1' }));
   assert.ok(html.includes('<u class="tv-meu">박세찬</u>'), '순위 화면도');
   ({ html } = draw('pred', { live: {}, ui: { me: 'p01' }, pred: OPEN(), pk: {} }));
-  assert.ok(/data-t="1t1"[^>]*><span class="tv-pk-n"><u class="tv-meu" style="--mc:var\(--tq-g1\)">김하나<\/u>·이두리<\/span>/.test(html), '예측 팀 버튼도(이름을 한 덩어리로 — 버튼 flex 간격에 안 벌어지게, 예측 화면은 조 색)');
+  assert.ok(/data-t="1t1"[^>]*><span class="tv-pk-n">김하나·이두리<\/span><span class="tv-mytag">내 팀<\/span>/.test(html), '12/16 14:19 예측 버튼은 밑줄·색 대신 내 팀 표시');
   ({ html } = draw('home', { live: LIVE_MID, ui: { me: 'p99' } }));
   assert.ok(!html.includes('tv-meu'), '대회에 없는 사람은 밑줄 없음');
 });
@@ -610,11 +610,26 @@ test('12/16 조 칩: 이름은 "1시드·2시드·3시드"(조 이름 앞부분)
   assert.ok(/<span class="tv-gct num">3·4코트<\/span>/.test(html));
   assert.ok(/data-v="2"[^>]*><span class="tv-gct num">3·4코트<\/span><i class="face face-bf"/.test(html), '얼굴 그대로');
 });
-test('12/16 내 이름 색은 예측 화면에서만(김형준 "다른 거 말고 예측하는 탭에서만"): 다른 화면은 밑줄만, 예측 버튼엔 내 조 색', () => {
+test('12/16 14:19 김형준 "우승 예측 페이지: 나한테 속한 팀은 테두리(각 조 색) + 우측 위에 작게 내 팀(형광펜)"', () => {
   let { html } = draw('home', { live: LIVE_MID, ui: { me: 'p11' } });
-  assert.ok(html.includes('<u class="tv-meu">서열하나</u>·문열둘'), '홈은 밑줄만');
+  assert.ok(html.includes('<u class="tv-meu">서열하나</u>·문열둘'), '다른 화면은 그대로 밑줄');
   ({ html } = draw('pred', { live: {}, ui: { me: 'p11' }, pred: OPEN(), pedit: true }));
-  assert.ok(html.includes('<u class="tv-meu" style="--mc:var(--tq-g3)">서열하나</u>·문열둘'), String(html.match(/<u class="tv-meu"[^>]*>[^<]*<\/u>/)));
+  const card = (html.match(/tv-pred[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(!/tv-meu|--mc/.test(card), '예측 화면엔 이름 밑줄·이름 색 없음');
+  const mineBtn = [...card.matchAll(/<button type="button" class="([^"]*)"[^>]*data-t="(\w+)"[^>]*>([\s\S]*?)<\/button>/g)].filter(x => /tv-pk-me/.test(x[1]));
+  assert.strictEqual(mineBtn.length, 1, '내 팀 버튼 하나');
+  assert.strictEqual(mineBtn[0][2], '2t2', '서열하나·문열둘 = 2시드(소갈비) 2t2');
+  assert.ok(/<span class="tv-pk-n">서열하나·문열둘<\/span><span class="tv-mytag">내 팀<\/span>/.test(mineBtn[0][3]), mineBtn[0][3]);
+  assert.strictEqual((card.match(/tv-mytag/g) || []).length, 1, '내 팀 표시는 내 팀에만');
+  // 낸 뒤 접힌 요약·마감 뒤 순위 줄도 내가 고른 팀이 내 팀이면 같은 표시
+  ({ html } = draw('pred', { live: {}, ui: { me: 'p11' }, pred: OPEN(), predMine: { 1: '1t1', 2: '2t2', 3: '3t1' } }));
+  assert.ok(/<b>서열하나·문열둘<\/b><span class="tv-mytag">내 팀<\/span>/.test(html), '접힌 요약');
+  ({ html } = draw('pred', { live: {}, ui: { me: 'p11' }, pred: { closed: true, n: 1, counts: {}, list: [] }, predMine: { 1: '1t1', 2: '2t2', 3: '3t1' } }));
+  assert.ok(/<b class="tv-pr-t">서열하나·문열둘<span class="tv-mytag">내 팀<\/span><\/b>/.test(html), '마감 뒤 순위 줄: ' + String(html.match(/tv-pr-t[^]{0,120}/)));
+  const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_view.css'), 'utf8');
+  assert.ok(/\.tv-pk\.tv-pk-me \{[^}]*border: 2px solid var\(--g/.test(css), '테두리는 조 색(--g)');
+  assert.ok(/\.tv-mytag \{[^}]*position: absolute[^}]*\}/.test(css) || /\.tv-pk \.tv-mytag \{[^}]*position: absolute/.test(css), '버튼 우측 위');
+  assert.ok(/\.tv-mytag \{[^}]*linear-gradient\([^}]*#FFE45C/.test(css), '형광펜');
 });
 
 test('12/16 대회 홈엔 예측 카드 대신 작은 상자(누르면 예측 화면): 마감 전 안 냄/냄, 마감 뒤', () => {

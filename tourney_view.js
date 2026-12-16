@@ -24,14 +24,14 @@ var TView = (function () {
   }
   // 12/16 김형준 "내 이름에 밑줄": 팀 이름 HTML(이스케이프됨) — 로그인한 내 이름만 <u class="tv-meu">
   function hesc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function tnH(setup, tid, pm, col) {   // col: 내 이름을 내 조 색으로 칠함(12/16 예측 화면에서만)
+  function tnH(setup, tid, pm, plain) {   // plain: 내 이름 밑줄 없이(12/16 14:19 예측 화면은 '내 팀' 표시로 대신)
     var t = teamById(setup, tid);
     if (!t) return '?';
     if (t.name) return hesc(t.name);
     var me = typeof TApp !== 'undefined' && TApp.me ? TApp.me() : null;
     return (t.e || []).map(function (eid) {
       var e = (setup.entrants || []).filter(function (x) { return x.id === eid; })[0], n = hesc(entName(setup, eid, pm));
-      return me && e && e.player_id === me ? '<u class="tv-meu"' + (col ? ' style="--mc:' + gColor(setup, t.group) + '"' : '') + '>' + n + '</u>' : n;
+      return me && e && e.player_id === me && !plain ? '<u class="tv-meu">' + n + '</u>' : n;
     }).join('·');
   }
   function dateLabel(d) {
@@ -251,6 +251,9 @@ var TView = (function () {
     var b = st.pred; if (!b) return '';
     var esc = ctx.esc, pm = ctx.pm(), TT = window.Tourney || Tourney, gs = TT.predGroups(s), mine = st.predMine;
     var gName = function (gid) { return esc(gn(groupById(s, gid))); };
+    // 12/16 14:19 김형준 "나한테 속한 팀은 테두리(조 색) + 우측 위에 작게 내 팀(형광펜)"
+    var myT = teamOf(s, TApp.me()), myId = myT ? myT.id : null, TAG = '<span class="tv-mytag">내 팀</span>';
+    var tag = function (tid) { return tid && tid === myId ? TAG : ''; };
     // 12/16 김형준: 팀 버튼·앱 홈 상자엔 인원 없이, 14:04 "맨 위 오른쪽 상단에 N명 참여로 표시" → 카드 머리 오른쪽에만
     var head = '<div class="tv-h"><h2>우승 예측</h2><span class="tv-pn"><b class="num">' + (+b.n || 0) + '</b>명 참여</span></div>';
     if (b.closed) {
@@ -259,7 +262,7 @@ var TView = (function () {
       var me1 = TT.predRanks(s, live, [{ p: 'me', picks: mine }])[0], played = gs.filter(function (g) { return me1.ranks[g] != null; }).length;
       var rows = gs.map(function (g) {
         var k = me1.ranks[g];
-        return '<div class="tv-pr" style="--g:' + gColor(s, g) + '"><span class="tv-pr-g">' + faceHtml(ctx, gFace(ctx, groupById(s, g))) + gName(g) + '</span><b class="tv-pr-t">' + tnH(s, mine[g], pm, true) + '</b><span class="tv-pr-rk' + (k === 1 ? ' top' : '') + '">' + (k ? k + '위' : '–') + '</span></div>';
+        return '<div class="tv-pr" style="--g:' + gColor(s, g) + '"><span class="tv-pr-g">' + faceHtml(ctx, gFace(ctx, groupById(s, g))) + gName(g) + '</span><b class="tv-pr-t">' + tnH(s, mine[g], pm, true) + tag(mine[g]) + '</b><span class="tv-pr-rk' + (k === 1 ? ' top' : '') + '">' + (k ? k + '위' : '–') + '</span></div>';
       }).join('');
       return '<section class="card tv-pred done">' + head + '<p class="tv-pr-all">지금 순위로 <b class="num">' + gs.length + '</b>개 중 <b class="num">' + me1.hit + '</b>개 맞는 중' + (played < gs.length ? '<small class="muted"> · 아직 시작 안 한 조 ' + (gs.length - played) + '개</small>' : '') + '</p>' + rows +
         '<p class="small muted">상자 = 내가 고른 팀의 지금 조 순위. 리그가 끝났을 때 모두 1위면 성공</p></section>';
@@ -271,7 +274,7 @@ var TView = (function () {
       return '<section class="card tv-pred">' + head + '<p class="tv-pr-ok">냈어요 ✓ <small class="muted">첫 경기 시작 전까지 바꿀 수 있어요</small></p>' +
         gs.map(function (g) {
           var gg = groupById(s, g), ch = gFace(ctx, gg);
-          return '<div class="tv-ps" style="--g:' + gColor(s, g) + '">' + (ch ? '<i class="face face-' + ch + '" role="img" aria-label="' + esc(gn(gg)) + '"></i>' : '<span class="tv-ps-g">' + gName(g) + '</span>') + '<b>' + tnH(s, mine[g], pm, true) + '</b></div>';
+          return '<div class="tv-ps" style="--g:' + gColor(s, g) + '">' + (ch ? '<i class="face face-' + ch + '" role="img" aria-label="' + esc(gn(gg)) + '"></i>' : '<span class="tv-ps-g">' + gName(g) + '</span>') + '<b>' + tnH(s, mine[g], pm, true) + '</b>' + tag(mine[g]) + '</div>';
         }).join('') +
         '<button type="button" class="btn sm tv-pedit" data-act="t-v-pedit">바꾸기</button></section>';
     }
@@ -282,7 +285,7 @@ var TView = (function () {
       (mine ? '<p class="tv-pr-ok">냈어요 ✓</p>' : '') +
       gs.map(function (g) {
         return '<div class="tv-pg" style="--g:' + gColor(s, g) + '"><b class="tv-pg-h">' + faceHtml(ctx, gFace(ctx, groupById(s, g))) + gName(g) + '</b><div class="tv-pg-l">' + teamsIn(s, g).map(function (t) {
-          return '<button type="button" class="tv-pk" data-act="t-v-pk" data-g="' + esc(g) + '" data-t="' + esc(t.id) + '" aria-pressed="' + (pk[g] === t.id) + '"><span class="tv-pk-n">' + tnH(s, t.id, pm, true) + '</span>' +
+          return '<button type="button" class="tv-pk' + (t.id === myId ? ' tv-pk-me' : '') + '" data-act="t-v-pk" data-g="' + esc(g) + '" data-t="' + esc(t.id) + '" aria-pressed="' + (pk[g] === t.id) + '"><span class="tv-pk-n">' + tnH(s, t.id, pm, true) + '</span>' + tag(t.id) +
             '</button>';
         }).join('') + '</div></div>';
       }).join('');
