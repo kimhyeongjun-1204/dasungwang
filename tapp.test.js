@@ -251,7 +251,7 @@ const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
 const build = fs.readFileSync(path.join(__dirname, 'build.js'), 'utf8');
 test('app.js: 뚱뚱배 탭(ddb)·하단 탭 자리·홈 카드·동작·입력·로그인 없는 화면을 TApp으로 넘김', () => {
   assert.ok(/ui\.tab === 'ddb' \? TApp\.page\(\)/.test(app), 'mainView에서 ddb → TApp.page()');
-  assert.ok(/TApp\.navOn\(/.test(app) && /\['ddb', TApp\.LABEL, '🏆'\]/.test(app), '하단 탭: 대회 기간엔 기록 자리에 뚱뚱배');
+  assert.ok(!/\['ddb', TApp\.LABEL, '🏆'\]/.test(app), '12/16 하단 탭에 뚱뚱배 없음(앱 홈 대회 카드·예측 박스로 들어감)');
   assert.ok(/TApp\.homeCard\(\)/.test(app), '홈 대회 카드');
   assert.ok(/act\.indexOf\('t-'\) === 0 && TApp\.onAct\(act, el, ev\)/.test(app), '클릭 동작 넘김');
   assert.ok(/TApp\.onInput\(ev\)/.test(app), '입력 넘김');
@@ -432,6 +432,21 @@ test('12/16 김형준 "통일": 화면 이름은 뚱뚱배(LABEL·예측 화면 
   assert.strictEqual(need().LABEL, '뚱뚱배');
   for (const f of ['tourney_app.js', 'tourney_view.js', 'tourney_live.js', 'tourney_admin.js', 'club.js', 'app.js'])
     assert.ok(!/뚠뚠배/.test(fs.readFileSync(path.join(__dirname, f), 'utf8')), f + '에 뚠뚠배');
+});
+
+test('12/16 앱 맨 위 오른쪽 이름: 예측 화면이면 "🏆 우승 예측", 나머지 뚱뚱배 화면은 "🏆 뚱뚱배"', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  assert.ok(/ddb: TApp\.st\.view === 'pred' \? '🏆 우승 예측' : '🏆 ' \+ TApp\.LABEL/.test(src), String(src.match(/ddb: [^}]*/)));
+});
+
+test('12/16 t-pred·t-admin: 앱이 준 tabTo로 탭을 바꿈(뒤로 가기 기록이 남아 폰 뒤로 가기가 앱 홈으로), 없으면 ui.tab만', async () => {
+  const T = need(); reset(T);
+  const c = fakeCtx({ list: [TOUR('a', '2026-12-18')], ui: { tab: 'home' } }); const got = []; c.tabTo = v => { got.push(v); c.ui.tab = v; };
+  T.init(c); await T.load(); global.window.scrollTo = () => { };
+  T.onAct('t-pred', { getAttribute: () => null }, {});
+  assert.deepStrictEqual(got, ['ddb']); assert.strictEqual(T.st.view, 'pred');
+  const src = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  assert.ok(/tabTo: function \(v\) \{ if \(v !== 'home' && ui\.tab === 'home'\) navPush\('tab'\); ui\.tab = v; LS\.set\(KEY\.tab, v\); \}/.test(src), 'app.js ctx.tabTo = 탭 버튼과 같은 기록');
 });
 
 Promise.all(pending).then(() => { console.log(`\n${passed} passed`); process.exit(); });

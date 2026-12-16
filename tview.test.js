@@ -627,10 +627,10 @@ test('12/16 대회 홈엔 예측 카드 대신 작은 상자(누르면 예측 �
   ({ html } = draw('home', { live: LEAGUE1, ui: { me: 'p99' }, pred: { closed: true, n: 2, counts: {}, list: [] }, predMine: { 1: '1t1', 2: '2t1', 3: '3t1' } }));
   assert.ok(/3개 중 <b[^>]*>1<\/b>개 맞는 중/.test(html.match(/tv-pbox[\s\S]*?<\/button>/)[0]));
 });
-test('12/16 예측 화면(pred): 탭줄 없이 예측만, 맨 위 "‹ 뚱뚱배" 돌아가기', () => {
+test('12/16 예측 화면(pred): 탭줄 없이 예측만, 뚱뚱배로 가는 링크 없음', () => {
   const { html } = draw('pred', { live: {}, ui: { me: 'p99' }, pred: OPEN(1) });
   assert.ok(!/class="tabs tq-tabs"/.test(html), '탭줄 없음');
-  assert.ok(/data-act="t-go" data-v="home"[^>]*>‹ 뚱뚱배/.test(html), '돌아가기');
+  assert.ok(!/‹ 뚱뚱배/.test(html), '12/16 "뚱뚱배 탭은 없애줘": 뚱뚱배로 가는 링크 없음(돌아가기는 맨 위 ‹ 라켓뚱보단)');
   assert.ok(/class="card tv-pred/.test(html) && /data-act="t-v-pk"/.test(html));
   assert.ok(!/<h2>실시간<\/h2>/.test(html), '다른 카드 없음');
 });

@@ -200,8 +200,8 @@
   function bottomNav() {
     var on = DSW_TABS.indexOf(ui.tab) >= 0 ? 'week' : ui.tab;
     // 뚱뚱배(2026-12-01): 대회 기간(공개된 대회가 30일 안~다음 날)엔 기록 자리에 뚱뚱배, 기록은 내 정보 안에서
-    var fifth = TApp.navOn(todayKST()) ? ['ddb', TApp.LABEL, '🏆'] : ['records', '기록', '🏆'];
-    return '<nav class="bnav" aria-label="메뉴"><div class="in">' + [['home', '홈', '🏠'], ['signup', '참가', '🏸'], ['week', '다승왕', '🐷'], fifth, ['my', '내 정보', '🙂']].map(function (t) {
+    // 12/16 김형준 "뚱뚱배 탭은 없애줘": 다섯 번째 자리는 늘 기록. 뚱뚱배는 앱 홈 대회 카드·예측 박스로 들어감
+    return '<nav class="bnav" aria-label="메뉴"><div class="in">' + [['home', '홈', '🏠'], ['signup', '참가', '🏸'], ['week', '다승왕', '🐷'], ['records', '기록', '🏆'], ['my', '내 정보', '🙂']].map(function (t) {
       return '<button data-act="tab" data-v="' + t[0] + '"' + (on === t[0] ? ' aria-current="page"' : '') + '><i aria-hidden="true">' + t[2] + '</i>' + t[1] + '</button>';
     }).join('') + '</div></nav>';
   }
@@ -1441,7 +1441,6 @@
         '<button class="btn sm" data-act="tab" data-v="me">다승왕 내 기록 자세히 ›</button>' : '') +
       '<p class="small muted">뚱뚱배는 앱에서 열리면 여기에 기록이 모여요.</p></section>';
     // 비밀번호 바꾸기·로그아웃 (2026-11-27 김형준 "내정보에서 로그아웃")
-    if (TApp.navOn(t)) out += '<button class="card my-rec" data-act="tab" data-v="records">🏆 기록 보관소 <span class="muted">›</span></button>';
     out += mePinCard() + '<section class="card my-out">' + (ui.myOut ?
       '<p><b>이 기기에서 로그아웃할까요?</b><br><span class="small muted">다시 들어올 때 이름과 비밀번호를 넣어야 해요.</span></p><div class="row"><button class="btn danger" data-act="my-logout-ok">로그아웃</button><button class="btn" data-act="my-logout-no">취소</button></div>' :
       '<button class="btn" data-act="my-logout">로그아웃</button>') + '</section>';
@@ -2003,7 +2002,7 @@
     // 뚱뚱배 빔프로젝터(#tv)·전자 점수판(#board/코트): 로그인 없이 공개 데이터만, 화면 전체
     if (TApp.standalone()) { app.innerHTML = TApp.standalonePage() + (ui.toast ? '<div class="toast" role="status">' + esc(ui.toast) + '</div>' : ''); return; }
     var main = member.ok ? mainView() : viewLogin();
-    var top = !member.ok ? '' : DSW_TABS.indexOf(ui.tab) >= 0 ? header() : clubBar({ home: '', records: '🏆 기록 보관소', signup: '🏸 운동 참가 신청', my: '🙂 내 정보', ddb: '🏆 ' + TApp.LABEL }[ui.tab] || '');
+    var top = !member.ok ? '' : DSW_TABS.indexOf(ui.tab) >= 0 ? header() : clubBar({ home: '', records: '🏆 기록 보관소', signup: '🏸 운동 참가 신청', my: '🙂 내 정보', ddb: TApp.st.view === 'pred' ? '🏆 우승 예측' : '🏆 ' + TApp.LABEL }[ui.tab] || '');   // 12/16 예측 화면은 '우승 예측'
     var html = top + '<main>' + saveBar() + main + '</main>' + (member.ok ? bottomNav() : '');
     if (dirty() || ui.busy && ui.busy.indexOf('편성') !== 0) {
       html += '<div class="savebar" role="region" aria-label="저장"><div class="in"><span>' + esc(ui.busy || '저장 안 된 변경이 있어요') + '</span>' +
@@ -2444,6 +2443,7 @@
     saved = state; work = clone(saved);
     // 뚱뚱배 화면 파일이 쓰는 app.js 안쪽 (tourney_app.js)
     TApp.init({ ui: ui, remote: function () { return remote; }, token: function () { return token; }, member: function () { return member; },
+      tabTo: function (v) { if (v !== 'home' && ui.tab === 'home') navPush('tab'); ui.tab = v; LS.set(KEY.tab, v); },   // 12/16 예측 박스 → 폰 뒤로 가기가 앱 홈으로
       render: render, toast: toast, adminExpired: adminExpired, esc: esc, md: md, pm: pm, today: todayKST, ls: LS, gradeCh: GRADE_CH });
     TApp.load();
     window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
