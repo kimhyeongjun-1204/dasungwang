@@ -459,6 +459,9 @@ test('빔프로젝터: 코트 3칸(점수·다음 경기)과 시드별 순위, �
   const c = open({ ui: { me: null } });
   const html = TL.views.tv(c, TA.st);
   assert.strictEqual((html.match(/class="tlv-court\b/g) || []).length, 3);
+  // 16:31 에셋 팩: 경기 없는 코트는 쉬는 돼지(물병·수건) + 안내
+  const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_live.css'), 'utf8');
+  assert.ok(/\.tlv-empty::before \{[^}]*var\(--ye-rest\)/.test(css), '쉬는 돼지');
   assert.strictEqual((html.match(/class="tlv-st\b/g) || []).length, 2);
   assert.ok(!/class="tv[-"\s]/.test(html), '회원 보기 화면(tourney_view.css)의 tv- 클래스와 겹치지 않게 tlv-');
   assert.ok(/다음 · 2번째/.test(html), '1코트 다음 경기');

@@ -480,7 +480,7 @@ var TView = (function () {
     if (pd.state === 'final' || pd.state === 'po_done') {
       var sub = pd.sub || (pd.state === 'po_done' ? ['결승 승자', '결승 패자', '3·4위전 승자', '3·4위전 패자'] : ['', '', '']);
       var co3 = g.format === 'q6';   // 6강: 준결승 진 두 팀 공동 3위
-      out += '<section class="card tv-final"><div class="tv-h"><h2>' + (pd.state === 'po_done' ? '최종 순위' : '리그 끝 · 1~3위 확정') + '</h2></div>' + pd.top.map(function (id, i) {
+      out += '<section class="card tv-final win"><span class="tv-win-pig" aria-hidden="true"></span><div class="tv-h"><h2>' + (pd.state === 'po_done' ? '최종 순위' : '리그 끝 · 1~3위 확정') + '</h2></div>' + pd.top.map(function (id, i) {
         var no = co3 && i > 2 ? 3 : i + 1;
         return '<div class="tv-fr"><span class="tv-rk r' + no + ' num">' + no + '</span><b>' + tnH(s, id, pm) + '</b>' + (sub[i] ? '<span class="small muted">' + sub[i] + '</span>' : '') + '</div>';
       }).join('') + '</section>';

@@ -979,6 +979,9 @@ test('12/16 연말 테마(돼장 "연말 반짝반짝 + 공지 느낌", 김형�
   assert.ok(/--ye-sky:/.test(css), '공통 배경 토큰');
   assert.ok(/\.ye-flags \{[^}]*pointer-events: none/.test(css) && /\.ye-sparks \{[^}]*pointer-events: none/.test(css), '장식은 누르는 데 방해 안 함');
   assert.ok(/@media \(prefers-reduced-motion: reduce\) \{[^@]*\.ye-sparks i \{ animation: none/.test(css), '움직임 줄이기면 반짝임 멈춤');
+  // 16:37 김형준 "우승 예측 위 커튼(삼각 깃발)은 안 예뻐" → 16:38 "전구로": 늘어진 줄 + 따뜻한 전구(SVG 한 칸 반복), 삼각 깃발 없음
+  const fl = css.match(/\.ye-flags \{[^}]*\}/)[0];
+  assert.ok(/data:image\/svg\+xml/.test(fl) && /FFF1C4/.test(decodeURIComponent(fl)) && !/conic-gradient/.test(fl), '전구 줄: ' + fl.slice(0, 120));
   const live = fs.readFileSync(path.join(__dirname, 'tourney_live.css'), 'utf8');
   assert.ok(/\.tlv \{[^}]*background: var\(--ye-sky\)/.test(live), '빔 배경');
   assert.ok(/\.tlv-court, \.tlv-st \{[^}]*background: #fff/.test(live), '코트·순위 칸은 흰 카드 그대로');

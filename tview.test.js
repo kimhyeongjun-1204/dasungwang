@@ -382,6 +382,10 @@ test('standings: 추첨 필요 표시 / 리그 끝 1~3위 확정 / league_po 최
   const d = poDone();
   html = draw('standings', { setup: d.s, live: d.live, g: '1' }).html;
   assert.ok(html.includes('최종 순위'));
+  // 16:31 에셋 팩: 최종 순위가 정해지면 트로피 든 돼지(장식) — 리그만 끝난 '1~3위 확정'도 같음
+  assert.ok(/<section class="card tv-final win"><span class="tv-win-pig" aria-hidden="true"><\/span>/.test(html), '우승 돼지');
+  const css2 = require('fs').readFileSync(require('path').join(__dirname, 'tourney_view.css'), 'utf8');
+  assert.ok(/\.tv-win-pig \{[^}]*var\(--ye-trophy\)/.test(css2) && /\.tv-rk\.r2 \{[^}]*#C9D1DC/.test(css2) && /\.tv-rk\.r3 \{[^}]*#D9A77A/.test(css2), '1위 금 · 2위 은 · 3위 동');
   const fin = html.slice(html.indexOf('최종 순위'));
   assert.ok(fin.indexOf('김하나·이두리') < fin.indexOf('정다섯·한여섯') && fin.indexOf('정다섯·한여섯') < fin.indexOf('윤일곱·손님'), '1위 결승 승자, 2위 결승 패자, 3위 3·4위전 승자');
   html = draw('standings', { live: LEAGUE1, g: '1' }).html;
@@ -400,7 +404,7 @@ test('homeCard: 12/16 김형준 "뚱뚱배 링크를 빼라" — 앱 홈에 뚱�
   assert.ok(/<span class="ye-flags" aria-hidden="true"><\/span><span class="ye-sparks" aria-hidden="true">(<i><\/i>){6}<\/span>/.test(html), '12/16 연말: 깃발·반짝이');
   const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_view.css'), 'utf8');
   // 14:32 김형준 시안 "포스터 활용": 오른쪽에 트로피 든 돼지(포스터에서 잘라냄), 왼쪽은 어둡게 글씨, 흰 '예측 보기' 줄은 돼지를 안 가리게 왼쪽만
-  assert.ok(/\.ev-card\.tv-hpred \{[^}]*background: var\(--ye-sky\)/.test(css) && /\.tv-hpred::before \{[^}]*right: 0[^}]*var\(--ye-pig\)[^}]*mask-image: linear-gradient\(90deg, transparent/.test(css), '금빛 밤 위 오른쪽 돼지, 왼쪽 끝은 번짐');
+  assert.ok(/\.ev-card\.tv-hpred \{[^}]*background: var\(--ye-sky\)/.test(css) && /\.tv-hpred::before \{[^}]*right: [^}]*var\(--ye-think\)/.test(css), '16:31 에셋 팩: 예측 상자엔 고민하는 돼지(돋보기·물음표)');
   assert.ok(/\.tv-hpred \.ev-act \{[^}]*max-width: 62%/.test(css), '흰 줄은 왼쪽 62%까지');
   assert.strictEqual(draw('homeCard', { today: '2026-11-01', pred: PB }).html, '', '대회 기간 전이면 안 보임');
 });
