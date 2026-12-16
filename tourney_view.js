@@ -251,9 +251,9 @@ var TView = (function () {
     var b = st.pred; if (!b) return '';
     var esc = ctx.esc, pm = ctx.pm(), TT = window.Tourney || Tourney, gs = TT.predGroups(s), mine = st.predMine;
     var gName = function (gid) { return esc(gn(groupById(s, gid))); };
-    var head = '<div class="tv-h"><h2>우승 예측</h2><span class="small muted">' + b.n + '명 참여</span></div>';
+    var head = '<div class="tv-h"><h2>우승 예측</h2></div>';   // 12/16 김형준 "예측한 명수 안 보이게"
     if (b.closed) {
-      if (!mine) return '<section class="card tv-pred done">' + head + '<p class="small muted">예측 마감 · ' + b.n + '명 참여 · 조마다 우승 팀을 다 맞히면 상품</p></section>';
+      if (!mine) return '<section class="card tv-pred done">' + head + '<p class="small muted">예측 마감 · 조마다 우승 팀을 다 맞히면 상품</p></section>';
       // 12/16 김형준: 확률 대신 고른 팀의 지금 순위 상자(1위면 조 색으로 채움). 끝난 경기가 없는 조는 –
       var me1 = TT.predRanks(s, live, [{ p: 'me', picks: mine }])[0], played = gs.filter(function (g) { return me1.ranks[g] != null; }).length;
       var rows = gs.map(function (g) {
@@ -276,15 +276,13 @@ var TView = (function () {
     }
     var pk = S.pk || (mine ? Object.assign({}, mine) : {});
     var full = gs.every(function (g) { return pk[g]; }), same = mine && gs.every(function (g) { return pk[g] === mine[g]; });
-    var counts = b.counts || {};
     var out = '<section class="card tv-pred">' + head +
       '<p class="small muted">조마다 우승할 팀을 하나씩 골라요. 다 맞히면 상품! 첫 경기 시작 전까지 바꿀 수 있어요.</p>' +
       (mine ? '<p class="tv-pr-ok">냈어요 ✓</p>' : '') +
       gs.map(function (g) {
         return '<div class="tv-pg" style="--g:' + gColor(s, g) + '"><b class="tv-pg-h">' + faceHtml(ctx, gFace(ctx, groupById(s, g))) + gName(g) + '</b><div class="tv-pg-l">' + teamsIn(s, g).map(function (t) {
-          var n = (counts[g] && counts[g][t.id]) || 0;
           return '<button type="button" class="tv-pk" data-act="t-v-pk" data-g="' + esc(g) + '" data-t="' + esc(t.id) + '" aria-pressed="' + (pk[g] === t.id) + '"><span class="tv-pk-n">' + tnH(s, t.id, pm, true) + '</span>' +
-            (n ? '<small class="num">' + n + '명</small>' : '') + '</button>';
+            '</button>';
         }).join('') + '</div></div>';
       }).join('');
     // 12/16 김형준: 같은 조합(조마다 같은 팀)은 먼저 낸 사람만 — 서버도 막음(taken)
@@ -301,11 +299,11 @@ var TView = (function () {
   function predLine(st, s, live) {
     var b = st.pred, mine = st.predMine, TT = window.Tourney || Tourney, gs = TT.predGroups(s);
     if (b.closed) {
-      if (!mine) return b.n + '명 참여 · 결과 보기';
+      if (!mine) return '예측 마감 · 결과 보기';
       var me1 = TT.predRanks(s, live, [{ p: 'me', picks: mine }])[0];
       return '지금 순위로 ' + gs.length + '개 중 <b class="num">' + me1.hit + '</b>개 맞는 중';
     }
-    return (mine ? '냈어요 ✓ · 바꾸기' : '조마다 우승 팀 고르기') + ' <span class="muted">· ' + b.n + '명 참여</span>';
+    return mine ? '냈어요 ✓ · 바꾸기' : '조마다 우승 팀 고르기';
   }
   function predBox(ctx, st, s, live) {
     if (!st.pred) return '';

@@ -570,7 +570,7 @@ var TLive = (function () {
   // 마감 전: 참여 인원 / 마감 뒤 리그 절반 전: 안내만 / 절반 넘으면: 전부 맞힐 확률 높은 5명(이름 가림) + 아직 가능한 사람 수 / 리그 끝: 다 맞힌 사람 이름
   function tvPred(ctx, st, s, pm) {
     var b = st.pred; if (!b) return '';
-    var esc = ctx.esc, head = '<h2>우승 예측</h2><span class="tlv-pr-n">' + b.n + '명 참여</span>';
+    var esc = ctx.esc, head = '<h2>우승 예측</h2>';   // 12/16 참여 인원은 안 보임
     if (!b.closed) return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-msg">조마다 우승 팀을 골라요<br>첫 경기 시작에 마감</p></aside>';
     var pr = TT().leagueDone(s, st.live), list = b.list || [];
     if (!pr.total || pr.done * 2 < pr.total) return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-msg">리그가 절반이 끝나면<br>예측 성공 유력 후보를 보여 줘요</p><p class="tlv-pr-sub num">' + pr.done + '/' + pr.total + ' 경기 끝</p></aside>';
