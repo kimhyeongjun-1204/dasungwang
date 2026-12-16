@@ -529,13 +529,13 @@ var TLive = (function () {
       var tm = function (k) {
         var sc = k === 'a' ? L.score_a : L.score_b, o = k === 'a' ? L.score_b : L.score_a;
         return '<div class="tlv-tm' + (sc > o || (sc === o && sc > 0) ? ' lead' : '') + '"><span class="tlv-nb">' + (rk[m[k]] ? '<span class="tlv-rk num">' + rk[m[k]] + '위</span>' : '') +
-          '<span class="tlv-n">' + esc(teamName(s, pm, m[k], ' · ')) + '</span></span><b class="tlv-s num">' + sc + '</b></div>';
+          '<span class="tlv-n">' + tvLines(ctx, s, pm, m[k]) + '</span></span><b class="tlv-s num">' + sc + '</b></div>';
       };
       var hot = m ? TT().closeLevel(m, L) : null;
       return '<div class="tlv-court' + (m ? '' : ' idle') + (hot ? ' ' + hot : '') + '"' + (gid ? ' style="' + gVar(s, gid) + '"' : '') + '><div class="tlv-ch"><b class="tlv-cno">' + c.no + '코트</b>' +
-        (m ? gFace(ctx, s, m.group) + '<span class="tlv-cg">' + esc(gLabel(s, m.group)) + ' · ' + stageLabel(m) + '</span><span class="tlv-on"><i></i>진행 중</span>' : '<span class="tlv-cg idle">쉬는 중</span>') + '</div>' +
+        (m ? gFace(ctx, s, m.group) + '<span class="tlv-cg">' + esc(gLabel(s, m.group)) + ' · ' + stageLabel(m) + '</span><span class="tlv-on" title="진행 중"><i></i><span class="tq-sr">진행 중</span></span>' : '<span class="tlv-cg idle">쉬는 중</span>') + '</div>' +
         (m ? tm('a') + (hot ? '<div class="tlv-fire" role="img" aria-label="' + (hot === 'golden' ? '골든 포인트' : '박빙') + '">' + FLAME + '</div>' : '') + tm('b') : '<div class="tlv-empty">다음 경기를 준비하고 있어요</div>') +
-        '<div class="tlv-nx">' + (c.next ? '다음 · ' + stageLabel(c.next) + ' ' + vs(ctx, s, c.next) : '다음 경기 없음') + '</div></div>';
+        '<div class="tlv-nx">' + (c.next ? '다음 · ' + stageLabel(c.next) + ' ' + tvVs(ctx, s, pm, c.next) : '다음 경기 없음') + '</div></div>';
     }).join('');
     var sts = v.groups.map(function (gr) {
       var g = gr.g;
@@ -546,11 +546,19 @@ var TLive = (function () {
             '<td class="num ' + (r.diff > 0 ? 'up' : r.diff < 0 ? 'down' : '') + '">' + (r.diff > 0 ? '+' + r.diff : r.diff < 0 ? '−' + (-r.diff) : '0') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }).join('');
-    return '<div class="tlv"><header class="tlv-head"><span class="tq-lights" aria-hidden="true"></span><h1 class="tlv-title">' + esc(t.name) + '</h1><span class="tlv-ribbon">' + esc(TApp.LABEL) + '</span>' +
-      '<div class="tlv-meta"><span class="tlv-live"><i></i>실시간</span><span>' + esc(ctx.md(t.date)) + (t.venue ? ' · ' + esc(t.venue) : '') + '</span></div></header>' +
+    // 12/16 김형준: 위 제목 줄(대회 이름·리본·실시간·날짜)은 지우고 나머지를 크게 — 이름은 화면 읽기용으로만
+    return '<div class="tlv"><h1 class="tq-sr">' + esc(t.name) + '</h1>' +
       '<section class="tlv-courts" style="grid-template-columns:repeat(' + Math.max(v.courts.length, 1) + ',minmax(0,1fr))">' + courts + '</section>' +
       '<div class="tlv-bot"><section class="tlv-sts" style="grid-template-columns:repeat(' + Math.max(v.groups.length, 1) + ',minmax(0,1fr))">' + sts + '</section>' + tvPred(ctx, st, s, pm) + '</div></div>';
   });
+  // 빔 '다음' 줄: 두 줄로 넘어가도 팀 이름 중간에서 안 끊기게 팀마다 묶음
+  function tvVs(ctx, s, pm, m) { var esc = ctx.esc; return '<span class="tlv-nt">' + esc(teamName(s, pm, m.a)) + '</span> <i>vs</i> <span class="tlv-nt">' + esc(teamName(s, pm, m.b)) + '</span>'; }
+  // 빔 코트 칸 팀 이름: 한 사람씩 줄 바꿈(12/16 크게 — '조영재 · 전철민'이 한 줄이면 잘림). 팀 이름(name)이 있으면 그것 한 줄
+  function tvLines(ctx, s, pm, tid) {
+    var t = byId(s.teams, tid), esc = ctx.esc;
+    if (!t || t.name) return '<span class="tlv-p">' + esc(t ? t.name : '?') + '</span>';
+    return (t.e || []).map(function (eid) { return '<span class="tlv-p">' + esc(entName(s, pm, eid)) + '</span>'; }).join('');
+  }
   // 12/16 우승 예측(김형준 12/14 "빔프 오른쪽에 예측 성공 유력 1. 박** 2. 김** … 어느 정도 경기가 진행된 이후에")
   // 마감 전: 참여 인원 / 마감 뒤 리그 절반 전: 안내만 / 절반 넘으면: 전부 맞힐 확률 높은 5명(이름 가림) + 아직 가능한 사람 수 / 리그 끝: 다 맞힌 사람 이름
   function tvPred(ctx, st, s, pm) {

@@ -875,4 +875,23 @@ test('빔 리그 다 끝남: 다 맞힌 사람 이름 공개, 없으면 "아무�
   assert.ok(/아무도 다 맞히지 못했어요/.test(p), p);
 });
 
+test('빔(12/16): 위 제목 줄(대회 이름·리본·실시간·날짜) 없음, 대회 이름은 화면 읽기용 h1만', () => {
+  const c = open({ ui: { me: null } });
+  const html = TL.views.tv(c, TA.st);
+  assert.ok(!/tlv-head|tlv-title|tlv-ribbon|tlv-meta/.test(html), '제목 줄 없음');
+  assert.ok(/<h1 class="tq-sr">송년 뚠뚠배<\/h1>/.test(html), '화면 읽기용 이름');
+  assert.ok(!/12\/18 · 풍덕초/.test(html), '날짜·장소 줄 없음');
+});
+
+test('빔(12/16 크게): 코트 칸 팀 이름은 한 사람씩 두 줄(3+3글자 이름이 안 잘리게), "진행 중"은 점만(글자는 화면 읽기용)', () => {
+  const c = open({ ui: { me: null } });
+  const html = TL.views.tv(c, TA.st);
+  const court1 = (html.match(/<div class="tlv-court[^"]*"[\s\S]*?<div class="tlv-nx/) || [''])[0];
+  const names = [...court1.matchAll(/<span class="tlv-n">([\s\S]*?)<\/span><\/span>/g)].map(x => x[1]);
+  assert.strictEqual(names.length, 2, court1);
+  assert.ok(names.every(n => (n.match(/<span class="tlv-p">/g) || []).length === 2), '한 팀 두 줄: ' + names.join(' | '));
+  assert.ok(court1.includes('<span class="tlv-p">' + PM.p1.name + '</span>'), '사람 이름 그대로');
+  assert.ok(/<span class="tlv-on"[^>]*><i><\/i><span class="tq-sr">진행 중<\/span><\/span>/.test(court1), '점 + 화면 읽기용 글자');
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });

@@ -226,7 +226,8 @@ function create(ctx) {
       { id: '2', name: '2시드', format: 'league', target: 21, poTarget: 21, handicap: 0, court: 3, courts: [3, 4], kindH: { MW: 0, MX: 0, XW: 3 } },
       { id: '3', name: '3시드', format: 'league', target: 25, poTarget: 21, handicap: 0, court: 1 }], entrants: [], teams: [], matches: [] };
     let k = 0;
-    const ent = () => { const id = 'e' + (++k); setup.entrants.push({ id, player_id: null, guest: FAKE[(k - 1) % FAKE.length], arrive: null }); return id; };
+    const SUR = '김이박최정강조윤장임한오서신권황';   // 실제 이름 길이(3글자)처럼 — 모두 가짜
+    const ent = () => { const id = 'e' + (++k); setup.entrants.push({ id, player_id: null, guest: SUR[(k - 1) % SUR.length] + FAKE[(k - 1) % FAKE.length], arrive: null }); return id; };
     for (let i = 0; i < 5; i++) setup.teams.push({ id: '1t' + (i + 1), group: '1', e: [ent(), ent()], name: null });
     ['W', 'W', 'W', 'M', 'W', 'X', 'X', 'X'].forEach((kind, i) => setup.teams.push({ id: '2t' + (i + 1), group: '2', e: [ent(), ent()], name: null, kind }));
     [0, 0, -3, 0, 0, 9].forEach((h, i) => setup.teams.push({ id: '3t' + (i + 1), group: '3', e: [ent(), ent()], name: null, hcap: h }));
