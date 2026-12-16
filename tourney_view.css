@@ -246,3 +246,17 @@ u.tv-meu { text-decoration: underline; text-decoration-thickness: 2px; text-unde
 .tv-g[aria-pressed="true"] .tv-gct { color: rgb(255 255 255 / .85); }
 .tv-g b { font-size: 13px; }
 u.tv-meu { background: color-mix(in srgb, var(--mc, #E8B53A) 22%, transparent); border-radius: 4px; padding: 0 2px; }
+/* 12/16 예측 상자(대회 홈·앱 홈) · 예측 화면 */
+.tv-pbox { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; gap: 2px 8px; width: 100%; text-align: left; border-top: 4px solid #F3D27A; font: inherit; color: var(--text); cursor: pointer; }
+.tv-pbox b { font-size: 16px; }
+.tv-pbox-l { grid-column: 1; font-size: 13px; color: var(--text-2); }
+.tv-pbox-go { grid-row: 1 / 3; grid-column: 2; font-size: 22px; color: var(--text-2); }
+.tv-hpred { display: grid; gap: 4px; text-align: left; border-top: 4px solid #F3D27A; }
+.tv-hpred-t { font-weight: 800; font-size: 15px; }
+.tv-hpred-l { font-size: 13px; color: var(--text-2); }
+.tv-ptaken { padding: 8px 10px; border-radius: 8px; background: #FDECEC; color: #B42318; font-size: 13px; font-weight: 700; }
+.tq-pred { padding-top: 4px; }
+.tq-back { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.tv-hpred .tv-hpred-l, .tv-hpred .tv-hpred-l .muted { color: rgb(255 255 255 / .88); }
+.tv-hpred .tv-hpred-l b { color: #fff; }
+.tq-pred .tq-back { display: block; margin: 0 auto 4px 0; text-align: left; }

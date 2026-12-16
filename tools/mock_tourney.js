@@ -36,6 +36,8 @@ function create(ctx) {
       if (!pk || typeof pk !== 'object' || Array.isArray(pk) || !gs.length || Object.keys(pk).sort().join() !== gs.join() ||
         gs.some(g => !t.setup.teams.some(x => x.id === pk[g] && x.group === g))) return ctx.fail(res, 'bad_picks');
       if (!preds.has(t.id)) preds.set(t.id, new Map());
+      const key = o => gs.map(g => o[g]).join('|');   // 12/16 같은 조합은 먼저 낸 사람만
+      if ([...preds.get(t.id)].some(([q, o]) => q !== pid && key(o) === key(pk))) return ctx.fail(res, 'taken');
       preds.get(t.id).set(pid, pk); ctx.send(res, 200, JSON.stringify(iso()));
     },
     t_pred_mine: (a, res) => {
@@ -47,7 +49,8 @@ function create(ctx) {
       const m = preds.get(t.id) || new Map(), c = predClosed(t.id), counts = {};
       m.forEach(pk => Object.keys(pk).forEach(g => { counts[g] = counts[g] || {}; counts[g][pk[g]] = (counts[g][pk[g]] || 0) + 1; }));
       const list = c ? [...m.keys()].sort().map(p => ({ p, picks: m.get(p) })) : null;
-      ctx.send(res, 200, JSON.stringify({ closed: c, n: m.size, counts, list }));
+      const taken = c ? null : [...m.values()];
+      ctx.send(res, 200, JSON.stringify({ closed: c, n: m.size, counts, taken, list }));
     },
     admin_t_pred_delete: (a, res) => {
       if (ctx.roleOf(a.token) !== 'admin') return ctx.fail(res, 'unauthorized');

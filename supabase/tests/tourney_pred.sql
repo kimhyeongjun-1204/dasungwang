@@ -55,7 +55,13 @@ select pg_temp.eq('p1 줄 하나', $$select count(*)::text from public.t_pred wh
 select pg_temp.eq('내 예측', $$select public.t_pred_mine(pg_temp.t('p1'), 't1')::text$$, '{"1": "B", "2": "D"}');
 select pg_temp.eq('안 낸 사람 null', $$select public.t_pred_mine(pg_temp.t('p2'), 't1')::text$$, 'null');
 select pg_temp.eq('남의 열쇠로 남의 것 못 봄(열쇠 없음)', $$select public.t_pred_mine(pg_temp.t('bad'), 't1')::text$$, 'ERR unauthorized');
+-- 12/16 김형준: 같은 조합(조마다 같은 팀)은 먼저 낸 사람만 — 뒤에 내면 taken, 한 팀이라도 다르면 됨, 내 것을 다시 내는 건 됨
+select pg_temp.eq('같은 조합 taken', $$select pg_temp.sub('p2', '{"1":"B","2":"D"}')$$, 'ERR taken');
+select pg_temp.eq('p2 줄 없음(taken은 안 남김)', $$select count(*)::text from public.t_pred where tournament_id = 't1' and player_id = 'p2'$$, '0');
+select pg_temp.eq('내 조합 다시 내기는 됨', $$select pg_temp.sub('p1', '{"1":"B","2":"D"}')$$, 'true');
 select pg_temp.eq('p2 냄', $$select pg_temp.sub('p2', '{"1":"B","2":"E"}')$$, 'true');
+select pg_temp.eq('p1이 p2 조합으로 바꾸려 하면 taken', $$select pg_temp.sub('p1', '{"1":"B","2":"E"}')$$, 'ERR taken');
+select pg_temp.eq('마감 전 공개판: 이미 나온 조합(이름 없이, 정렬)', $$select public.t_pred_board('t1')->>'taken'$$, '[{"1": "B", "2": "D"}, {"1": "B", "2": "E"}]');
 
 -- 마감 전 공개판: 인원·팀별 수만, 이름 없음
 select pg_temp.eq('마감 전 closed false', $$select public.t_pred_board('t1')->>'closed'$$, 'false');
@@ -72,11 +78,13 @@ reset role;
 -- 예약(reserved)은 시작이 아님 → 아직 낼 수 있음
 insert into public.t_live (tournament_id, match_id, status, court) values ('t1', 'm2', 'reserved', 4);
 select pg_temp.eq('예약만 있으면 아직 열림', $$select pg_temp.sub('p2', '{"1":"C","2":"E"}')$$, 'true');
+select pg_temp.eq('p2가 바꾸면 옛 조합은 다시 빈 조합', $$select public.t_pred_board('t1')->>'taken'$$, '[{"1": "B", "2": "D"}, {"1": "C", "2": "E"}]');
 -- 첫 경기가 시작되면 마감
 update public.t_live set status = 'playing' where tournament_id = 't1' and match_id = 'm2';
 select pg_temp.eq('경기 시작 뒤 closed', $$select pg_temp.sub('p1', '{"1":"A","2":"D"}')$$, 'ERR closed');
 select pg_temp.eq('마감 뒤 내 예측 그대로', $$select public.t_pred_mine(pg_temp.t('p1'), 't1')::text$$, '{"1": "B", "2": "D"}');
 select pg_temp.eq('마감 뒤 공개판 closed', $$select public.t_pred_board('t1')->>'closed'$$, 'true');
+select pg_temp.eq('마감 뒤엔 조합 목록 대신 이름 목록', $$select public.t_pred_board('t1')->>'taken'$$, 'null');
 select pg_temp.eq('마감 뒤 이름 목록(id 순)', $$select (select string_agg(x->>'p' || ':' || (x->'picks')::text, ' ' order by x->>'p') from jsonb_array_elements(public.t_pred_board('t1')->'list') x)$$,
   'p1:{"1": "B", "2": "D"} p2:{"1": "C", "2": "E"}');
 

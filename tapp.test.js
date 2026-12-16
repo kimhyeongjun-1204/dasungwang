@@ -409,4 +409,15 @@ test('app.js: 로그인(memberIn)·로그인 확인(memberCheck)·로그아웃(m
   assert.ok(/memberCheck\(member\.token\)\.then\(function \(pid\) \{[\s\S]{0,300}TApp\.predMineLoad\(\)/.test(src), 'memberCheck');
 });
 
+test('12/16 t-pred(앱 홈 예측 상자): 하단 탭을 뚠뚠배로 + 예측 화면, 같은 조합 taken은 이유 알림', async () => {
+  const T = need(); reset(T);
+  let c = fakeCtx({ list: [TOUR('a', '2026-12-18')], ui: { tab: 'home' } }); T.init(c); await T.load();
+  global.window.scrollTo = () => { };
+  assert.strictEqual(T.onAct('t-pred', { getAttribute: () => null }, {}), true);
+  assert.strictEqual(c.ui.tab, 'ddb'); assert.strictEqual(T.st.view, 'pred');
+  reset(T); c = fakeCtx({ list: [TOUR('a', '2026-12-18')], predFail: 'taken' }); T.init(c); await T.load();
+  await T.predSubmit({ 1: 'B' }).catch(() => {});
+  assert.ok(/같은 조합/.test(c.toasts.join()), c.toasts.join());
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed`); process.exit(); });

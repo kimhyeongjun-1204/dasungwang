@@ -1,8 +1,9 @@
 -- 운영 DB에 한 번 실행 (12/16): 뚱뚱배 우승 예측
 --   돼장 12/16 카톡 "뚱뚱배도 예측 진행 → 그 조 우승 침", 김형준 "각 조 우승팀 1팀씩 예측하고 중복 안 되게" → 돼장 "오야"
 --   t_pred 표(대회·회원마다 한 줄, 밖에서 직접 못 읽음)
---   t_pred_submit(회원 열쇠): 공개·진행 중 대회, 첫 경기 시작 전까지. 리그 조(스페셜 빼고)마다 그 조 팀 하나. 다시 내면 덮어씀
---   t_pred_mine(회원 열쇠) · t_pred_board(누구나: 마감 전엔 인원·팀별 수만, 마감 뒤엔 누가 뭘 골랐는지) · admin_t_pred_delete(돼장)
+--   t_pred_submit(회원 열쇠): 공개·진행 중 대회, 첫 경기 시작 전까지. 리그 조(스페셜 빼고)마다 그 조 팀 하나. 다시 내면 덮어씀.
+--     같은 조합(조마다 같은 팀)은 먼저 낸 사람만(taken)
+--   t_pred_mine(회원 열쇠) · t_pred_board(누구나: 마감 전엔 인원·팀별 수·이미 나온 조합(이름 없이)만, 마감 뒤엔 누가 뭘 골랐는지) · admin_t_pred_delete(돼장)
 -- schema.sql 맨 끝 '뚱뚱배 우승 예측' 부분과 같음. 두 번 실행해도 됨. 앱보다 먼저 실행할 것(새 앱이 t_pred_board를 부름)
 -- ================= 뚱뚱배 우승 예측 (2026-12-16) =================
 create table if not exists public.t_pred (
@@ -46,6 +47,8 @@ begin
     if jsonb_typeof(p_picks->k) is distinct from 'string' or not exists (select 1 from jsonb_array_elements(s->'teams') t where t->>'id' = p_picks->>k and t->>'group' = k)
       then raise exception 'bad_picks'; end if;
   end loop;
+  -- 12/16 김형준: 같은 조합(조마다 같은 팀)은 먼저 낸 사람만. 위의 잠금으로 동시에 내도 한 사람만 들어감
+  if exists (select 1 from public.t_pred p where p.tournament_id = p_tid and p.player_id <> pid and p.picks = p_picks) then raise exception 'taken'; end if;
   insert into public.t_pred (tournament_id, player_id, picks, updated_at) values (p_tid, pid, p_picks, at)
     on conflict (tournament_id, player_id) do update set picks = excluded.picks, updated_at = excluded.updated_at;
   return at;
@@ -72,6 +75,7 @@ begin
     'counts', coalesce((select jsonb_object_agg(g, tm) from (
         select e.key as g, jsonb_object_agg(e.value, e.n) as tm from (
           select x.key, x.value #>> '{}' as value, count(*) as n from public.t_pred p, jsonb_each(p.picks) x where p.tournament_id = p_tid group by 1, 2) e group by e.key) q), '{}'::jsonb),
+    'taken', case when not c then coalesce((select jsonb_agg(p.picks order by p.picks::text) from public.t_pred p where p.tournament_id = p_tid), '[]'::jsonb) end,   -- 마감 전: 이미 나온 조합(이름 없이)
     'list', case when c then coalesce((select jsonb_agg(jsonb_build_object('p', p.player_id, 'picks', p.picks) order by p.player_id) from public.t_pred p where p.tournament_id = p_tid), '[]'::jsonb) end);
 end $$;
 
