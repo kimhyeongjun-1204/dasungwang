@@ -330,37 +330,43 @@ var Tourney = (function () {
     return [mk('final', hi, hi === x ? y : x)];
   }
 
-  // 코트별 고정 순서(12/7 돼장: "고정시켜버려"): 그 코트가 기본인 조의 경기를 리그(조 순서·번호) → 스페셜 → 플레이오프 순으로
+  // 코트별 순서(12/7 돼장 "고정"): 그 코트가 기본인 조의 경기를 리그(조 순서·번호) → 스페셜 → 플레이오프 순으로.
+  // 12/14: setup.order[코트] = [경기 id…]가 있으면 그 순서가 먼저(돼장이 위/아래로 옮긴 것), 목록에 없는 경기는 원래 순서로 뒤에
   function courtQueue(setup, court) {
     var gs = (setup.groups || []).filter(function (g) { return +g.court === +court; }).map(function (g) { return g.id; });
     var tier = function (m) { return !m.stage || m.stage === 'league' ? 0 : m.stage === 'special' ? 1 : 2; };
-    return (setup.matches || []).filter(function (m) { return gs.indexOf(m.group) >= 0; }).slice().sort(function (x, y) {
+    var def = (setup.matches || []).filter(function (m) { return gs.indexOf(m.group) >= 0; }).slice().sort(function (x, y) {
       return tier(x) - tier(y) || (tier(x) === 2 ? 0 : gs.indexOf(x.group) - gs.indexOf(y.group)) || (x.no || 0) - (y.no || 0) || gs.indexOf(x.group) - gs.indexOf(y.group);
     });
+    var ord = setup.order && setup.order[court];
+    if (!Array.isArray(ord) || !ord.length) return def;
+    var byId = {}; def.forEach(function (m) { byId[m.id] = m; });
+    var head = [], seen = {};
+    ord.forEach(function (id) { if (byId[id] && !seen[id]) { seen[id] = 1; head.push(byId[id]); } });
+    return head.concat(def.filter(function (m) { return !seen[m.id]; }));
   }
-  // 그 코트 다음 경기: 고정 순서에서 아직 안 한(진행 중도 아닌) 첫 경기. 건너뛰지 않고 이유만 붙임
-  // 이유: 다른 코트에서 뛰는 중(playing) / 늦음·레슨·오늘 못 함(away). 같은 코트에서 뛰는 중인 건 이유가 아님
-  function nextFixed(setup, live, away, court, opt) {
+  // 경기 하나를 지금 못 하는 이유: 다른 코트에서 뛰는 중(playing) / 늦음·레슨·못 옴(away) / 도착 시각 전(arrive).
+  // opt.court에서 뛰는 중인 건 이유가 아님(그 코트의 다음 경기를 볼 때)
+  function whyOf(setup, live, away, m, opt) {
     live = live || {}; away = away || {}; opt = opt || {};
-    var m = courtQueue(setup, court).filter(function (x) { return !live[x.id]; })[0];
-    if (!m) return null;
     var teamOf = {}, entOf = {}, busy = {};
     (setup.teams || []).forEach(function (t) { teamOf[t.id] = t; });
     (setup.entrants || []).forEach(function (e) { entOf[e.id] = e; });
     (setup.matches || []).forEach(function (x) {
       var L = live[x.id];
-      if (L && L.status === 'playing' && +L.court !== +court) [x.a, x.b].forEach(function (tid) { ((teamOf[tid] || {}).e || []).forEach(function (eid) { busy[eid] = L.court; }); });
+      if (L && L.status === 'playing' && (opt.court == null || +L.court !== +opt.court)) [x.a, x.b].forEach(function (tid) { ((teamOf[tid] || {}).e || []).forEach(function (eid) { busy[eid] = L.court; }); });
     });
     var why = [];
     [m.a, m.b].forEach(function (tid) {
-      var es = (teamOf[tid] || {}).e || [], c = null;
-      es.forEach(function (eid) { if (busy[eid] != null && c == null) c = busy[eid]; });
+      var c = null;
+      ((teamOf[tid] || {}).e || []).forEach(function (eid) { if (busy[eid] != null && c == null) c = busy[eid]; });
       if (c != null) why.push({ kind: 'playing', team: tid, court: c });
     });
     [m.a, m.b].forEach(function (tid) {
       ((teamOf[tid] || {}).e || []).forEach(function (eid) {
         var pid = entOf[eid] && entOf[eid].player_id, a = pid && away[pid];
         if (a && a.status === 'away' && a.until != null && a.until <= (opt.now || 0)) a = null;
+        if (a && a.status === 'late' && a.until != null && a.until <= (opt.now || 0)) a = null;
         if (a) why.push({ kind: 'away', player: pid, status: a.status, until: a.until == null ? null : a.until });
       });
     });
@@ -370,7 +376,61 @@ var Tourney = (function () {
         if (at != null && (opt.now || 0) < at) why.push({ kind: 'arrive', entrant: eid, at: at });
       });
     });
-    return { m: m, why: why };
+    return why;
+  }
+  // 사람마다 지금 상태(12/14 김형준 "불가는 이름 옆에 빨간 표시"): entrant id → {kind:'playing', court} | {kind:'late'|'away'|'out', until?}
+  // 시각이 지난 늦음·레슨은 풀림. 상태 없는 사람은 키 없음
+  function entStatus(setup, live, away, opt) {
+    live = live || {}; away = away || {}; opt = opt || {};
+    var out = {}, teamOf = {};
+    (setup.teams || []).forEach(function (t) { teamOf[t.id] = t; });
+    (setup.entrants || []).forEach(function (e) {
+      var a = e.player_id && away[e.player_id];
+      if (a && (a.status === 'late' || a.status === 'away') && a.until != null && a.until <= (opt.now || 0)) a = null;
+      if (a) out[e.id] = a.status === 'late' && a.until != null ? { kind: 'late', until: a.until } : { kind: a.status };
+    });
+    (setup.matches || []).forEach(function (x) {
+      var L = live[x.id];
+      if (L && L.status === 'playing') [x.a, x.b].forEach(function (tid) { ((teamOf[tid] || {}).e || []).forEach(function (eid) { out[eid] = { kind: 'playing', court: L.court }; }); });
+    });
+    return out;
+  }
+  // 그 코트 다음 경기: 순서에서 아직 안 한(진행 중도 아닌) 첫 경기. 건너뛰지 않고 이유만 붙임
+  function nextFixed(setup, live, away, court, opt) {
+    live = live || {}; opt = opt || {};
+    var m = courtQueue(setup, court).filter(function (x) { return !live[x.id]; })[0];
+    if (!m) return null;
+    var o = {}; Object.keys(opt).forEach(function (k) { o[k] = opt[k]; }); o.court = court;
+    return { m: m, why: whyOf(setup, live, away, m, o) };
+  }
+  // 12/14 김형준: 빈 코트가 밀린 코트의 경기를 당겨와 바로 시작. 다른 코트 순서의 앞 3경기 중 지금 바로 할 수 있는 첫 경기.
+  // → [{ m, from(원래 코트), pos(그 코트 남은 순서에서 몇 번째, 1부터), left(그 코트 남은 경기 수) }], 남은 경기 많은 코트부터
+  function pullable(setup, live, away, court, opt) {
+    live = live || {}; opt = opt || {};
+    var courts = opt.courts || (setup.groups || []).map(function (g) { return g.court; }).filter(function (c, i, a) { return c != null && a.indexOf(c) === i; });
+    var out = [];
+    courts.forEach(function (c) {
+      if (+c === +court) return;
+      var q = courtQueue(setup, c).filter(function (x) { return !live[x.id]; });
+      for (var i = 0; i < Math.min(3, q.length); i++) {
+        var o = {}; Object.keys(opt).forEach(function (k) { o[k] = opt[k]; }); o.court = null;
+        if (!whyOf(setup, live, away, q[i], o).length) { out.push({ m: q[i], from: +c, pos: i + 1, left: q.length }); break; }
+      }
+    });
+    return out.sort(function (x, y) { return y.left - x.left || x.from - y.from; });
+  }
+  // 코트 안 순서 한 칸 옮기기(12/14, 돼장 "스페셜을 리그 사이사이에"): 아직 안 한 경기만, 시작·끝난 경기 위로는 못 감
+  // → { order: 그 코트 전체 id 목록 } | { err }
+  function moveInQueue(setup, live, court, mid, dir) {
+    live = live || {};
+    var q = courtQueue(setup, court).map(function (m) { return m.id; }), i = q.indexOf(mid);
+    if (i < 0) return { err: 'not_here' };
+    if (live[mid]) return { err: 'in_play' };
+    var j = i + (dir < 0 ? -1 : 1);
+    if (j < 0 || live[q[j]]) return { err: 'top' };
+    if (j >= q.length) return { err: 'bottom' };
+    var t = q[i]; q[i] = q[j]; q[j] = t;
+    return { order: q };
   }
 
   // 한 경기 걸리는 시간(분) — 같은 코트에서 연달아 시작한 간격(교대 시간 포함)의 평균. 60분 넘는 간격은 쉬는 시간으로 뺌
@@ -487,6 +547,6 @@ var Tourney = (function () {
   }
 
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
-    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel };
+    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;

@@ -597,4 +597,114 @@ test('closeLevel: 앞선 팀이 목표−6점(21점이면 15) 이상이고 2점 
   assert.strictEqual(f(m, null), null);
 });
 
+// ===== 12/14 다른 코트 경기 당겨오기 · 코트 안 순서 직접 바꾸기 =====
+console.log('pullable · courtQueue order');
+function pullSetup() {   // 3개 조, 코트 1·2·3. 1·3코트 4팀(6경기), 2코트 3팀(3경기)
+  const s = mkSetup([{ id: 'a', n: 4 }, { id: 'b', n: 3 }, { id: 'c', n: 4 }]);
+  s.groups.find(g => g.id === 'a').court = 1; s.groups.find(g => g.id === 'b').court = 2; s.groups.find(g => g.id === 'c').court = 3;
+  s.matches = T.groupMatches(s);
+  return s;
+}
+const ids = ms => ms.map(m => m.id);
+test('pullable: 빈 코트가 다른 코트 순서 앞쪽(3경기 안)에서 지금 바로 할 수 있는 첫 경기를 가져옴, 남은 경기 많은 코트부터', () => {
+  const s = pullSetup(), live = {};
+  T.courtQueue(s, 2).forEach(m => doneAs(live, m, 21, 5));   // 2코트 끝 → 빈 코트
+  const q1 = T.courtQueue(s, 1), q3 = T.courtQueue(s, 3);
+  live[q1[0].id] = { status: 'playing', court: 1, score_a: 3, score_b: 2 };
+  live[q3[0].id] = { status: 'playing', court: 3, score_a: 3, score_b: 2 };
+  const r = need('pullable')(s, live, {}, 2, { courts: [1, 2, 3] });
+  assert.deepStrictEqual(r.map(x => x.from), [1, 3], '남은 경기 같으면(5·5) 코트 번호 순');
+  const busy1 = new Set([q1[0].a, q1[0].b]);
+  const want1 = q1.slice(1, 4).find(m => !busy1.has(m.a) && !busy1.has(m.b));
+  assert.strictEqual(r[0].m.id, want1 && want1.id, '1코트 진행 중 팀이 없는 첫 경기');
+  assert.strictEqual(r[0].pos, q1.slice(1).indexOf(want1) + 1, '그 코트 순서에서 몇 번째인지');
+  assert.strictEqual(r[0].left, 5);
+});
+test('pullable: 남은 경기가 더 많은(더 밀린) 코트가 먼저', () => {
+  const s = pullSetup(), live = {};
+  T.courtQueue(s, 2).forEach(m => doneAs(live, m, 21, 5));
+  T.courtQueue(s, 1).slice(0, 2).forEach(m => doneAs(live, m, 21, 5));   // 1코트 남은 4, 3코트 남은 6
+  assert.deepStrictEqual(T.pullable(s, live, {}, 2, { courts: [1, 2, 3] }).map(x => [x.from, x.left]), [[3, 6], [1, 4]]);
+});
+test('pullable: 늦음·레슨·못 옴, 다른 코트에서 뛰는 사람이 있는 경기는 빼고, 3경기 안에 없으면 그 코트는 없음', () => {
+  const s = pullSetup(), live = {};
+  T.courtQueue(s, 2).forEach(m => doneAs(live, m, 21, 5));
+  const q1 = T.courtQueue(s, 1);
+  const away = {};
+  q1.slice(0, 3).forEach(m => { away['p' + s.teams.find(t => t.id === m.a).e[0]] = { status: 'late', until: null }; });
+  const r = T.pullable(s, live, away, 2, { courts: [1, 2, 3] });
+  assert.ok(!r.some(x => x.from === 1), '1코트 앞 3경기 모두 늦는 사람 있음');
+  assert.deepStrictEqual(T.pullable(s, live, {}, 2, { courts: [1, 2, 3] }).map(x => x.from), [1, 3]);
+});
+test('pullable: 그 코트 맨 앞 경기를 못 하면(늦음) 두 번째·세 번째 중 할 수 있는 경기를 가져옴', () => {
+  const s = pullSetup(), live = {};
+  T.courtQueue(s, 2).forEach(m => doneAs(live, m, 21, 5));
+  T.courtQueue(s, 3).forEach(m => doneAs(live, m, 21, 5));
+  const q1 = T.courtQueue(s, 1);
+  const away = { ['p' + s.teams.find(t => t.id === q1[0].a).e[0]]: { status: 'late', until: null } };
+  const late = s.teams.find(t => t.id === q1[0].a).e[0];
+  const want = q1.find(m => ![m.a, m.b].some(tid => s.teams.find(t => t.id === tid).e.includes(late)));
+  const r = T.pullable(s, live, away, 2, { courts: [1, 2, 3] });
+  assert.deepStrictEqual([r[0].m.id, r[0].pos], [want.id, q1.indexOf(want) + 1]);
+  assert.ok(r[0].pos > 1);
+});
+test('pullable: 원래 코트에서 지금 뛰는 팀이 든 경기는 당겨오지 않음', () => {
+  const s = pullSetup(), live = {};
+  T.courtQueue(s, 2).forEach(m => doneAs(live, m, 21, 5));
+  T.courtQueue(s, 3).forEach(m => doneAs(live, m, 21, 5));
+  const q1 = T.courtQueue(s, 1), cur = q1[0];
+  live[cur.id] = { status: 'playing', court: 1, score_a: 3, score_b: 2 };
+  const withCur = q1.filter(m => m !== cur && [m.a, m.b].some(t => t === cur.a || t === cur.b));
+  const without = q1.filter(m => m !== cur && !withCur.includes(m));
+  s.order = { 1: [cur.id, withCur[0].id, without[0].id] };   // 다음 경기가 지금 뛰는 팀 경기
+  const r = T.pullable(s, live, {}, 2, { courts: [1, 2, 3] });
+  assert.strictEqual(r[0].m.id, without[0].id);
+});
+test('pullable: 자기 코트는 후보 아님, 남은 경기 없는 코트도 없음', () => {
+  const s = pullSetup(), live = {};
+  T.courtQueue(s, 3).forEach(m => doneAs(live, m, 21, 5));
+  assert.deepStrictEqual(T.pullable(s, live, {}, 2, { courts: [1, 2, 3] }).map(x => x.from), [1]);
+});
+test('whyOf: 경기 하나가 지금 못 하는 이유(다른 코트에서 뛰는 중·늦음), except 코트에서 뛰는 건 이유 아님', () => {
+  const s = pullSetup(), q1 = T.courtQueue(s, 1), live = {};
+  live[q1[0].id] = { status: 'playing', court: 1, score_a: 3, score_b: 2 };
+  const nxt = q1.slice(1).find(m => [q1[0].a, q1[0].b].includes(m.a) || [q1[0].a, q1[0].b].includes(m.b));
+  assert.deepStrictEqual(need('whyOf')(s, live, {}, nxt, {}).map(w => [w.kind, w.court]), [['playing', 1]]);
+  assert.deepStrictEqual(T.whyOf(s, live, {}, nxt, { court: 1 }), [], '같은 코트 진행 중은 이유 아님');
+});
+test('courtQueue: setup.order[코트]가 있으면 그 순서가 먼저, 목록에 없는 경기(나중에 생긴 플레이오프 등)는 원래 순서로 뒤에', () => {
+  const s = pullSetup(), def = ids(T.courtQueue(s, 1));
+  s.order = { 1: [def[2], def[0], def[1]] };
+  assert.deepStrictEqual(ids(T.courtQueue(s, 1)), [def[2], def[0], def[1], ...def.slice(3)]);
+  s.order = { 1: ['zz', def[5]] };
+  assert.deepStrictEqual(ids(T.courtQueue(s, 1)), [def[5], ...def.slice(0, 5)], '없는 id는 무시');
+  assert.deepStrictEqual(ids(T.courtQueue(s, 2)), ids(T.courtQueue(pullSetup(), 2)), '다른 코트는 그대로');
+});
+test('moveInQueue: 남은 경기를 위/아래로 한 칸, 시작한 경기는 못 옮기고 시작한 경기 위로도 못 감', () => {
+  const s = pullSetup(), def = ids(T.courtQueue(s, 1)), live = {};
+  let r = need('moveInQueue')(s, live, 1, def[3], -1);
+  assert.deepStrictEqual(r.order, [def[0], def[1], def[3], def[2], def[4], def[5]]);
+  s.order = { 1: r.order };
+  r = T.moveInQueue(s, live, 1, def[3], 1);
+  assert.deepStrictEqual(r.order, def, '다시 아래로');
+  delete s.order;
+  doneAs(live, { id: def[0] }, 21, 3);
+  assert.strictEqual(T.moveInQueue(s, live, 1, def[1], -1).err, 'top', '끝난 경기 위로는 못 감');
+  assert.strictEqual(T.moveInQueue(s, live, 1, def[0], 1).err, 'in_play');
+  assert.strictEqual(T.moveInQueue(s, live, 1, def[5], 1).err, 'bottom');
+  assert.strictEqual(T.moveInQueue(s, live, 2, def[2], 1).err, 'not_here');
+});
+
+console.log('entStatus');
+test('entStatus: 사람마다 지금 상태 — 경기 중(코트) / 늦음·레슨·못 옴, 시간 지난 늦음은 풀림', () => {
+  const s = pullSetup(), q1 = T.courtQueue(s, 1), live = {};
+  live[q1[0].id] = { status: 'playing', court: 1, score_a: 3, score_b: 2 };
+  const ea = s.teams.find(t => t.id === q1[0].a).e[0], eb = s.teams.find(t => t.id === q1[0].b).e[1];
+  const other = s.teams.find(t => t.group === 'b').e[0], late = s.teams.find(t => t.group === 'c').e[0];
+  const pl = e => s.entrants.find(x => x.id === e).player_id;
+  const r = need('entStatus')(s, live, { [pl(other)]: { status: 'out', until: null }, [pl(late)]: { status: 'late', until: 1000 } }, { now: 500 });
+  assert.deepStrictEqual([r[ea], r[eb], r[other], r[late]], [{ kind: 'playing', court: 1 }, { kind: 'playing', court: 1 }, { kind: 'out' }, { kind: 'late', until: 1000 }]);
+  assert.strictEqual(T.entStatus(s, live, { [pl(late)]: { status: 'late', until: 1000 } }, { now: 2000 })[late], undefined, '늦음 시각 지나면 풀림');
+});
+
 console.log('\n' + passed + ' passed');

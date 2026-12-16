@@ -215,7 +215,8 @@ var TLive = (function () {
     var out = '<div class="tl-prog">';
     // 코트 칸
     out += '<section class="tl-courts" aria-label="코트">' + P.cards.map(function (c) {
-      if (!c.m) return '<div class="tl-court free"><div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b><span class="small muted">비어 있음 · 심판 태블릿에서 시작</span></div>' + nextBox(ctx, s, st, c, true) + '</div>';
+      if (!c.m) return '<div class="tl-court free"><div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b><span class="small muted">비어 있음 · 심판 태블릿에서 시작</span></div>' + nextBox(ctx, s, st, c, true) +
+        (!c.next || c.next.why ? pullBox(ctx, s, st, c.no, 't-l-start') : '') + '</div>';
       var m = c.m, L = c.L, ask = A.ask && A.ask.m === m.id ? A.ask.kind : null;
       var win = L.score_a > L.score_b ? m.a : m.b;
       return '<div class="tl-court on' + (c.long ? ' long' : '') + '" style="' + gVar(s, m.group) + '">' +
@@ -238,8 +239,9 @@ var TLive = (function () {
       var nx = P.cards.filter(function (c) { return c.no === no; })[0], nn = nx && nx.next;
       return '<section class="tl-sec tl-q"><h3>' + no + '코트 순서 <span class="num muted">' + q.length + '</span><small class="muted">남은 경기 · 위에서부터</small></h3>' +
         (q.length ? q.map(function (m, i) {
-          var why = i === 0 && nn && nn.m.id === m.id && nn.why ? '<span class="tl-why">' + esc(whyLines(nn, s, pm).join(' · ')) + '</span>' : '';
-          return '<div class="tl-row' + (i === 0 ? ' nx' : '') + '" style="' + gVar(s, m.group) + '">' + dot(s, m.group) + (gFace(ctx, s, m.group, true) || '') +
+          var blk = i === 0 && nn && nn.m.id === m.id && nn.why;
+          var why = blk ? '<span class="tl-why"><b class="tl-blk">지금 못 함</b> ' + esc(whyLines(nn, s, pm).join(' · ')) + '</span>' : '';
+          return '<div class="tl-row' + (i === 0 ? ' nx' : '') + (blk ? ' blocked' : '') + '" style="' + gVar(s, m.group) + '">' + dot(s, m.group) + (gFace(ctx, s, m.group, true) || '') +
             '<span class="tl-no num">' + (i === 0 ? '다음' : (i + 1) + '') + '</span><span class="tl-t"><small class="muted">' + esc(gLabel(s, m.group)) + ' ' + stageLabel(m) + '</small> ' + vs(ctx, s, m) + why + '</span></div>';
         }).join('') : '<p class="small muted">이 코트에 남은 경기가 없어요.' + (s.groups.some(function (g) { return +g.court === +no && TT().PO_FORMATS[g.format]; }) ? ' 리그가 끝났으면 관리에서 플레이오프를 추가해 주세요.' : '') + '</p>') + '</section>';
     }).join('');
@@ -254,6 +256,19 @@ var TLive = (function () {
     return out + '</div>';
   });
   // 코트 칸의 '다음' 줄: 예약(도우미가 정함) 또는 자동(그 코트 순서). free: 빈 코트면 태블릿 없이 여기서 바로 시작하는 버튼도
+  // 다른 코트 경기 당겨오기(12/14 김형준): 이 코트가 비었는데 할 경기가 없거나 못 하면, 밀린 코트의 지금 바로 할 수 있는 경기를 여기서 시작
+  // act: 도우미 진행 화면 't-l-start'(data-c 이 코트), 태블릿 't-l-tstart'(태블릿 코트)
+  function pullBox(ctx, s, st, court, act) {
+    var t = cur(), esc = ctx.esc, now = api.clock();
+    var ps = TT().pullable(s, st.live, st.away, court, { courts: (t && t.courts) || [1, 2, 3], now: now, startMs: startOf(t) });
+    if (!ps.length) return '';
+    return '<div class="tl-pull"><p class="tl-pull-h">다른 코트 경기 당겨오기 <small class="muted">밀린 코트의 지금 바로 할 수 있는 경기</small></p><div class="tl-pull-list">' + ps.map(function (p) {
+      var m = p.m;
+      return '<div class="tl-pull-r" style="' + gVar(s, m.group) + '">' + (gFace(ctx, s, m.group, true) || dot(s, m.group)) +
+        '<span class="tl-pull-t"><small><b>' + p.from + '코트 ' + (p.pos === 1 ? '다음' : p.pos + '번째') + '</b> · ' + esc(gLabel(s, m.group)) + ' ' + stageLabel(m) + ' · 남은 ' + p.left + '경기</small><br>' + vs(ctx, s, m) + '</span>' +
+        '<button class="tl-put" data-act="' + act + '" data-m="' + esc(m.id) + '"' + (act === 't-l-start' ? ' data-c="' + court + '"' : '') + (st.busy[m.id] ? ' disabled' : '') + '>이 코트에서 시작</button></div>';
+    }).join('') + '</div></div>';
+  }
   function nextBox(ctx, s, st, c, free) {
     var n = c.next, esc = ctx.esc;
     if (!n) return free ? '<p class="small muted">이 코트 순서에 남은 경기가 없어요.</p>' : '';
@@ -595,14 +610,15 @@ var TLive = (function () {
       var w = LL.score_a > LL.score_b ? 'a' : 'b';
       out += '<p class="tl-tlast">방금 끝남 · <b>' + esc(teamName(s, pm, last[w], ' · ')) + '</b> 승리 <b class="num">' + LL.score_a + ' : ' + LL.score_b + '</b></p>';
     }
-    if (!n) return out + '<section class="tl-tnext none"><b>다음 경기 없음</b><p>이 코트 순서에 남은 경기가 없어요. 플레이오프는 돼장이 추가하면 떠요</p></section></div>';
+    if (!n) return out + '<section class="tl-tnext none"><b>다음 경기 없음</b><p>이 코트 순서에 남은 경기가 없어요. 플레이오프는 돼장이 추가하면 떠요</p></section>' + pullBox(ctx, s, st, tb.court, 't-l-tstart') + '</div>';
     var nm = n.m;
     return out + '<section class="tl-tnext" style="' + gVar(s, nm.group) + '"><p class="tl-tn-h">다음 경기' + (n.reserved ? ' <span class="chip tl-nx resv">도우미 예약</span>' : '') + '</p>' +
       '<p class="tl-tn-g">' + (gFace(ctx, s, nm.group) || dot(s, nm.group)) + esc(gLabel(s, nm.group)) + ' · ' + stageLabel(nm) + ' · ' + (nm.target || 21) + '점</p>' +
       '<div class="tl-tn-vs">' + side(nm, 'a') + '<i>vs</i>' + side(nm, 'b') + '</div>' +
       (n.why ? '<p class="tl-tn-why" role="alert">⚠ ' + esc(whyLines(n, s, pm).join(' · ')) + '</p>' : '') +
       '<p class="tl-tn-tip">코트에 온 선수가 맞는지 확인하고 시작해 주세요. 다르면 도우미에게 말해 주세요.</p>' +
-      '<button class="tl-tstart" data-act="t-l-tstart" data-m="' + esc(nm.id) + '"' + (st.busy[nm.id] ? ' disabled' : '') + '>이 경기 시작</button>' + '</section></div>';
+      '<button class="tl-tstart" data-act="t-l-tstart" data-m="' + esc(nm.id) + '"' + (st.busy[nm.id] ? ' disabled' : '') + '>이 경기 시작</button>' + '</section>' +
+      (n.why ? pullBox(ctx, s, st, tb.court, 't-l-tstart') : '') + '</div>';
   });
   TApp.act('t-l-pin', function (el, ev, ctx) {
     if (A.pinBusy || A.pin.length >= 4) return;

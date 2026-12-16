@@ -182,10 +182,11 @@ function create(ctx) {
     const day = new Date(ctx.now() + 9 * 3600e3).toISOString().slice(0, 10);
     S.tournaments.push({ id: 'ddb2026', name: '송년 뚠뚠배', date: day, venue: '풍덕초 체육관', courts: [1, 2, 3, 4], status: 'live', setup, rev: 1, updated_at: iso() });
     const t = S.tournaments[0], at = n => new Date(ctx.now() - n * 60e3).toISOString();
-    [[4, 1, 3], [3, 2, 2], [1, 3, 2], [2, 4, 3]].forEach(([g, court, nDone]) => {
+    // MOCK_SCENE=pull → 4코트(소갈비) 리그를 다 끝낸 상태: 플레이오프 추가 전이라 4코트가 비어 '다른 코트 경기 당겨오기'가 보임
+    [[4, 1, 3], [3, 2, 2], [1, 3, 2], [2, 4, process.env.MOCK_SCENE === 'pull' ? 99 : 3]].forEach(([g, court, nDone]) => {
       const q = T.courtQueue(t.setup, court);
       q.slice(0, nDone).forEach((m, i) => S.live.push({ tournament_id: t.id, match_id: m.id, status: 'done', court: null, played_court: court, score_a: i % 2 ? 17 : m.target, score_b: i % 2 ? m.target : 15, referee: null, version: 30, started_at: at(60 - i * 15), finished_at: at(46 - i * 15), updated_at: at(46 - i * 15) }));
-      if (court <= 3) { const m = q[nDone]; S.live.push({ tournament_id: t.id, match_id: m.id, status: 'playing', court, played_court: court, score_a: [17, 13, 24][court - 1], score_b: [16, 9, 24][court - 1], referee: null, version: 21, started_at: at(7), finished_at: null, updated_at: at(1) }); }
+      if (court <= 3 && q[nDone]) { const m = q[nDone]; S.live.push({ tournament_id: t.id, match_id: m.id, status: 'playing', court, played_court: court, score_a: [17, 13, 24][court - 1], score_b: [16, 9, 24][court - 1], referee: null, version: 21, started_at: at(7), finished_at: null, updated_at: at(1) }); }
     });
   }
   function seed(mode) {

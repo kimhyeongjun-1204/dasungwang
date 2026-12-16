@@ -272,3 +272,17 @@ button.tl-row:hover { background: var(--surface-2); }
 .tl-tpos-tm.s-b { background: var(--tq-red); }
 /* 팝업 뒤 배경: 어둡고 흐리게 (12/2) */
 .tl-dim { position: absolute; inset: 0; z-index: 1; background: rgb(0 0 0 / .45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+/* 12/14 다른 코트 경기 당겨오기 · 지금 못 함 */
+.tl-pull { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #FFF7E8; border: 1px solid #F2D9A6; color: #2A1E22; text-align: left; }
+.tl-pull-h { margin: 0 0 6px; font-size: 13px; font-weight: 800; color: #6B4400; }
+.tl-pull-h small { font-weight: 600; }
+.tl-pull-list { display: flex; flex-direction: column; gap: 6px; }
+.tl-pull-r { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 8px; border-radius: 8px; background: #fff; border-left: 4px solid var(--gc, #ccc); }
+.tl-pull-t { flex: 1; min-width: 0; word-break: keep-all; }
+.tl-row.blocked { background: #FFF4F2; }
+.tl-blk { display: inline-block; margin-right: 4px; padding: 0 6px; border-radius: 6px; background: #FDE2DD; color: #B42318; font-size: 11px; }
+.tl-tab .tl-pull { margin: 16px 16px 0; align-self: stretch; width: auto; box-sizing: border-box; }
+.tl-tab .tl-pull .tl-pull-h { font-size: 18px; color: #6B4400; }
+.tl-tab .tl-pull .tl-pull-h small { color: #7A6A5A; }
+.tl-tab .tl-pull-r { font-size: 16px; padding: 10px 12px; }
+.tl-tab .tl-pull .tl-put { min-height: 48px; font-size: 16px; }

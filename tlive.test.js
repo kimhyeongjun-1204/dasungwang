@@ -265,7 +265,8 @@ test('경기 진행: 회원은 못 봄, 돼장·도우미는 코트 칸·오래 
   assert.ok(/class="tl-court[^"]*\blong\b/.test(html) && /오래 걸림/.test(html), '30분째 1코트 노란색');
   assert.ok(/30분째/.test(html));
   assert.ok(/data-act="t-l-start" data-m="2-2" data-c="2"/.test(html), '빈 2코트: 순서상 다음 2-2 바로 시작');
-  assert.ok(!/data-act="t-l-start"[^>]*data-c="3"/.test(html), '3코트는 순서 없음');
+  const pull3 = Tourney.pullable(TA.st.list[0].setup, TA.st.live, TA.st.away, 3, { courts: [1, 2, 3], now: NOW }).map(x => x.m.id).sort();
+  assert.deepStrictEqual([...html.matchAll(/data-act="t-l-start" data-m="([^"]+)" data-c="3"/g)].map(x => x[1]).sort(), pull3, '3코트는 자기 순서가 없고 다른 코트에서 당겨온 경기만(12/14)');
   assert.ok(!/t-l-pick|t-l-res|예약/.test(html), '예약·고르기 없음');
   const q1 = html.slice(html.indexOf('1코트 순서'), html.indexOf('2코트 순서'));
   assert.ok(q1.indexOf('강하나·김둘') > 0 && /다음/.test(q1), '1코트 순서: 1-2가 다음');
@@ -681,7 +682,8 @@ test('12/8 태블릿: 그 코트 순서에 남은 경기가 없으면 "다음 �
   assert.ok(/다음 경기 없음/.test(html) && /이 코트 순서에 남은 경기가 없어요/.test(html));
   TA.st.res = { '2-3': 3 };
   html = TA.standalonePage();
-  assert.ok(!/data-act="t-l-tstart"/.test(html), '예약으로 다른 조 경기가 끼어들지 않음');
+  const pull = Tourney.pullable(TA.st.list[0].setup, TA.st.live, TA.st.away, 3, { courts: [1, 2, 3], now: NOW }).map(x => x.m.id).sort();
+  assert.deepStrictEqual([...html.matchAll(/data-act="t-l-tstart" data-m="([^"]+)"/g)].map(x => x[1]).sort(), pull, '예약 줄은 무시, 시작 버튼은 당겨오기 후보만(12/14)');
   location.hash = '';
 });
 test('12/2 태블릿: 코트 고르기 화면에서 나가기(태블릿 열쇠 지움)', () => {
@@ -774,6 +776,55 @@ test('12/2 김형준: 태블릿 코트 고르기는 대회 코트 수만큼(4코
   TA.st.list[0].courts = [1, 2, 3, 4];
   const html = TA.standalonePage();
   [1, 2, 3, 4].forEach(n => assert.ok(new RegExp('data-act="t-l-tcourt" data-c="' + n + '"[^>]*>' + n + '번코트').test(html), n + '번코트'));
+  location.hash = '';
+});
+
+console.log('12/14 다른 코트 경기 당겨오기 · 지금 못 함 표시');
+test('경기 진행: 빈 코트 칸에 "다른 코트 경기 당겨오기" — 밀린 코트의 지금 바로 할 수 있는 경기를 이 코트에서 바로 시작', () => {
+  const c = open({ ui: { op: true }, token: 'op' });
+  const html = TL.views.progress(c, TA.st);
+  const s = TA.st.list[0].setup;
+  const want = Tourney.pullable(s, TA.st.live, TA.st.away, 3, { courts: [1, 2, 3], now: NOW });
+  assert.ok(want.length > 0, '픽스처에 당겨올 경기가 있어야 의미 있음');
+  const box = (html.match(/<div class="tl-pull"[\s\S]*?<\/div><\/div>/) || [''])[0];
+  assert.ok(/다른 코트 경기 당겨오기/.test(box), box.slice(0, 200));
+  want.forEach(w => assert.ok(new RegExp('data-act="t-l-start" data-m="' + w.m.id + '" data-c="3"').test(box), w.m.id + ' 3코트에서 시작'));
+  assert.ok(new RegExp(want[0].from + '코트 ' + (want[0].pos === 1 ? '다음' : want[0].pos + '번째')).test(box.replace(/<[^>]+>/g, '')), '어디서 몇 번째인지');
+});
+test('경기 진행: 빈 코트의 다음 경기를 지금 못 하면(늦음) 그 칸에도 당겨오기', () => {
+  const c = open({ ui: { op: true }, token: 'op', live: { '2-1': mkLive()['2-1'] } });   // 1코트도 비어 있어 1-1은 당겨올 수 있음
+  const s = TA.st.list[0].setup, m22 = s.matches.find(m => m.id === '2-2');
+  const ent = s.entrants.find(e => e.id === s.teams.find(t => t.id === m22.a).e[0]);
+  TA.st.away = { [ent.player_id]: { status: 'out', until: null } };
+  const html = TL.views.progress(c, TA.st);
+  const card2 = html.slice(html.indexOf('<div class="tl-court free"><div class="tl-chd"><b class="tl-cn">2코트'), html.indexOf('<b class="tl-cn">3코트'));
+  assert.ok(/다른 코트 경기 당겨오기/.test(card2), '2코트 칸');
+});
+test('경기 진행: 코트 순서의 다음 경기를 지금 못 하면 "지금 못 함" 표시(순서는 그대로)', () => {
+  const c = open({ ui: { op: true }, token: 'op' });
+  const html = TL.views.progress(c, TA.st);
+  const q1 = html.slice(html.indexOf('1코트 순서'), html.indexOf('2코트 순서'));
+  assert.ok(/class="tl-row nx blocked"/.test(q1) && /지금 못 함/.test(q1), '1-2: 최다섯 늦음');
+  const q2 = html.slice(html.indexOf('2코트 순서'), html.indexOf('3코트 순서'));
+  assert.ok(!/blocked/.test(q2), '2코트 다음은 가능');
+});
+test('태블릿: 이 코트 순서에 남은 경기가 없으면 다른 코트 경기를 당겨와 시작할 수 있음', () => {
+  openTab({ court: 3 });
+  const html = TA.standalonePage();
+  const s = TA.st.list[0].setup;
+  const want = Tourney.pullable(s, TA.st.live, TA.st.away, 3, { courts: [1, 2, 3], now: NOW });
+  assert.ok(/다른 코트 경기 당겨오기/.test(html));
+  want.forEach(w => assert.ok(new RegExp('data-act="t-l-tstart" data-m="' + w.m.id + '"').test(html), w.m.id));
+  location.hash = '';
+});
+test('태블릿: 이 코트 다음 경기를 지금 못 하면(늦음 등) 그 경기 + 당겨오기 후보를 같이, 할 수 있으면 당겨오기 없음', () => {
+  const done11 = { status: 'done', court: null, played_court: 1, score_a: 21, score_b: 15, started_at: NOW - 40 * 60e3, finished_at: NOW - 20 * 60e3 };
+  openTab({ court: 1, live: { '1-1': done11, '2-1': mkLive()['2-1'] } });   // 1코트 다음 1-2: 최다섯 늦음(AWAY)
+  let html = TA.standalonePage();
+  assert.ok(/data-act="t-l-tstart" data-m="1-2"/.test(html) && /다른 코트 경기 당겨오기/.test(html));
+  TA.st.away = {};
+  html = TA.standalonePage();
+  assert.ok(/data-act="t-l-tstart" data-m="1-2"/.test(html) && !/다른 코트 경기 당겨오기/.test(html));
   location.hash = '';
 });
 
