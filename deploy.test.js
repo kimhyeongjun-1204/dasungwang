@@ -388,7 +388,8 @@ test('클럽 홈 틀: 하단 탭 홈·참가·다승왕·기록(2026-11-26 참�
   const nav = appSrc.match(/function bottomNav\(\) \{[\s\S]*?\n  \}\n/);
   assert.ok(nav, '하단 탭(bottomNav) 없음');
   // 다섯 번째 자리(fifth)는 평소 기록, 뚱뚱배 대회 기간엔 뚱뚱배 (2026-12-01)
-  assert.ok(/\[\['home', '홈', [^\]]*\], \['signup', '참가', [^\]]*\], \['week', '다승왕', [^\]]*\], fifth(, \['my', '내 정보', [^\]]*\])?\]/.test(nav[0]) &&
+  // 12/16 김형준 "운동 참가 메뉴는 안 쓰니 없애줘": 참가 탭 뺌 → 홈·다승왕·기록(대회 기간엔 뚱뚱배)·내 정보
+  assert.ok(/\[\['home', '홈', [^\]]*\], \['week', '다승왕', [^\]]*\], fifth(, \['my', '내 정보', [^\]]*\])?\]/.test(nav[0]) && !/'signup'/.test(nav[0]) &&
     /var fifth = TApp\.navOn\(todayKST\(\)\) \? \['ddb', TApp\.LABEL, '🏆'\] : \['records', '기록', '🏆'\];/.test(nav[0]), '하단 탭은 홈·참가·다승왕·기록(대회 기간엔 뚱뚱배)');
   assert.ok(!/\['me', '내 기록'/.test(nav[0]) && !/\['admin', '관리'/.test(nav[0]), '내 기록·관리는 하단 탭이 아니라 다승왕 안쪽 탭');
   const hd = appSrc.match(/function header\(\) \{[\s\S]*?\n  \}\n/)[0];
@@ -651,7 +652,7 @@ test('클럽 홈: 참가 카드는 앱 신청 현황(2026-11-26, 예시+밴드 �
   assert.ok(home, 'viewHome 없음');
   const h = home[0];
   assert.ok(/Club\.activeNotices\(/.test(h) && /Club\.upcoming\(/.test(h) && /Club\.EVENTS/.test(h), 'club.js 데이터를 안 씀');
-  assert.ok(!/예시/.test(h) && /L\.signupDay\(/.test(h), '참가 카드는 예시가 아니라 실제 신청 현황');
+  assert.ok(!/예시/.test(h) && !/L\.signupDay\(/.test(h), '12/16 홈 참가 카드 없앰(김형준 "운동 참가 메뉴는 안 쓰니 없애줘")');
   const bl = appSrc.match(/function bandLink\([^)]*\) \{[^\n]*\}/);
   assert.ok(bl && /target="_blank" rel="noopener"/.test(bl[0]) && /bandLink\(/.test(h), '밴드 링크는 새 창(bandLink)으로');
   assert.ok(/data-act="tab" data-v="week"/.test(h), '다승왕전 카드(→ 이번 주) 그대로');
@@ -718,7 +719,7 @@ test('api 운동 신청: RPC 이름·인자 (2026-11-26)', async () => {
   await assert.rejects(need().api(fakeClient({ signup_apply: () => ({ data: null, error: { message: 'closed_day' } }) })).signupApply('T', 'x'), e => e.code === 'closed_day');
 });
 test('운동 신청 화면: 하단 탭 참가, 요일 카드(신청·대기·취소·게스트·명단), 돼장 정원·명단 고치기, 자리 나면 알림 (2026-11-26)', () => {
-  assert.ok(/\['signup', '참가', /.test(appSrc), '하단 탭에 참가');
+  assert.ok(!/\['signup', '참가', /.test(appSrc), '12/16 김형준 "운동 참가 메뉴는 안 쓰니 없애줘": 하단 탭에 참가 없음(화면 코드는 남겨 둠 — 다시 쓰면 탭만 되살림)');
   const v0 = appSrc.match(/function viewSignup\(\) \{[\s\S]*?\n  \}\n/), card = appSrc.match(/function sgCard\([^)]*\) \{[\s\S]*?\n  \}\n/);
   assert.ok(v0 && card, 'viewSignup·sgCard 없음');
   const v = [v0[0] + card[0]];
@@ -727,7 +728,10 @@ test('운동 신청 화면: 하단 탭 참가, 요일 카드(신청·대기·취
   assert.ok(/sg-day-save/.test(appSrc) && /sg-adm-add/.test(appSrc) && /sg-adm-rm/.test(appSrc), '돼장: 그날 정원·메모·쉬는 날, 명단 넣기·빼기');
   assert.ok(/remote\.notifySignup\(/.test(appSrc), '자리 난 사람 알림(Edge Function notify kind=signup)');
   const home = appSrc.match(/function viewHome\(\) \{[\s\S]*?\n  \}\n/)[0];
-  assert.ok(/data-act="tab" data-v="signup"/.test(home), '홈 참가 카드 → 참가 탭');
+  assert.ok(!/data-v="signup"/.test(home) && !/hm-join/.test(home) && !/loadSignups\(\)/.test(home), '12/16 홈에 운동 참가 카드 없음(명단도 안 불러옴)');
+  const my = appSrc.match(/function viewMy\(\) \{[\s\S]*?\n  \}\n/)[0];
+  assert.ok(!/data-v="signup"/.test(my) && !/다가오는 운동/.test(my), '12/16 내 정보에 참가 신청 바로가기·다가오는 운동 없음');
+  assert.ok(!/data-v="signup"/.test(appSrc), '앱 어디에도 참가 탭으로 가는 버튼 없음');
 });
 test('schema.sql 운동 신청: 표는 아무도 못 읽고 명단은 signups_list로만, 기본 정원 월수금 24·화목 18 (2026-11-26)', () => {
   const sql = fs.readFileSync(path.join(__dirname, 'supabase', 'schema.sql'), 'utf8');
@@ -827,7 +831,7 @@ test('참가 4가지 (2026-11-27 15:55): 끝난 주는 탭에서 빼기 · 명�
   const card = appSrc.match(/function sgCard\([^)]*\) \{[\s\S]*?\n  \}\n/)[0], pl = appSrc.match(/function sgListModal\([^)]*\) \{[\s\S]*?\n  \}\n/)[0];
   const vs = appSrc.match(/function viewSignup\(\) \{[\s\S]*?\n  \}\n/)[0], vh = appSrc.match(/function viewHome\(\) \{[\s\S]*?\n  \}\n/)[0];
   const sw = appSrc.match(/function sgShownWeeks\(t\) \{[\s\S]*?\n  \}\n/)[0];   // 2026-11-30: 보이는 주 계산을 sgShownWeeks로 모음
-  assert.ok(/L\.signupOpenWeeks\(/.test(sw) && /sgShownWeeks\(t\)/.test(vs) && /sgShownWeeks\(t\)/.test(vh), '참가 탭·홈 둘 다 끝난 주 빼기');
+  assert.ok(/L\.signupOpenWeeks\(/.test(sw) && /sgShownWeeks\(t\)/.test(vs) && !/sgShownWeeks\(t\)/.test(vh), '참가 탭은 끝난 주 빼기(12/16 홈 참가 카드는 없앰)');
   assert.ok(!/esc\(p\.grade\)/.test(pl), '이름 옆 (급수) 없음');
   assert.ok(!/e\.status === 'in' \? e\.no/.test(pl) && /e\.status === 'in' \? '' : '<span class="sgm-no num">대기 ' \+ e\.no/.test(pl), '신청 순서 번호 없음, 대기만');
   const cb = appSrc.match(/function clubBar\([^)]*\) \{[\s\S]*?\n  \}\n/)[0];
@@ -863,7 +867,7 @@ test('참가 탭·홈: 다음 주 탭 잠시 숨김(보이는 주는 SG_SHOW_WEE
   assert.ok(f && /L\.signupWeeks\(t\)\.slice\(0, SG_SHOW_WEEKS\)/.test(f[0]) && /L\.signupOpenWeeks\(/.test(f[0]), 'sgShownWeeks');
   const v = appSrc.match(/function viewSignup\(\) \{[\s\S]*?\n  \}\n/)[0], home = appSrc.match(/function viewHome\(\) \{[\s\S]*?\n  \}\n/)[0];
   assert.ok(/sgShownWeeks\(t\)/.test(v) && !/L\.signupWeeks\(/.test(v), '참가 탭은 보이는 주만');
-  assert.ok(/sgShownWeeks\(t\)\[0\]/.test(home) && !/L\.signupWeeks\(/.test(home), '홈도 보이는 주만');
+  assert.ok(!/L\.signupWeeks\(/.test(home), '홈엔 주 목록 안 씀(12/16 홈 참가 카드 없앰)');
   assert.ok(/ws\.length > 1 \?/.test(v), '주가 하나면 주 고르기 버튼 없음');
   const ld = appSrc.match(/function loadSignups\(\) \{[\s\S]*?\n  \}\n/)[0];
   assert.ok(/ws\[1\]\.to/.test(ld), '명단은 다음 주까지 불러옴(내 정보 다가오는 운동)');
