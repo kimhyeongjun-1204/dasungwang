@@ -10,8 +10,8 @@
 .tv-sd::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--g, var(--line)); }
 .tv-rk { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; font-weight: 900; font-size: 13px; color: var(--text-2); flex: none; }
 .tv-rk.r1 { background: var(--tq-gold); color: var(--navy); box-shadow: inset 0 0 0 1.5px var(--tq-ribbon); }
-.tv-rk.r2 { background: var(--line); color: var(--navy); }
-.tv-rk.r3 { background: var(--line); color: var(--navy); }
+.tv-rk.r2 { background: #C9D1DC; color: var(--navy); }   /* 16:31 1위 금 · 2위 은 · 3위 동 */
+.tv-rk.r3 { background: #D9A77A; color: var(--navy); }
 .tv-df.up { color: var(--win-text); } .tv-df.down { color: var(--hell-text); }
 .chip.tv-mine { background: var(--tv-me-text); color: #fff; vertical-align: 1px; }
 
@@ -272,11 +272,14 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 /* 12/16 연말: 앱 홈 예측 상자 = 포스터 금빛 밤 + 깃발 줄 + 반짝이. 흰 '예측 보기' 줄은 그대로(누르는 곳이 바로 보이게) */
 .ev-card.tv-hpred { position: relative; overflow: hidden; padding-top: 28px; border-top: 0; box-shadow: 0 6px 18px rgb(43 26 30 / .28); background: var(--ye-sky); }
 /* 14:32 김형준 시안 "포스터 활용": 오른쪽에 트로피 든 돼지(포스터), 왼쪽 끝은 투명하게 번져서 경계가 안 보이게. 글씨는 왼쪽 어두운 곳 */
-.tv-hpred::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 56%; pointer-events: none; background: var(--ye-pig) right center / cover no-repeat;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); }
+.tv-hpred::before { content: ""; position: absolute; right: 10px; bottom: 0; width: 34%; height: 92%; pointer-events: none; background: var(--ye-think) right bottom / contain no-repeat; filter: drop-shadow(0 4px 8px rgb(0 0 0 / .35)); }   /* 16:31 에셋 팩: 고민하는 돼지 */
 .tv-hpred .tv-hpred-l { position: relative; }
 .tv-hpred .tv-hpred-t { position: relative; font-family: var(--font-tq); font-size: 21px; font-weight: 400; color: var(--ye-cream); text-shadow: 0 0 12px rgb(255 214 130 / .55), 0 1px 0 rgb(120 70 20 / .6); }
 .tv-hpred .ev-act { position: relative; max-width: 62%; }   /* 흰 줄이 돼지를 안 가리게 */
 .tv-hpred .ev-act b { color: var(--ye-wine); }
 .tq-pred .tq-back { display: block; margin: 0 auto 4px 0; text-align: left; }
 .tv-pred .ye-flags::after { display: none; }   /* 흰 카드 위에선 전구가 얼룩처럼 보여서 깃발만 */
+
+/* 16:31 에셋 팩: 최종 순위(리그 끝 1~3위 확정 · 플레이오프 끝) 카드 오른쪽 위 트로피 돼지 — 순위 줄은 그대로 */
+.tv-final.win { position: relative; padding-right: 92px; }
+.tv-win-pig { position: absolute; top: 8px; right: 10px; width: 76px; height: 96px; background: var(--ye-trophy) center / contain no-repeat; pointer-events: none; }

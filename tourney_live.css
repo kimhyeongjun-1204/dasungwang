@@ -196,7 +196,8 @@ button.tl-row:hover { background: var(--surface-2); }
 .tlv-p { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tlv-s { font-size: 6vw; font-weight: 900; line-height: 1; }
 .tlv-tm.lead .tlv-s, .tlv-tm.lead .tlv-n { color: var(--gc, var(--tq-night)); }
-.tlv-empty { display: grid; place-items: center; min-height: 15.5vw; border-radius: 0.75vw; background: #F8F4F6; font-size: 1.7vw; color: var(--text-2); }
+.tlv-empty { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; gap: 1.2vw; word-break: keep-all; line-height: 1.35; min-height: 15.5vw; border-radius: 0.75vw; background: #F8F4F6; font-size: 1.7vw; color: var(--text-2); }
+.tlv-empty::before { content: ""; width: 8.5vw; height: 10vw; background: var(--ye-rest) center / contain no-repeat; }   /* 16:31 에셋 팩: 쉬는 돼지(물병·수건) */
 .tlv-nx { padding-top: 0.5vw; border-top: 1px solid #EFE7EB; font-size: 1.25vw; line-height: 1.3; color: #6B5A66; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: keep-all; }
 .tlv-nx i { font-style: normal; margin: 0 0.25em; }
 .tlv-nt { white-space: nowrap; }

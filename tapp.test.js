@@ -225,13 +225,15 @@ test('12/1 김형준: 머리는 포스터 그림(연하게) + 대회 이름은 �
   T.st.view = 'home';
   let html = T.page();
   assert.ok(/<header class="tq-head art"/.test(html), '포스터 그림 머리');
-  assert.ok(/<h1 class="tq-sr">송년 t1<\/h1>/.test(html), '대회 이름은 화면 읽기용으로 남김');
+  // 16:31 에셋 팩(RAT.zip): 대회 홈 배너(글자 없음) 가운데 빈 곳에 앱이 대회 이름을 실제 데이터로 씀
+  assert.ok(/<div class="tq-art"><h1 class="tq-title">송년 t1<\/h1><\/div>/.test(html), '배너 위 대회 이름: ' + String(html.match(/tq-art[^]{0,120}/)));
   // 12/16 돼장 "연말 반짝반짝 + 공지(포스터) 느낌": 날짜·장소 줄 → 포스터처럼 칠판(일시·장소), 그림 위 깃발·반짝이(장식만)
   assert.ok(/<div class="tq-board" role="group" aria-label="일시와 장소"><p><b>일시<\/b><span>2026\.12\.18\(금\) 17:30<\/span><\/p><p><b>장소<\/b><span>풍덕초<\/span><\/p><\/div>/.test(html), '칠판: ' + String(html.match(/tq-board[^]{0,200}/)));
   // 14:43 김형준이 새 포스터 원본(960×1280)을 줌 → 머리 그림은 새 포스터 위쪽(제목·리본·깃발·전구가 그림 안에 있어 코드 깃발은 뺌), 반짝이만 위에
   assert.ok(!/ye-flags/.test(html.match(/<header[\s\S]*?<\/header>/)[0]) && /<header class="tq-head art"><span class="ye-sparks" aria-hidden="true">(<i><\/i>){6}<\/span>/.test(html), '반짝이만(화면 읽기엔 안 읽힘)');
   const qcss = fs.readFileSync(path.join(__dirname, 'tourney.css'), 'utf8');
-  assert.ok(/\.tq-art \{[^}]*aspect-ratio: 960 \/ 404/.test(qcss), '새 포스터 위쪽 960×404(본문 글씨 전까지)');
+  assert.ok(/\.tq-art \{[^}]*aspect-ratio: 1200 \/ 407[^}]*var\(--ye-banner\)/.test(qcss), '에셋 팩 배너(1800×900 안쪽 그림 1686×572 → 1200×407)');
+  assert.ok(!/--ye-pig:/.test(qcss), '포스터에서 잘라낸 그림(글자 뚠뚠배 포함)은 안 씀');
   assert.ok(/class="tq-foot"/.test(html), '대회 홈 아래 돼지 그림');
   T.st.view = 'standings';
   assert.ok(!/class="tq-foot"/.test(T.page()), '순위·대진은 장식 없이');
