@@ -41,7 +41,7 @@ function fakeCtx(o) {
     render() { calls.push(['render']); }, toast(m) { toasts.push(m); }, adminExpired() { calls.push(['expired']); },
     esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     md: d => { const p = d.split('-'); return (+p[1]) + '/' + (+p[2]); }, today: () => o.today || '2026-12-10',
-    pm: () => ({}), ls: { get: () => null, set() { } },
+    pm: () => ({}), ls: { get: k => (k === 'ddw-pred' && !o.predOff ? '1' : null), set() { } },   // 12/16 예측은 기본 숨김 — 테스트는 미리보기 켠 기기로
   };
 }
 const SETUP = { groups: [{ id: '1', name: '1시드', format: 'league' }], entrants: [{ id: 'e1', player_id: 'p1' }, { id: 'e2', player_id: 'p2' }, { id: 'e3', player_id: 'p3' }, { id: 'e4', player_id: 'p4' }],
@@ -418,6 +418,18 @@ test('12/16 t-pred(앱 홈 예측 상자): 하단 탭을 뚠뚠배로 + 예측 �
   reset(T); c = fakeCtx({ list: [TOUR('a', '2026-12-18')], predFail: 'taken' }); T.init(c); await T.load();
   await T.predSubmit({ 1: 'B' }).catch(() => {});
   assert.ok(/같은 조합/.test(c.toasts.join()), c.toasts.join());
+});
+
+test('12/16 김형준 "예측 탭은 숨겨만 놔": 기본은 예측판·내 예측을 안 읽음(상자·예측 화면·빔 칸 없음), 기기 저장값 ddw-pred=1이면 보임', async () => {
+  const T = need(); reset(T);
+  let c = fakeCtx({ list: [TOUR('a', '2026-12-18')], predOff: true }); T.init(c); await T.load();
+  assert.strictEqual(need().predOn(), false);
+  assert.ok(!c.calls.some(x => x[0] === 'tPredBoard' || x[0] === 'tPredMine'), '예측판 안 읽음');
+  assert.strictEqual(T.st.pred, null);
+  T.st.view = 'pred'; assert.ok(!/pred 화면 준비 중/.test(T.page()), '예측 화면도 안 열림');
+  await T.predMineLoad(); assert.ok(!c.calls.some(x => x[0] === 'tPredMine'));
+  reset(T); c = fakeCtx({ list: [TOUR('a', '2026-12-18')] }); T.init(c); await T.load();
+  assert.strictEqual(T.predOn(), true); assert.ok(c.calls.some(x => x[0] === 'tPredBoard'), '미리보기 기기는 읽음');
 });
 
 Promise.all(pending).then(() => { console.log(`\n${passed} passed`); process.exit(); });

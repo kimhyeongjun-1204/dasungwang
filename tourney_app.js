@@ -67,9 +67,9 @@ var TApp = (function () {
       var t = cur();
       if (!t) return null;
       watch(t.id);
-      var mt = ctx.member && ctx.member(), mtok = mt && mt.ok && mt.token;
-      return Promise.all([R.tLive(t.id), R.availability(t.date).catch(function () { return []; }), predBoard(t.id),
-        mtok && R.tPredMine ? R.tPredMine(mtok, t.id).catch(function () { return null; }) : null]).then(function (x) {
+      var mt = ctx.member && ctx.member(), mtok = mt && mt.ok && mt.token, on = predOn();
+      return Promise.all([R.tLive(t.id), R.availability(t.date).catch(function () { return []; }), on ? predBoard(t.id) : null,
+        on && mtok && R.tPredMine ? R.tPredMine(mtok, t.id).catch(function () { return null; }) : null]).then(function (x) {
         st.live = liveMap(x[0]); st.res = resMap(x[0]); st.away = awayMap(x[1]); st.pred = x[2]; st.predMine = x[3] || null;
       });
     }).then(function () { st.loading = false; st.failAt = 0; st.at = Date.now(); ctx.render(); }, function (e) {
@@ -95,7 +95,7 @@ var TApp = (function () {
   function predMineLoad() {
     var t = cur(); if (!t || !ctx) return Promise.resolve();
     var mt = ctx.member && ctx.member(), R = ctx.remote();
-    if (!mt || !mt.ok || !mt.token || !R.tPredMine) { st.predMine = null; return Promise.resolve(); }
+    if (!predOn() || !mt || !mt.ok || !mt.token || !R.tPredMine) { st.predMine = null; return Promise.resolve(); }
     return R.tPredMine(mt.token, t.id).then(function (m) { st.predMine = m || null; ctx.render(); }, function () { });
   }
   function predSubmit(picks) {
@@ -145,6 +145,10 @@ var TApp = (function () {
 
   // ---- 심판 태블릿 (12/2 김형준: 태블릿 3대, PIN → 코트 고르기 → 그 코트 전용) ----
   var TTOK = 'ddw-ttok', TCOURT = 'ddw-tcourt';
+  // 12/16 김형준 "예측 탭은 숨겨만 놔": 우승 예측은 기본 꺼 둠(앱 홈·대회 홈 상자, 예측 화면, 빔 칸 모두 안 보임).
+  // 다시 켜려면 PRED_ON = true. 이 기기에서만 미리 보려면 localStorage ddw-pred = '1'
+  var PRED_ON = false, PRED_KEY = 'ddw-pred';
+  function predOn() { return PRED_ON || lsGet(PRED_KEY) === '1'; }
   function lsGet(k) { try { return ctx.ls.get(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { ctx.ls.set(k, v); } catch (e) { } }
   function lsDel(k) { try { if (ctx.ls.del) ctx.ls.del(k); else ctx.ls.set(k, ''); } catch (e) { } }
@@ -227,7 +231,7 @@ var TApp = (function () {
     return out;   // 12/16 김형준 "관리탭은 없어도 됨": 관리는 다승왕 관리 화면의 '🏆 뚠뚠배 대회 관리'(t-admin)로만
   }
   function curView() {
-    var ok = tabs().map(function (x) { return x[0]; }).concat(st.ref ? ['ref'] : [], isStaff() ? ['score'] : [], isAdmin() ? ['admin'] : [], cur() ? ['pred'] : []);
+    var ok = tabs().map(function (x) { return x[0]; }).concat(st.ref ? ['ref'] : [], isStaff() ? ['score'] : [], isAdmin() ? ['admin'] : [], cur() && predOn() ? ['pred'] : []);
     var v = st.view;
     if (!v || ok.indexOf(v) < 0) v = !cur() && isAdmin() ? 'admin' : 'home';
     return v;
@@ -304,7 +308,7 @@ var TApp = (function () {
     load: load, refreshLive: refreshLive, cur: cur, liveMap: liveMap, resMap: resMap, awayMap: awayMap, pick: pick,
     tablet: tablet, tabletLogin: tabletLogin, tabletCourt: tabletCourt, tabletOut: tabletOut,
     isAdmin: isAdmin, isStaff: isStaff, me: me, isEntrant: isEntrant, action: action, errText: errText, ERR: ERR,
-    predSubmit: predSubmit, predMineLoad: predMineLoad, navOn: navOn, page: page, homeCard: homeCard, go: go, standalone: standalone, standalonePage: standalonePage,
+    predSubmit: predSubmit, predMineLoad: predMineLoad, predOn: predOn, navOn: navOn, page: page, homeCard: homeCard, go: go, standalone: standalone, standalonePage: standalonePage,
     onAct: onAct, onInput: onInput, ctx: function () { return ctx; },
   };
 })();

@@ -72,7 +72,8 @@ function fakeCtx(o) {
   return { calls, ui, remote: () => ({ tournaments: () => Promise.resolve([]), watchTourney: () => ({ live: () => true, stop() { } }), tLive: () => Promise.resolve([]), availability: () => Promise.resolve([]) }),
     token: () => null, member: () => ({ ok: true, token: 'mtok' }), render() { calls.push('render'); }, toast() { }, adminExpired() { },
     esc, md: d => { const p = d.split('-'); return (+p[1]) + '/' + (+p[2]); }, today: () => o.today || '2026-12-18', pm: () => PM,
-    ls: { get: () => null, set() { } }, gradeCh: { '캐비어': 'cv', '랍스터': 'lb', '소갈비': 'bf', '양갈비': 'lm', '돼지갈비': 'pk', '닭갈비': 'ck' } };
+    ls: { get: k => (k === 'ddw-pred' ? '1' : null), set() { } }, gradeCh:   // 12/16 예측은 기본 숨김 — 화면 테스트는 미리보기 켠 기기로
+     { '캐비어': 'cv', '랍스터': 'lb', '소갈비': 'bf', '양갈비': 'lm', '돼지갈비': 'pk', '닭갈비': 'ck' } };
 }
 // TApp 상태를 깔고 화면 하나 그리기
 function draw(view, o) {
