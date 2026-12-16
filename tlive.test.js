@@ -79,7 +79,7 @@ function mkLive() {
   };
 }
 const AWAY = { p5: { status: 'late', until: NOW + 10 * 60e3 } };
-const TOUR = () => ({ id: 't1', name: '송년 뚠뚠배', date: '2026-12-18', venue: '풍덕초', courts: [1, 2, 3], status: 'live', setup: mkSetup(), rev: 1 });
+const TOUR = () => ({ id: 't1', name: '송년 뚱뚱배', date: '2026-12-18', venue: '풍덕초', courts: [1, 2, 3], status: 'live', setup: mkSetup(), rev: 1 });
 function reset() { const s = TA.st; s.list = null; s.tid = null; s.live = {}; s.res = {}; s.away = {}; s.view = null; s.ref = null; s.busy = {}; s.err = ''; s.back = null; if (TL && TL.A) TL.resetState(); }
 function open(o) {
   reset(); const c = fakeCtx(o); TA.init(c);
@@ -881,7 +881,7 @@ test('빔(12/16): 위 제목 줄(대회 이름·리본·실시간·날짜) 없�
   const c = open({ ui: { me: null } });
   const html = TL.views.tv(c, TA.st);
   assert.ok(!/tlv-head|tlv-title|tlv-ribbon|tlv-meta/.test(html), '제목 줄 없음');
-  assert.ok(/<h1 class="tq-sr">송년 뚠뚠배<\/h1>/.test(html), '화면 읽기용 이름');
+  assert.ok(/<h1 class="tq-sr">송년 뚱뚱배<\/h1>/.test(html), '화면 읽기용 이름');
   assert.ok(!/12\/18 · 풍덕초/.test(html), '날짜·장소 줄 없음');
 });
 

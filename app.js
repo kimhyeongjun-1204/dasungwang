@@ -199,7 +199,7 @@
   var DSW_TABS = ['week', 'rank', 'plan', 'me', 'admin'];
   function bottomNav() {
     var on = DSW_TABS.indexOf(ui.tab) >= 0 ? 'week' : ui.tab;
-    // 뚱뚱배(2026-12-01): 대회 기간(공개된 대회가 30일 안~다음 날)엔 기록 자리에 뚠뚠배, 기록은 내 정보 안에서
+    // 뚱뚱배(2026-12-01): 대회 기간(공개된 대회가 30일 안~다음 날)엔 기록 자리에 뚱뚱배, 기록은 내 정보 안에서
     var fifth = TApp.navOn(todayKST()) ? ['ddb', TApp.LABEL, '🏆'] : ['records', '기록', '🏆'];
     return '<nav class="bnav" aria-label="메뉴"><div class="in">' + [['home', '홈', '🏠'], ['signup', '참가', '🏸'], ['week', '다승왕', '🐷'], fifth, ['my', '내 정보', '🙂']].map(function (t) {
       return '<button data-act="tab" data-v="' + t[0] + '"' + (on === t[0] ? ' aria-current="page"' : '') + '><i aria-hidden="true">' + t[2] + '</i>' + t[1] + '</button>';

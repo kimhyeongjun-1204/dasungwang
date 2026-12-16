@@ -387,9 +387,9 @@ test('CI: 뚱뚱배 순수 함수 테스트(tourney.test.js)도 통과해야 배
 test('클럽 홈 틀: 하단 탭 홈·참가·다승왕·기록(2026-11-26 참가 추가), 다승왕전 안쪽 탭은 예전처럼 이번 주·순위·예측·내 기록·관리 (2026-11-24, 2026-11-25 사용자 요청으로 내 기록·관리 되돌림)', () => {
   const nav = appSrc.match(/function bottomNav\(\) \{[\s\S]*?\n  \}\n/);
   assert.ok(nav, '하단 탭(bottomNav) 없음');
-  // 다섯 번째 자리(fifth)는 평소 기록, 뚱뚱배 대회 기간엔 뚠뚠배 (2026-12-01)
+  // 다섯 번째 자리(fifth)는 평소 기록, 뚱뚱배 대회 기간엔 뚱뚱배 (2026-12-01)
   assert.ok(/\[\['home', '홈', [^\]]*\], \['signup', '참가', [^\]]*\], \['week', '다승왕', [^\]]*\], fifth(, \['my', '내 정보', [^\]]*\])?\]/.test(nav[0]) &&
-    /var fifth = TApp\.navOn\(todayKST\(\)\) \? \['ddb', TApp\.LABEL, '🏆'\] : \['records', '기록', '🏆'\];/.test(nav[0]), '하단 탭은 홈·참가·다승왕·기록(대회 기간엔 뚠뚠배)');
+    /var fifth = TApp\.navOn\(todayKST\(\)\) \? \['ddb', TApp\.LABEL, '🏆'\] : \['records', '기록', '🏆'\];/.test(nav[0]), '하단 탭은 홈·참가·다승왕·기록(대회 기간엔 뚱뚱배)');
   assert.ok(!/\['me', '내 기록'/.test(nav[0]) && !/\['admin', '관리'/.test(nav[0]), '내 기록·관리는 하단 탭이 아니라 다승왕 안쪽 탭');
   const hd = appSrc.match(/function header\(\) \{[\s\S]*?\n  \}\n/)[0];
   assert.ok(/\[\['week', '이번 주'\], \['rank', '순위'\], \['plan', '예측'\], \['me', '내 기록'\], \['admin', '관리'\]\]/.test(hd), '다승왕전 안쪽 탭은 이번 주·순위·예측·내 기록·관리');
@@ -642,7 +642,7 @@ test('하단 탭(.bnav)에 가려지는 고정 버튼 없음: 예측 하기(.pla
     assert.ok(/bottom: calc\(60px \+ env\(safe-area-inset-bottom, 0px\)\)/.test(r), sel + '가 하단 탭 뒤(bottom: 0)에 깔림');
   }
 });
-test('클럽 홈: 참가 카드는 앱 신청 현황(2026-11-26, 예시+밴드 안내에서 바뀜), 진행 중 공지·행사(청백전·뚠뚠배)·일정은 club.js에서 (2026-11-25)', () => {
+test('클럽 홈: 참가 카드는 앱 신청 현황(2026-11-26, 예시+밴드 안내에서 바뀜), 진행 중 공지·행사(청백전·뚱뚱배)·일정은 club.js에서 (2026-11-25)', () => {
   execFileSync(process.execPath, [path.join(__dirname, 'build.js')], { stdio: 'pipe' });
   const html = fs.readFileSync(path.join(__dirname, 'dist', 'index.html'), 'utf8');
   const ic = html.indexOf('<script id="app-club">'), ia = html.indexOf('<script id="app-js">');

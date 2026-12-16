@@ -1102,7 +1102,7 @@ test('currentSignup: 오늘이 들어 있거나 다음에 오는 밴드 참가�
   assert.strictEqual(CL.currentSignup('2026-12-05', s), null);
 });
 test('upcoming: 다승왕전 날짜와 행사를 날짜순으로 합쳐 오늘부터 n개', () => {
-  const ev = [{ name: '청백전', date: '2026-11-29' }, { name: '뚠뚠배', date: '2026-12-18' }];
+  const ev = [{ name: '청백전', date: '2026-11-29' }, { name: '뚱뚱배', date: '2026-12-18' }];
   const r = needC('upcoming')('2026-11-25', ['2026-11-18', '2026-11-25', '2026-12-02'], ev, 4);
   assert.deepStrictEqual(r.map(x => x.date + ' ' + x.kind), ['2026-11-25 dsw', '2026-11-29 event', '2026-12-02 dsw', '2026-12-18 event']);
 });
@@ -1169,7 +1169,7 @@ test('club.js heroEvent: 행사 당일이고 따로 페이지(live)가 있으면
   assert.strictEqual(CL.heroEvent('2026-11-27').short, '청백전');
   assert.strictEqual(CL.heroEvent('2026-11-26'), null, '전날은 아님');
   assert.strictEqual(CL.heroEvent('2026-11-28'), null, '다음 날은 아님');
-  assert.strictEqual(CL.heroEvent('2026-12-18'), null, 'live 없는 뚠뚠배는 아님');
+  assert.strictEqual(CL.heroEvent('2026-12-18'), null, 'live 없는 뚱뚱배는 아님');
 });
 
 // ---- 운동 참가 신청 (2026-11-26) ----

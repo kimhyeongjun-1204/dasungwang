@@ -3,7 +3,7 @@
 // 화면 파일은 TApp.view / TApp.act / TApp.input 으로만 붙고, app.js 안쪽 변수는 TApp.ctx(app.js가 넘겨줌)로만 씀
 var TApp = (function () {
   'use strict';
-  var LABEL = '뚠뚠배';
+  var LABEL = '뚱뚱배';
   var VKEY = 'ddw-tview';
   var st = {
     list: null,      // 공개된 대회(돼장은 초안 포함 못 봄 — 초안은 관리 화면이 따로 들고 있음)
@@ -67,9 +67,9 @@ var TApp = (function () {
       var t = cur();
       if (!t) return null;
       watch(t.id);
-      var mt = ctx.member && ctx.member(), mtok = mt && mt.ok && mt.token;
-      return Promise.all([R.tLive(t.id), R.availability(t.date).catch(function () { return []; }), predBoard(t.id),
-        mtok && R.tPredMine ? R.tPredMine(mtok, t.id).catch(function () { return null; }) : null]).then(function (x) {
+      var mt = ctx.member && ctx.member(), mtok = mt && mt.ok && mt.token, on = predOn();
+      return Promise.all([R.tLive(t.id), R.availability(t.date).catch(function () { return []; }), on ? predBoard(t.id) : null,
+        on && mtok && R.tPredMine ? R.tPredMine(mtok, t.id).catch(function () { return null; }) : null]).then(function (x) {
         st.live = liveMap(x[0]); st.res = resMap(x[0]); st.away = awayMap(x[1]); st.pred = x[2]; st.predMine = x[3] || null;
       });
     }).then(function () { st.loading = false; st.failAt = 0; st.at = Date.now(); ctx.render(); }, function (e) {
@@ -95,7 +95,7 @@ var TApp = (function () {
   function predMineLoad() {
     var t = cur(); if (!t || !ctx) return Promise.resolve();
     var mt = ctx.member && ctx.member(), R = ctx.remote();
-    if (!mt || !mt.ok || !mt.token || !R.tPredMine) { st.predMine = null; return Promise.resolve(); }
+    if (!predOn() || !mt || !mt.ok || !mt.token || !R.tPredMine) { st.predMine = null; return Promise.resolve(); }
     return R.tPredMine(mt.token, t.id).then(function (m) { st.predMine = m || null; ctx.render(); }, function () { });
   }
   function predSubmit(picks) {
@@ -145,6 +145,10 @@ var TApp = (function () {
 
   // ---- 심판 태블릿 (12/2 김형준: 태블릿 3대, PIN → 코트 고르기 → 그 코트 전용) ----
   var TTOK = 'ddw-ttok', TCOURT = 'ddw-tcourt';
+  // 12/16 김형준 "예측 탭은 숨겨만 놔": 우승 예측은 기본 꺼 둠(앱 홈·대회 홈 상자, 예측 화면, 빔 칸 모두 안 보임).
+  // 다시 켜려면 PRED_ON = true. 이 기기에서만 미리 보려면 localStorage ddw-pred = '1'
+  var PRED_ON = true, PRED_KEY = 'ddw-pred';   // 12/16 12:43 김형준 "예측 기능도 다시 활성화"
+  function predOn() { return PRED_ON || lsGet(PRED_KEY) === '1'; }
   function lsGet(k) { try { return ctx.ls.get(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { ctx.ls.set(k, v); } catch (e) { } }
   function lsDel(k) { try { if (ctx.ls.del) ctx.ls.del(k); else ctx.ls.set(k, ''); } catch (e) { } }
@@ -213,7 +217,7 @@ var TApp = (function () {
   }
 
   // ---- 화면 ----
-  // 하단 탭에 '뚠뚠배'를 띄울 때: 공개된 대회가 오늘부터 30일 안이거나 어제였을 때 (기록 자리를 잠시 빌림)
+  // 하단 탭에 '뚱뚱배'를 띄울 때: 공개된 대회가 오늘부터 30일 안이거나 어제였을 때 (기록 자리를 잠시 빌림)
   function navOn(today) {
     return (st.list || []).some(function (t) {
       var d0 = addDays(today, -1), d1 = addDays(today, 30);
@@ -224,10 +228,10 @@ var TApp = (function () {
   function tabs() {
     var out = [['home', '홈'], ['bracket', '대진'], ['standings', '순위']];
     if (isStaff()) out.push(['progress', '경기 진행']);
-    return out;   // 12/16 김형준 "관리탭은 없어도 됨": 관리는 다승왕 관리 화면의 '🏆 뚠뚠배 대회 관리'(t-admin)로만
+    return out;   // 12/16 김형준 "관리탭은 없어도 됨": 관리는 다승왕 관리 화면의 '🏆 뚱뚱배 대회 관리'(t-admin)로만
   }
   function curView() {
-    var ok = tabs().map(function (x) { return x[0]; }).concat(st.ref ? ['ref'] : [], isStaff() ? ['score'] : [], isAdmin() ? ['admin'] : [], cur() ? ['pred'] : []);
+    var ok = tabs().map(function (x) { return x[0]; }).concat(st.ref ? ['ref'] : [], isStaff() ? ['score'] : [], isAdmin() ? ['admin'] : [], cur() && predOn() ? ['pred'] : []);
     var v = st.view;
     if (!v || ok.indexOf(v) < 0) v = !cur() && isAdmin() ? 'admin' : 'home';
     return v;
@@ -238,13 +242,13 @@ var TApp = (function () {
     try { return views[name] ? views[name](ctx, st) : stub(name); }
     catch (e) { if (window.console) console.error(e); return '<section class="card empty"><b>화면을 그리다 오류가 났어요.</b><span class="small muted">' + ctx.esc(e.message) + '</span></section>'; }
   }
-  // 하단 탭 '뚠뚠배' 화면 전체
+  // 하단 탭 '뚱뚱배' 화면 전체
   function page() {
     if (canLoad()) load();
     var v = curView();
     if (v === 'ref') return call('ref');   // 심판 점수판은 화면 전체
     // 12/16 김형준 "예측 상자로 들어가면 예측 탭만": 탭줄 없이 예측만 + 돌아가기
-    if (v === 'pred') return '<div class="tq tq-pred"><button class="tq-back" data-act="t-go" data-v="home">‹ 뚠뚠배</button>' + call('pred') + '</div>';
+    if (v === 'pred') return '<div class="tq tq-pred"><button class="tq-back" data-act="t-go" data-v="home">‹ 뚱뚱배</button>' + call('pred') + '</div>';
     var t = cur(), esc = ctx.esc;
     // 12/1 김형준: 머리는 디자인 그림 그대로(연하게) — 제목·리본·깃발·전구가 그림 안에 있음. 대회 이름은 화면 읽기용으로만
     var head = t ? '<header class="tq-head art"><h1 class="tq-sr">' + esc(t.name) + '</h1><div class="tq-art" aria-hidden="true"></div>' +
@@ -288,7 +292,7 @@ var TApp = (function () {
     if (name === 't-reload') { load(); return true; }
     if (name === 't-pred') { ctx.ui.tab = 'ddb'; go('pred'); return true; }   // 12/16 앱 홈 예측 상자
     if (name === 't-pick') { st.tid = el.getAttribute('data-v'); st.live = {}; st.res = {}; st.away = {}; load(); return true; }
-    // 돼장 관리 화면 버튼: 공개된 대회가 없어 하단 탭에 뚠뚠배가 없을 때도 들어가는 길
+    // 돼장 관리 화면 버튼: 공개된 대회가 없어 하단 탭에 뚱뚱배가 없을 때도 들어가는 길
     if (name === 't-admin') { ctx.ui.tab = 'ddb'; go('admin'); return true; }
     if (name === 't-ref') { st.back = curView() === 'ref' ? st.back : curView(); st.ref = el.getAttribute('data-m'); go('ref'); return true; }
     if (name === 't-ref-close') { st.ref = null; go(st.back || 'home'); return true; }
@@ -304,7 +308,7 @@ var TApp = (function () {
     load: load, refreshLive: refreshLive, cur: cur, liveMap: liveMap, resMap: resMap, awayMap: awayMap, pick: pick,
     tablet: tablet, tabletLogin: tabletLogin, tabletCourt: tabletCourt, tabletOut: tabletOut,
     isAdmin: isAdmin, isStaff: isStaff, me: me, isEntrant: isEntrant, action: action, errText: errText, ERR: ERR,
-    predSubmit: predSubmit, predMineLoad: predMineLoad, navOn: navOn, page: page, homeCard: homeCard, go: go, standalone: standalone, standalonePage: standalonePage,
+    predSubmit: predSubmit, predMineLoad: predMineLoad, predOn: predOn, navOn: navOn, page: page, homeCard: homeCard, go: go, standalone: standalone, standalonePage: standalonePage,
     onAct: onAct, onInput: onInput, ctx: function () { return ctx; },
   };
 })();
