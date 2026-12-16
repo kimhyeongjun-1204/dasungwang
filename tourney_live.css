@@ -161,7 +161,7 @@ button.tl-row:hover { background: var(--surface-2); }
 .tl-bnext i { font-style: normal; opacity: .7; margin: 0 .3em; }
 
 /* 빔프로젝터 (#tv): 1920×1080 기준, 화면 크기에 맞게 vw. 스크롤 없이 한 화면 */
-.tlv { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; gap: 1vw; padding: 1vw 0; overflow: hidden; background: var(--tq-paper); color: var(--text); font-family: var(--font); }
+.tlv { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; gap: 1vw; padding: 2.5vw 0 1vw; overflow: hidden; background: var(--ye-sky); --ye-fh: 1.5vw; --ye-fw: 2vw; color: var(--text); font-family: var(--font); }
 .tlv-head { position: relative; flex: none; display: flex; align-items: center; gap: 1.25vw; height: 6.9vw; padding: 0.9vw 2.1vw 0; background: var(--tq-night); }
 .tlv-head .tq-lights { top: 0.2vw; height: 1vw; background-size: 2.6vw 1vw; }
 .tlv-title { margin: 0; font-family: var(--font-tq); font-weight: 400; font-size: 2.9vw; line-height: 1; color: var(--tq-gold); text-shadow: 0 0 0.9vw rgb(250 231 168 / .45); white-space: nowrap; }
@@ -317,3 +317,10 @@ button.tl-row:hover { background: var(--surface-2); }
 .tlv-pb.top { background: var(--gc, #4A3A46); border-color: var(--gc, #4A3A46); color: #fff; }
 .tlv-pr-row b { flex: none; }
 .tl-tn { white-space: nowrap; }
+
+/* 12/16 연말: 빔 바탕만 금빛 밤 + 맨 위 깃발 줄 + 반짝이(카드 뒤). 코트·순위 칸은 흰 카드 그대로 */
+.tlv > .ye-sparks { z-index: -1; }
+.tlv .ye-sparks i { --s: 1.4vw; }
+.tlv .ye-sparks i:nth-child(2n) { --s: 0.9vw; }
+.tlv .ye-flags { top: 0.5vw; }
+.tlv .ye-flags::after { top: -0.35vw; height: 1vw; background-size: calc(var(--w) * 2) 100%; background-image: radial-gradient(circle, #FFF1C2 0 0.22vw, rgb(255 210 120 / .55) 0.32vw, transparent 0.5vw); }

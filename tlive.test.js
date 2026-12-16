@@ -464,6 +464,8 @@ test('빔프로젝터: 코트 3칸(점수·다음 경기)과 시드별 순위, �
   assert.ok(/다음 · 2번째/.test(html), '1코트 다음 경기');
   assert.ok(/>21</.test(html) && />15</.test(html));
   assert.ok(!/data-act="t-l-/.test(html), '누르는 것 없음');
+  // 12/16 연말 테마: 배경(금빛 밤·보케) 위 맨 위 깃발 줄·반짝이, 코트·순위 칸은 흰 카드 그대로
+  assert.ok(/^<div class="tlv"><span class="ye-flags" aria-hidden="true"><\/span><span class="ye-sparks" aria-hidden="true">(<i><\/i>){6}<\/span>/.test(html), html.slice(0, 160));
 });
 test('12/8 빔: 코트 칸 팀 이름 앞에 지금 조 순위를 작게(끝난 리그 경기가 있을 때만)', () => {
   const c = open({ ui: { me: null } });

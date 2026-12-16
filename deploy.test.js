@@ -970,4 +970,14 @@ test('schema.sql 뚱뚱배: 표 3개 RLS, 익명은 읽기만(초안 숨김)·�
   for (const t of ['t_live', 'tournaments']) assert.ok(new RegExp("tablename = '" + t + "'[\\s\\S]*?add table public\\." + t).test(sql), t + ' Realtime 등록 없음');
 });
 
+test('12/16 연말 테마(돼장 "연말 반짝반짝 + 공지 느낌", 김형준 "직관성은 해치지 않게"): 장식은 누를 수 없고, 움직임 줄이기면 멈춤', () => {
+  const css = fs.readFileSync(path.join(__dirname, 'tourney.css'), 'utf8');
+  assert.ok(/--ye-sky:/.test(css), '공통 배경 토큰');
+  assert.ok(/\.ye-flags \{[^}]*pointer-events: none/.test(css) && /\.ye-sparks \{[^}]*pointer-events: none/.test(css), '장식은 누르는 데 방해 안 함');
+  assert.ok(/@media \(prefers-reduced-motion: reduce\) \{[^@]*\.ye-sparks i \{ animation: none/.test(css), '움직임 줄이기면 반짝임 멈춤');
+  const live = fs.readFileSync(path.join(__dirname, 'tourney_live.css'), 'utf8');
+  assert.ok(/\.tlv \{[^}]*background: var\(--ye-sky\)/.test(live), '빔 배경');
+  assert.ok(/\.tlv-court, \.tlv-st \{[^}]*background: #fff/.test(live), '코트·순위 칸은 흰 카드 그대로');
+});
+
 Promise.all(pending).then(() => console.log(`\n${passed} passed`));

@@ -226,7 +226,9 @@ test('12/1 김형준: 머리는 포스터 그림(연하게) + 대회 이름은 �
   let html = T.page();
   assert.ok(/<header class="tq-head art"/.test(html), '포스터 그림 머리');
   assert.ok(/<h1 class="tq-sr">송년 t1<\/h1>/.test(html), '대회 이름은 화면 읽기용으로 남김');
-  assert.ok(/class="tq-when">12\/18 · 풍덕초</.test(html), '날짜·장소');
+  // 12/16 돼장 "연말 반짝반짝 + 공지(포스터) 느낌": 날짜·장소 줄 → 포스터처럼 칠판(일시·장소), 그림 위 깃발·반짝이(장식만)
+  assert.ok(/<div class="tq-board" role="group" aria-label="일시와 장소"><p><b>일시<\/b><span>2026\.12\.18\(금\) 17:30<\/span><\/p><p><b>장소<\/b><span>풍덕초<\/span><\/p><\/div>/.test(html), '칠판: ' + String(html.match(/tq-board[^]{0,200}/)));
+  assert.ok(/<span class="ye-flags" aria-hidden="true"><\/span>/.test(html) && /<span class="ye-sparks" aria-hidden="true">(<i><\/i>){6}<\/span>/.test(html), '깃발·반짝이(화면 읽기엔 안 읽힘)');
   assert.ok(/class="tq-foot"/.test(html), '대회 홈 아래 돼지 그림');
   T.st.view = 'standings';
   assert.ok(!/class="tq-foot"/.test(T.page()), '순위·대진은 장식 없이');

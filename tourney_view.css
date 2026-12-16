@@ -198,7 +198,7 @@ button.tv-ct:hover { border-color: var(--tv-plum); }
 .tv-hc .ev-act b { color: var(--tq-plum); }
 
 /* 12/16 우승 예측 카드 */
-.tv-pred { gap: 10px; border-top: 4px solid var(--tq-gold, #E8B53A); }
+.tv-pred { position: relative; overflow: clip; gap: 10px; padding-top: 28px; --ye-string: var(--ye-gold); }   /* 12/16 연말: 맨 위 노란 줄 → 깃발 줄 */
 .tv-pred p { margin: 0; }
 .tv-pr-ok { font-weight: 700; color: var(--win-text); }
 .tv-pg { display: flex; flex-direction: column; gap: 6px; }
@@ -269,9 +269,10 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 .tv-hpred .tv-hpred-l, .tv-hpred .tv-hpred-l .muted { color: rgb(255 255 255 / .88); }
 .tv-hpred .tv-hpred-l b { color: #fff; }
 /* 12/16 앱 홈 예측 상자: 다승왕전 카드(빨강·파랑)와 구분되게 뚱뚱배 포스터 느낌(밤 보라·금빛 전구·금색 제목) */
-.ev-card.tv-hpred { position: relative; overflow: hidden; padding-top: 26px; border-top: 0;
-  background: radial-gradient(110% 80% at 50% 0%, #4A2A2E, var(--tq-night) 72%); box-shadow: 0 6px 18px rgb(43 26 30 / .25); }
-.tv-hpred .tq-lights { top: 6px; }
-.tv-hpred .tv-hpred-t { font-family: var(--font-tq); font-size: 20px; font-weight: 400; color: var(--tq-gold); text-shadow: 0 0 14px rgb(250 231 168 / .4); }
-.tv-hpred .ev-act b { color: var(--tq-plum); }
+/* 12/16 연말: 앱 홈 예측 상자 = 포스터 금빛 밤 + 깃발 줄 + 반짝이. 흰 '예측 보기' 줄은 그대로(누르는 곳이 바로 보이게) */
+.ev-card.tv-hpred { position: relative; overflow: hidden; padding-top: 28px; border-top: 0; background: var(--ye-sky); box-shadow: 0 6px 18px rgb(43 26 30 / .28); }
+.tv-hpred .tv-hpred-t { position: relative; font-family: var(--font-tq); font-size: 21px; font-weight: 400; color: var(--ye-cream); text-shadow: 0 0 12px rgb(255 214 130 / .55), 0 1px 0 rgb(120 70 20 / .6); }
+.tv-hpred .ev-act { position: relative; }
+.tv-hpred .ev-act b { color: var(--ye-wine); }
 .tq-pred .tq-back { display: block; margin: 0 auto 4px 0; text-align: left; }
+.tv-pred .ye-flags::after { display: none; }   /* 흰 카드 위에선 전구가 얼룩처럼 보여서 깃발만 */

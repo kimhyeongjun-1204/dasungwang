@@ -554,7 +554,7 @@ var TLive = (function () {
         }).join('') + '</tbody></table></div>';
     }).join('');
     // 12/16 김형준: 위 제목 줄(대회 이름·리본·실시간·날짜)은 지우고 나머지를 크게 — 이름은 화면 읽기용으로만
-    return '<div class="tlv"><h1 class="tq-sr">' + esc(t.name) + '</h1>' +
+    return '<div class="tlv">' + TApp.YE_DECO + '<h1 class="tq-sr">' + esc(t.name) + '</h1>' +
       '<section class="tlv-courts" style="grid-template-columns:repeat(' + Math.max(v.courts.length, 1) + ',minmax(0,1fr))">' + courts + '</section>' +
       '<div class="tlv-bot"><section class="tlv-sts" style="grid-template-columns:repeat(' + Math.max(v.groups.length, 1) + ',minmax(0,1fr))">' + sts + '</section>' + tvPred(ctx, st, s, pm) + '</div></div>';
   });
