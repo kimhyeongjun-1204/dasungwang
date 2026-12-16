@@ -81,7 +81,7 @@ function draw(view, o) {
   TA.st.list = [TOUR(o.setup || mkSetup(), o.date)]; TA.st.tid = 't1'; TA.st.live = o.live || {}; TA.st.away = {}; TA.st.err = ''; TA.st.ref = null;
   TA.st.view = view; TA.st.loading = false; TA.st.at = Date.parse('2026-12-18T09:21:00Z');
   TA.st.pred = o.pred === undefined ? null : o.pred; TA.st.predMine = o.predMine || null; TA.st.busy = {};
-  if (V._state) V._state.pk = o.pk || null;
+  if (V._state) { V._state.pk = o.pk || null; V._state.pedit = !!o.pedit; }
   if (o.g !== undefined && V._state) V._state.g = o.g;
   return { html: view === 'homeCard' ? TA.homeCard() : TA.page(), c };
 }
@@ -498,9 +498,9 @@ test('t-v-pk로 고르면 눌림 표시, 다 고르면 "예측 내기" → TApp.
   try { TA.onAct('t-v-psub', el(), {}); } finally { TA.predSubmit = orig; }
   assert.deepStrictEqual(got, { 1: '1t3', 2: '2t1', 3: '3t3' });
 });
-test('홈 마감 전, 이미 냈으면 낸 팀이 눌려 있고 "냈어요", 바꾸지 않았으면 버튼은 "바꾸기"로 못 누름', () => {
+test('홈 마감 전, 이미 냈고 "바꾸기"를 눌렀으면 낸 팀이 눌려 있고 "냈어요", 바꾸지 않았으면 버튼은 "바꾸기"로 못 누름', () => {
   const mine = { 1: '1t1', 2: '2t2', 3: '3t1' };
-  const { html } = draw('home', { live: {}, ui: { me: 'p99' }, pred: OPEN(1), predMine: mine });
+  const { html } = draw('home', { live: {}, ui: { me: 'p99' }, pred: OPEN(1), predMine: mine, pedit: true });
   assert.ok(/data-g="2" data-t="2t2" aria-pressed="true"/.test(html));
   assert.ok(/냈어요/.test(html));
   assert.ok(/data-act="t-v-psub"[^>]*disabled[^>]*>바꾸기/.test(html), String(html.match(/<button[^>]*t-v-psub[^<]*/)));
@@ -565,6 +565,33 @@ test('디자인 검토(12/16): 조 경기가 하나도 안 끝났으면 내 팀 
 test('디자인 검토(12/16): 조 표시에 얼굴이 있으면 색 점은 안 붙음(hf)', () => {
   const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p01' } });
   assert.ok(/<span class="tv-sd hf" style="--g:var\(--tq-g1\)"><i class="face face-lb tv-sdf"/.test(html));
+});
+
+test('12/16 예측 낸 뒤엔 접기: 팀 버튼 없이 "냈어요 ✓" + 조마다 얼굴·고른 팀 요약 + [바꾸기](t-v-pedit)', () => {
+  const mine = { 1: '1t1', 2: '2t2', 3: '3t1' };
+  const { html } = draw('home', { live: {}, ui: { me: 'p99' }, pred: OPEN(1), predMine: mine });
+  const card = (html.match(/tv-pred[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(!/data-act="t-v-pk"/.test(card) && !/data-act="t-v-psub"/.test(card), '접힘: ' + card);
+  assert.ok(/냈어요/.test(card));
+  const sum = [...card.matchAll(/<div class="tv-ps" style="--g:([^"]+)"><i class="face face-(\w+)"[^>]*><\/i><b>([^<]*(?:<u[^>]*>[^<]*<\/u>[^<]*)*)<\/b><\/div>/g)].map(x => x[2] + ':' + x[3].replace(/<[^>]+>/g, ''));
+  assert.deepStrictEqual(sum, ['lb:김하나·이두리', 'bf:서열하나·문열둘', 'ck:남십오·신십육']);
+  assert.ok(/<button type="button" class="btn sm tv-pedit" data-act="t-v-pedit">바꾸기<\/button>/.test(card));
+});
+test('t-v-pedit 누르면 펼쳐서 다시 고르기, "취소"(t-v-pedit-no)는 접고 고른 것 버림, 내면 다시 접힘', () => {
+  const mine = { 1: '1t1', 2: '2t2', 3: '3t1' };
+  draw('home', { live: {}, ui: { me: 'p99' }, pred: OPEN(1), predMine: mine });
+  const el = (g, t) => ({ getAttribute: k => ({ 'data-g': g, 'data-t': t })[k] || null });
+  TA.onAct('t-v-pedit', el(), { render() { } });
+  assert.strictEqual(V._state.pedit, true);
+  let html = TA.page();
+  assert.ok(/data-act="t-v-pk"/.test(html) && /data-act="t-v-pedit-no"/.test(html), '펼침 + 취소');
+  TA.onAct('t-v-pk', el('1', '1t2'), { render() { } });
+  TA.onAct('t-v-pedit-no', el(), { render() { } });
+  assert.strictEqual(V._state.pedit, false); assert.strictEqual(V._state.pk, null, '고른 것 버림');
+  TA.onAct('t-v-pedit', el(), { render() { } }); TA.onAct('t-v-pk', el('1', '1t2'), { render() { } });
+  const orig = TA.predSubmit; TA.predSubmit = () => ({ then(ok) { ok(); return this; } });   // 바로 성공(동기)
+  try { TA.onAct('t-v-psub', el(), {}); } finally { TA.predSubmit = orig; }
+  assert.strictEqual(V._state.pedit, false, '내면 접힘');
 });
 
 console.log(`\n${passed} passed`);

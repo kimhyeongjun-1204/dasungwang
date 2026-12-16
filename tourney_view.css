@@ -227,3 +227,11 @@ button.tv-ct:hover { border-color: var(--tv-plum); }
 u.tv-meu { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: currentColor; }
 .tv-sd.hf::before { display: none; }   /* 12/16: 얼굴이 있으면 색 점 빼기 */
 .tv-psub:not([disabled]) { background: var(--tq-plum); border-color: var(--tq-plum); color: #fff; }   /* 12/16 디자인 검토: 누를 수 있을 땐 채운 주 버튼 */
+/* 12/16 예측 낸 뒤 요약(접힘) */
+.tv-ps { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line, #EEE6EA); }
+.tv-ps .face { width: 24px; height: 24px; }
+.tv-ps b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-ps-g { font-size: 12px; font-weight: 700; color: var(--g, var(--text-2)); }
+.tv-pedit { align-self: flex-end; min-height: 44px; }
+.tv-pbtns { display: flex; gap: 8px; }
+.tv-pbtns .tv-psub { flex: 1; }

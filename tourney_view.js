@@ -264,6 +264,15 @@ var TView = (function () {
     }
     var mt = ctx.member && ctx.member(), logged = !!(mt && mt.ok && mt.token);
     if (!logged) return '<section class="card tv-pred">' + head + '<p class="small muted">조마다 우승할 팀을 하나씩 골라요. 다 맞히면 상품! 로그인하면 예측할 수 있어요. (첫 경기 시작 전까지)</p></section>';
+    // 12/16 김형준 "엉"(낸 뒤엔 접기): 냈고 '바꾸기'를 안 눌렀으면 요약만 — 19팀 버튼이 홈을 길게 만들어서
+    if (mine && !S.pedit) {
+      return '<section class="card tv-pred">' + head + '<p class="tv-pr-ok">냈어요 ✓ <small class="muted">첫 경기 시작 전까지 바꿀 수 있어요</small></p>' +
+        gs.map(function (g) {
+          var gg = groupById(s, g), ch = gFace(ctx, gg);
+          return '<div class="tv-ps" style="--g:' + gColor(s, g) + '">' + (ch ? '<i class="face face-' + ch + '" role="img" aria-label="' + esc(gn(gg)) + '"></i>' : '<span class="tv-ps-g">' + gName(g) + '</span>') + '<b>' + tnH(s, mine[g], pm) + '</b></div>';
+        }).join('') +
+        '<button type="button" class="btn sm tv-pedit" data-act="t-v-pedit">바꾸기</button></section>';
+    }
     var pk = S.pk || (mine ? Object.assign({}, mine) : {});
     var full = gs.every(function (g) { return pk[g]; }), same = mine && gs.every(function (g) { return pk[g] === mine[g]; });
     var counts = b.counts || {};
@@ -278,7 +287,8 @@ var TView = (function () {
         }).join('') + '</div></div>';
       }).join('');
     var dis = !full || same || (st.busy && st.busy.pred);
-    return out + '<button type="button" class="btn tv-psub" data-act="t-v-psub"' + (dis ? ' disabled' : '') + '>' + (mine ? '바꾸기' : '예측 내기') + '</button></section>';
+    return out + '<div class="tv-pbtns">' + (mine ? '<button type="button" class="btn tv-pedit-no" data-act="t-v-pedit-no">취소</button>' : '') +
+      '<button type="button" class="btn tv-psub" data-act="t-v-psub"' + (dis ? ' disabled' : '') + '>' + (mine ? '바꾸기' : '예측 내기') + '</button></div></section>';
   }
   function teamsIn(s, gid) { return (s.teams || []).filter(function (t) { return t.group === gid; }); }
   function viewHome(ctx, st) {
@@ -507,9 +517,11 @@ var TView = (function () {
       var st = TApp.st; S.pk = S.pk || (st.predMine ? Object.assign({}, st.predMine) : {});
       S.pk[el.getAttribute('data-g')] = el.getAttribute('data-t'); if (ctx && ctx.render) ctx.render();
     });
+    TApp.act('t-v-pedit', function (el, ev, ctx) { S.pedit = true; S.pk = null; if (ctx && ctx.render) ctx.render(); });
+    TApp.act('t-v-pedit-no', function (el, ev, ctx) { S.pedit = false; S.pk = null; if (ctx && ctx.render) ctx.render(); });
     TApp.act('t-v-psub', function () {
       var pk = S.pk || TApp.st.predMine; if (!pk) return;
-      TApp.predSubmit(Object.assign({}, pk)).then(function () { S.pk = null; }, function () { });
+      TApp.predSubmit(Object.assign({}, pk)).then(function () { S.pk = null; S.pedit = false; }, function () { });
     });
   }
 
