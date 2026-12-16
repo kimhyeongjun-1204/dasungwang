@@ -754,4 +754,45 @@ test('refreshStarts: 핸디를 바꾸면 아직 안 한 리그 경기만 시작 
   assert.notStrictEqual(n, s, '새 객체');
 });
 
+// ===== 12/16 한 조가 코트 두 개(돼장: 2시드 3·4코트) =====
+console.log('gCourts · 두 코트 조');
+function twoCourt() {
+  const s = mkSetup([{ id: 'w', n: 8 }, { id: 'o', n: 3 }]);
+  s.groups[0].court = 3; s.groups[0].courts = [3, 4]; s.groups[1].court = 1;
+  s.matches = T.groupMatches(s);
+  return s;
+}
+test('gCourts: courts가 있으면 그 목록, 없으면 [court]', () => {
+  assert.deepStrictEqual(need('gCourts')({ court: 3, courts: [3, 4] }), [3, 4]);
+  assert.deepStrictEqual(T.gCourts({ court: 2 }), [2]);
+  assert.deepStrictEqual(T.gCourts({ court: 2, courts: [] }), [2]);
+});
+test('groupMatches: 두 코트 조는 경기마다 코트(3·4)를 나눠 줌 — 같은 순서 칸에 같은 팀이 두 코트에 동시에 안 섬, 한 코트 조는 court 없음', () => {
+  const s = twoCourt(), w = s.matches.filter(m => m.group === 'w');
+  assert.strictEqual(w.length, 28);
+  assert.ok(w.every(m => m.court === 3 || m.court === 4), '모두 3 또는 4');
+  const n3 = w.filter(m => m.court === 3).length;
+  assert.ok(n3 >= 13 && n3 <= 15, '반씩: 3코트 ' + n3);
+  const q3 = T.courtQueue(s, 3), q4 = T.courtQueue(s, 4);
+  for (let i = 0; i < Math.min(q3.length, q4.length); i++) {
+    const a = [q3[i].a, q3[i].b], b = [q4[i].a, q4[i].b];
+    assert.ok(!a.some(t => b.includes(t)), i + '번째 칸 두 코트에 같은 팀');
+  }
+  assert.ok(s.matches.filter(m => m.group === 'o').every(m => m.court == null));
+});
+test('courtQueue: 두 코트 조는 자기 코트 경기만, 코트가 안 정해진 경기(나중 플레이오프)는 첫 코트로', () => {
+  const s = twoCourt();
+  assert.ok(T.courtQueue(s, 3).every(m => m.court === 3) && T.courtQueue(s, 4).every(m => m.court === 4));
+  s.matches.push({ id: 'w-sf1', group: 'w', stage: 'sf1', no: 99, a: 'wt0', b: 'wt1', start_a: 0, start_b: 0, target: 21 });
+  assert.ok(T.courtQueue(s, 3).some(m => m.id === 'w-sf1') && !T.courtQueue(s, 4).some(m => m.id === 'w-sf1'));
+  assert.strictEqual(T.courtQueue(s, 1).length, 3);
+});
+test('myNext: 두 코트 조 경기는 그 경기 코트 기준으로 몇 경기 뒤', () => {
+  const s = twoCourt(), q4 = T.courtQueue(s, 4);
+  const tid = q4[1].a;
+  const first = s.matches.filter(m => m.a === tid || m.b === tid);
+  const r = T.myNext(s, {}, tid, 0);
+  assert.strictEqual(r.court, r.m.court);
+});
+
 console.log('\n' + passed + ' passed');

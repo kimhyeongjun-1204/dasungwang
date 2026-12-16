@@ -81,7 +81,8 @@ test('tourId·newTour: 기본값 송년 뚠뚠배 · 2026-12-18 · 풍덕초 · 
   assert.deepStrictEqual(Object.keys(t.setup).sort(), ['entrants', 'groups', 'matches', 'teams']);
   // 12/14 밴드 공지 + 카톡: 1시드 2바퀴 21점 2코트 / 2시드 1바퀴 21점 3코트(남복·여복·혼복 핸디) / 3시드 1바퀴 25점 1코트
   assert.deepStrictEqual(t.setup.groups.map(g => [g.name, g.format, g.target, g.court]), [['1시드', 'league2', 21, 2], ['2시드', 'league', 21, 3], ['3시드', 'league', 25, 1]]);
-  assert.deepStrictEqual(t.setup.groups[1].kindH, { MW: 5, MX: 3, XW: 3 });
+  assert.deepStrictEqual(t.setup.groups[1].kindH, { MW: 0, MX: 0, XW: 3 }, '12/16 돼장: 박복균·황용담(남복) 핸디 삭제');
+  assert.deepStrictEqual(t.setup.groups[1].courts, [3, 4], '12/16 돼장: 2시드 3·4코트');
   assert.deepStrictEqual(t.setup.groups.map(g => g.id), ['1', '2', '3']);
 });
 test('cleanRoster: 밴드 목록 머리표(-, •, ·, 이모지 번호) 떼기, 이름(급수)는 그대로', () => {
@@ -477,16 +478,7 @@ test('조 화면: 플레이오프 핸디 칸은 플레이오프 방식일 때만
   assert.ok(/id="ta-gname-1"/.test(html), '조 단계 열림');
   assert.ok(!/id="ta-hcap-/.test(html), '리그만이라 플레이오프 핸디 칸 없음');
   assert.ok(/data-act="t-a-g" data-g="1" data-k="format" data-v="league2" aria-pressed="true"/.test(html), '1시드 리그 2바퀴');
-  assert.ok(/id="ta-kh-2-MW"[^>]*value="5"/.test(html), '2시드 종류 핸디 칸');
-  act('t-a-g', { 'data-g': '1', 'data-k': 'format', 'data-v': 'league_po' });
-  html = TA.render(c, T.st);
-  assert.ok(/id="ta-hcap-1"[^>]*value="3"/.test(html), '4강으로 바꾸면 핸디 칸(+3)');
-});
-test(html), '조 단계 열림');
-  assert.ok(!/id="ta-hcap-1"/.test(html), '캐비어(리그 2바퀴)엔 핸디 칸 없음');
-  assert.ok(/data-act="t-a-g" data-g="1" data-k="format" data-v="league2" aria-pressed="true"/.test(html), '캐비어 리그 2바퀴 선택');
-  assert.ok(/id="ta-hcap-2"[^>]*value="3"/.test(html), '소갈비 계단식 → 핸디 3');
-  assert.ok(!/id="ta-hcap-5"/.test(html), '스페셜엔 핸디 칸 없음');
+  assert.ok(/id="ta-kh-2-XW"[^>]*value="3"/.test(html), '2시드 종류 핸디 칸');
   act('t-a-g', { 'data-g': '1', 'data-k': 'format', 'data-v': 'league_po' });
   html = TA.render(c, T.st);
   assert.ok(/id="ta-hcap-1"[^>]*value="3"/.test(html), '4강으로 바꾸면 핸디 칸(+3)');
@@ -803,6 +795,36 @@ test('화면: 페어 단계 팀마다 종류·핸디 칸, 조 단계 종류 핸�
   T.onInput({ target: { id: 'ta-kh-1-XW', value: '4' } });
   assert.strictEqual(A.t.setup.groups[0].kindH.XW, 4);
   assert.strictEqual(A.dirty, true);
+});
+
+console.log('12/16 두 코트 조');
+test('setGroup court2: 같이 쓰는 코트를 켜고 끔(기본 코트는 늘 첫째), 기본 코트를 바꾸면 목록에서 정리', () => {
+  let s = SETUP(); s.groups[0].court = 3;
+  s = TA.setGroup(s, '1', 'court2', '4');
+  assert.deepStrictEqual(s.groups[0].courts, [3, 4]);
+  s = TA.setGroup(s, '1', 'court2', '4');
+  assert.strictEqual(s.groups[0].courts, undefined, '하나만 남으면 courts 지움');
+  s = TA.setGroup(TA.setGroup(s, '1', 'court2', '4'), '1', 'court', '4');
+  assert.strictEqual(s.groups[0].courts, undefined, '기본 코트를 4로 → 4만');
+  assert.strictEqual(TA.setGroup(s, '1', 'court2', '4').groups[0].courts, undefined, '기본 코트는 못 끔');
+  s = TA.setGroup(s, '1', 'court2', '1');
+  assert.deepStrictEqual(TA.setGroup(s, '1', 'court2', '4').groups[0].courts, [4, 1], '[4,1]에서 기본 코트 4를 눌러도 그대로');
+});
+test('matchesStale: 두 코트로 바꾸고 대진을 다시 안 만들었으면 다시 만들라고 함', () => {
+  let s = TA.buildBracket(SETUP(), {}).setup;
+  assert.strictEqual(TA.matchesStale(s), false);
+  s = TA.setGroup(s, '1', 'court2', String(s.groups[0].court === 1 ? 2 : 1));
+  assert.strictEqual(TA.matchesStale(s), true, '코트가 안 정해진 경기');
+  s = TA.buildBracket(s, {}).setup;
+  assert.strictEqual(TA.matchesStale(s), false);
+});
+test('화면: 조 단계 "같이 쓰는 코트" 버튼(2시드 3·4코트), 기본 코트는 못 끔', () => {
+  const c = fakeCtx(); resetT(); T.init(c); TA._reset(); act('t-a-new');
+  const A = TA._A(); A.done = { 1: true, 2: true }; A.t.setup.entrants = SETUP().entrants;
+  let html = TA.render(c, T.st);
+  const hit = html.match(/data-g="2" data-k="court2"[^>]*>/g) || [];
+  assert.ok(/data-act="t-a-g" data-g="2" data-k="court2" data-v="4" aria-pressed="true"/.test(html), '2시드 4코트 켜짐: ' + hit.join(' | '));
+  assert.ok(/data-act="t-a-g" data-g="2" data-k="court2" data-v="3"[^>]*disabled/.test(html), '기본 코트 버튼은 못 끔');
 });
 
 Promise.all(pending).then(() => { console.log(`\n${passed} passed`); process.exit(); });

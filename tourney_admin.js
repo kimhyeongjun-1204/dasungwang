@@ -24,12 +24,14 @@ var TAdmin = (function () {
     // 12/2 김형준: '시드'라는 말 없이 급수 이름만 (5번째부터는 'N조')
     return { id: String(i + 1), name: DEF_NAMES[i] || (i + 1) + '조', format: 'league', target: 21, poTarget: 21, handicap: 0, court: courts[Math.min(i, courts.length - 1)] };
   }
-  // 12/14 돼장 대진(밴드 공지 + 카톡): 1시드 2바퀴 21점 2코트 / 2시드 1바퀴 21점 3코트(남복·여복·혼복 핸디) / 3시드 1바퀴 25점 1코트, 코트 고정, 스페셜·플옵 없음
-  var DEF_1218 = [['1시드', 'league2', 21, 2, null], ['2시드', 'league', 21, 3, { MW: 5, MX: 3, XW: 3 }], ['3시드', 'league', 25, 1, null]];
+  // 12/14 돼장 대진(밴드 공지 + 카톡): 1시드 2바퀴 21점 2코트 / 2시드 1바퀴 21점 / 3시드 1바퀴 25점 1코트, 코트 고정, 스페셜·플옵 없음
+  // 12/16 돼장 카톡: 박복균·황용담(남복) 핸디 삭제 → 혼복 vs 여복 3만 남음, 2시드는 3·4코트 같이 씀
+  var DEF_1218 = [['1시드', 'league2', 21, 2, null], ['2시드', 'league', 21, [3, 4], { MW: 0, MX: 0, XW: 3 }], ['3시드', 'league', 25, 1, null]];
   function newTour() {
     var courts = [1, 2, 3, 4], groups = DEF_1218.map(function (d, i) {
-      var g = { id: String(i + 1), name: d[0], format: d[1], target: d[2], poTarget: 21, handicap: 0, court: d[3] };
-      if (d[4]) g.kindH = d[4];
+      var cs = [].concat(d[3]), g = { id: String(i + 1), name: d[0], format: d[1], target: d[2], poTarget: 21, handicap: 0, court: cs[0] };
+      if (cs.length > 1) g.courts = cs;
+      if (d[4]) g.kindH = Object.assign({}, d[4]);
       return g;
     });
     return { id: tourId('2026-12-18'), name: '송년 뚠뚠배', date: '2026-12-18', venue: '풍덕초', courts: courts, status: 'draft', rev: 0,
@@ -88,7 +90,15 @@ var TAdmin = (function () {
     else if (key === 'target') { if (num === 21 || num === 25) g.target = num; }
     else if (key === 'poTarget') { if (num === 15 || num === 21) g.poTarget = num; }
     else if (key === 'handicap') { if (num >= 0 && num <= 10) g.handicap = num; }
-    else if (key === 'court') { if (num > 0) g.court = num; }
+    else if (key === 'court') { if (num > 0) { g.court = num; delete g.courts; } }   // 기본 코트를 바꾸면 그 코트 하나부터 다시
+    else if (key === 'court2') {   // 12/16 같이 쓰는 코트(돼장 "2시드가 3·4코트"). 기본 코트는 늘 첫째, 못 끔
+      if (num > 0 && num !== +g.court) {
+        var cs = (g.courts || [g.court]).slice(), i = cs.indexOf(num);
+        if (i >= 0) cs.splice(i, 1); else cs.push(num);
+        cs = [cs[0]].concat(cs.slice(1).sort(function (x, y) { return x - y; }));
+        if (cs.length > 1) g.courts = cs; else delete g.courts;
+      }
+    }
     else if (/^kh_(MW|MX|XW)$/.test(key)) { if (num >= 0 && num <= 15) { g.kindH = Object.assign({}, g.kindH || {}); g.kindH[key.slice(3)] = num; return TN().refreshStarts(n, arguments[4] || liveFor()); } }
     return n;
   }
@@ -189,6 +199,8 @@ var TAdmin = (function () {
       else pairs = TN().roundRobin(ids, g.format === 'league2' ? 2 : 1);
       pairs.forEach(function (p) { var k = key(p[0], p[1]); want[k] = (want[k] || 0) + 1; });
       var mine = league.filter(function (m) { return m.group === g.id; });
+      var gcs = TN().gCourts(g);   // 두 코트 조인데 코트가 안 정해졌거나 목록 밖 코트면 다시 만들어야 함
+      if (g.format !== 'special' && mine.some(function (m) { return gcs.length > 1 ? gcs.indexOf(+m.court) < 0 : m.court != null; })) return true;
       if (mine.some(function (m) { return (m.target || 21) !== (g.target || 21); })) return true;
       mine.forEach(function (m) { var k = key(m.a, m.b); got[k] = (got[k] || 0) + 1; });
       return JSON.stringify(Object.keys(want).sort().map(function (k) { return k + want[k]; })) !== JSON.stringify(Object.keys(got).sort().map(function (k) { return k + got[k]; }));
@@ -414,6 +426,8 @@ var TAdmin = (function () {
         '<div class="f"><span>방식</span>' + seg(FORMATS, g.format, a + ' data-k="format"', L) + '</div>' +
         '<div class="ta-2"><div class="f"><span>목표 점수</span>' + seg([[21, '21점'], [25, '25점']], g.target, a + ' data-k="target"', L) + '</div>' +
         '<div class="f"><span>기본 코트</span>' + seg(A.t.courts.map(function (c) { return [c, c + '코트']; }), g.court, a + ' data-k="court"') + '</div></div>' +
+        (A.t.courts.length > 1 && g.format !== 'special' ? '<div class="f"><span>같이 쓰는 코트 <small class="muted">(경기가 많으면 코트를 더 켜요. 대진을 다시 만들면 코트마다 나눠요)</small></span><div class="ta-seg" role="group">' +
+          A.t.courts.map(function (c) { var cs = TN().gCourts(g), main = c === +g.court; return '<button type="button" data-act="t-a-g" ' + a + ' data-k="court2" data-v="' + c + '" aria-pressed="' + (cs.indexOf(c) >= 0) + '"' + (main ? ' disabled title="기본 코트"' : '') + '>' + c + '코트</button>'; }).join('') + '</div></div>' : '') +
         (isPoF(g.format) ? '<div class="ta-2"><div class="f"><span>플레이오프 목표</span>' + seg([[21, '21점'], [15, '15점']], g.poTarget || 21, a + ' data-k="poTarget"') + '</div>' +
           '<label class="f">핸디(위 순위 팀 시작 점수)<input type="number" id="ta-hcap-' + esc(g.id) + '" value="' + (g.handicap == null ? 0 : g.handicap) + '" min="0" max="10" inputmode="numeric"></label></div>' : '') +
         (g.format !== 'special' ? '<div class="f ta-kh"><span>팀 종류 핸디 <small class="muted">(받는 팀 시작 점수, 페어 단계에서 팀마다 남복·여복·혼복을 고르면 적용)</small></span><div class="ta-3">' +
@@ -471,7 +485,7 @@ var TAdmin = (function () {
       var ms = s.matches.filter(function (m) { return m.group === g.id; }).sort(function (x, y) { return (x.no || 0) - (y.no || 0); });
       var tm = {}; s.teams.forEach(function (t) { tm[t.id] = t; });
       var open = A.showM[g.id];
-      return '<div class="ta-mg" style="--gc: var(--tq-g' + (i + 1) + ')"><button type="button" class="ta-mg-h" data-act="t-a-showm" data-v="' + esc(g.id) + '" aria-expanded="' + !!open + '"><b>' + esc(g.name) + '</b><span class="small muted"><span class="num">' + ms.length + '</span>경기 · ' + g.court + '코트</span><span class="ta-more">' + (open ? '접기' : '보기') + '</span></button>' +
+      return '<div class="ta-mg" style="--gc: var(--tq-g' + (i + 1) + ')"><button type="button" class="ta-mg-h" data-act="t-a-showm" data-v="' + esc(g.id) + '" aria-expanded="' + !!open + '"><b>' + esc(g.name) + '</b><span class="small muted"><span class="num">' + ms.length + '</span>경기 · ' + TN().gCourts(g).join('·') + '코트</span><span class="ta-more">' + (open ? '접기' : '보기') + '</span></button>' +
         (open ? '<ol class="ta-ms">' + ms.map(function (m) {
           return '<li><span class="ta-mno num">' + esc(poName(m)) + '</span><span>' + esc(teamName(tm[m.a], s, pm)) + ' <i class="ta-vs">vs</i> ' + esc(teamName(tm[m.b], s, pm)) +
             (m.start_a || m.start_b ? ' <small class="ta-st num">' + (m.start_a || 0) + ':' + (m.start_b || 0) + ' 시작</small>' : '') + '</span></li>';
@@ -684,7 +698,10 @@ var TAdmin = (function () {
       var n = +v, cs = A.t.courts.slice(), i = cs.indexOf(n);
       if (i >= 0) { if (cs.length === 1) { ctx.toast('코트는 하나 이상이어야 해요.'); return; } cs.splice(i, 1); } else cs.push(n);
       A.t.courts = cs.sort(function (a, b) { return a - b; });
-      A.t.setup.groups.forEach(function (g) { if (A.t.courts.indexOf(g.court) < 0) g.court = A.t.courts[0]; });
+      A.t.setup.groups.forEach(function (g) {
+        if (g.courts) { g.courts = g.courts.filter(function (c) { return A.t.courts.indexOf(c) >= 0; }); if (g.courts.length < 2) delete g.courts; }
+        if (A.t.courts.indexOf(g.court) < 0) g.court = g.courts ? g.courts[0] : A.t.courts[0];
+      });
       changed(ctx);
     });
     on('t-a-roster', function (el, v, ctx) {

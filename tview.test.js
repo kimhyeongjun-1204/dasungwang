@@ -332,6 +332,10 @@ test('bracket: 시드 칩(t-v-g), 팀 목록, 리그 표, 경기 목록. 고른 
   assert.ok(html.includes('리그 2바퀴'));
   assert.ok(!html.includes('플레이오프'), 'league2는 플레이오프 칸 없음');
 });
+test('bracket: 두 코트 조는 머리에 "3·4코트"(12/16)', () => {
+  const { html } = draw('bracket', { live: LIVE_MID, ui: { me: 'p99' }, g: '2', setup: (() => { const s = mkSetup(); s.groups[1].court = 3; s.groups[1].courts = [3, 4]; return s; })() });
+  assert.ok(html.includes('3·4코트'), '머리 코트');
+});
 test('bracket: 처음엔 내 시드', () => {
   const { html } = draw('bracket', { ui: { me: 'p15' }, g: null });
   assert.ok(/data-v="3" aria-pressed="true"/.test(html));

@@ -80,7 +80,7 @@ var TLive = (function () {
   // 이 경기에 나오는 팀·지금 다른 코트에서 뛰는 팀은 건너뜀. 그 코트에 후보가 없으면 null
   function refTeam(setup, live, m, court) {
     if (!m) return null;
-    if (court == null) court = homeCourt(setup, m.group);
+    if (court == null) court = m.court != null ? +m.court : homeCourt(setup, m.group);   // 두 코트 조는 경기에 정해진 코트
     if (court == null) return null;
     var playing = {};
     (setup.matches || []).forEach(function (x) { var L = live[x.id]; if (L && L.status === 'playing') { playing[x.a] = 1; playing[x.b] = 1; } });
@@ -243,7 +243,7 @@ var TLive = (function () {
           var why = blk ? '<span class="tl-why"><b class="tl-blk">지금 못 함</b> ' + esc(whyLines(nn, s, pm).join(' · ')) + '</span>' : '';
           return '<div class="tl-row' + (i === 0 ? ' nx' : '') + (blk ? ' blocked' : '') + '" style="' + gVar(s, m.group) + '">' + dot(s, m.group) + (gFace(ctx, s, m.group, true) || '') +
             '<span class="tl-no num">' + (i === 0 ? '다음' : (i + 1) + '') + '</span><span class="tl-t"><small class="muted">' + esc(gLabel(s, m.group)) + ' ' + stageLabel(m) + '</small> ' + vs(ctx, s, m) + why + '</span></div>';
-        }).join('') : '<p class="small muted">이 코트에 남은 경기가 없어요.' + (s.groups.some(function (g) { return +g.court === +no && TT().PO_FORMATS[g.format]; }) ? ' 리그가 끝났으면 관리에서 플레이오프를 추가해 주세요.' : '') + '</p>') + '</section>';
+        }).join('') : '<p class="small muted">이 코트에 남은 경기가 없어요.' + (s.groups.some(function (g) { return TT().gCourts(g).indexOf(+no) >= 0 && TT().PO_FORMATS[g.format]; }) ? ' 리그가 끝났으면 관리에서 플레이오프를 추가해 주세요.' : '') + '</p>') + '</section>';
     }).join('');
     // 완료 (접힘)
     var doneS = done.slice().sort(function (x, y) { return ((st.live[y.id] || {}).finished_at || 0) - ((st.live[x.id] || {}).finished_at || 0); });
@@ -610,7 +610,7 @@ var TLive = (function () {
       var w = LL.score_a > LL.score_b ? 'a' : 'b';
       out += '<p class="tl-tlast">방금 끝남 · <b>' + esc(teamName(s, pm, last[w], ' · ')) + '</b> 승리 <b class="num">' + LL.score_a + ' : ' + LL.score_b + '</b></p>';
     }
-    var poHere = (s.groups || []).some(function (g) { return +g.court === +tb.court && TT().PO_FORMATS[g.format]; });
+    var poHere = (s.groups || []).some(function (g) { return TT().gCourts(g).indexOf(+tb.court) >= 0 && TT().PO_FORMATS[g.format]; });
     if (!n) return out + '<section class="tl-tnext none"><b>다음 경기 없음</b><p>이 코트 순서에 남은 경기가 없어요.' + (poHere ? ' 플레이오프는 돼장이 추가하면 떠요' : '') + '</p></section>' + pullBox(ctx, s, st, tb.court, 't-l-tstart') + '</div>';
     var nm = n.m;
     return out + '<section class="tl-tnext" style="' + gVar(s, nm.group) + '"><p class="tl-tn-h">다음 경기' + (n.reserved ? ' <span class="chip tl-nx resv">도우미 예약</span>' : '') + '</p>' +
