@@ -549,8 +549,28 @@ var TLive = (function () {
     return '<div class="tlv"><header class="tlv-head"><span class="tq-lights" aria-hidden="true"></span><h1 class="tlv-title">' + esc(t.name) + '</h1><span class="tlv-ribbon">' + esc(TApp.LABEL) + '</span>' +
       '<div class="tlv-meta"><span class="tlv-live"><i></i>실시간</span><span>' + esc(ctx.md(t.date)) + (t.venue ? ' · ' + esc(t.venue) : '') + '</span></div></header>' +
       '<section class="tlv-courts" style="grid-template-columns:repeat(' + Math.max(v.courts.length, 1) + ',minmax(0,1fr))">' + courts + '</section>' +
-      '<section class="tlv-sts" style="grid-template-columns:repeat(' + Math.max(v.groups.length, 1) + ',minmax(0,1fr))">' + sts + '</section></div>';
+      '<div class="tlv-bot"><section class="tlv-sts" style="grid-template-columns:repeat(' + Math.max(v.groups.length, 1) + ',minmax(0,1fr))">' + sts + '</section>' + tvPred(ctx, st, s, pm) + '</div></div>';
   });
+  // 12/16 우승 예측(김형준 12/14 "빔프 오른쪽에 예측 성공 유력 1. 박** 2. 김** … 어느 정도 경기가 진행된 이후에")
+  // 마감 전: 참여 인원 / 마감 뒤 리그 절반 전: 안내만 / 절반 넘으면: 전부 맞힐 확률 높은 5명(이름 가림) + 아직 가능한 사람 수 / 리그 끝: 다 맞힌 사람 이름
+  function tvPred(ctx, st, s, pm) {
+    var b = st.pred; if (!b) return '';
+    var esc = ctx.esc, head = '<h2>우승 예측</h2><span class="tlv-pr-n">' + b.n + '명 참여</span>';
+    if (!b.closed) return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-msg">조마다 우승 팀을 골라요<br>첫 경기 시작에 마감</p></aside>';
+    var pr = TT().leagueDone(s, st.live), list = b.list || [];
+    if (!pr.total || pr.done * 2 < pr.total) return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-msg">리그가 절반이 끝나면<br>예측 성공 유력 후보를 보여 줘요</p><p class="tlv-pr-sub num">' + pr.done + '/' + pr.total + ' 경기 끝</p></aside>';
+    var rk = TT().predRank(TT().predOdds(s, st.live), list), alive = rk.filter(function (r) { return r.alive; });
+    var nm = function (pid) { return (pm[pid] && pm[pid].name) || '?'; };
+    if (pr.done === pr.total) {
+      var win = rk.filter(function (r) { return r.prob >= 1; });
+      return '<aside class="tlv-pred over">' + head + '<p class="tlv-pr-cap">다 맞힌 사람</p>' + (win.length ? '<ul class="tlv-pr-win">' + win.map(function (r) { return '<li>' + esc(nm(r.p)) + '</li>'; }).join('') + '</ul>'
+        : '<p class="tlv-pr-msg">아무도 다 맞히지 못했어요</p>') + '</aside>';
+    }
+    var pct = function (p) { return p >= 1 ? '100%' : p < 0.01 ? '1% 미만' : Math.round(p * 100) + '%'; };
+    return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-cap">예측 성공 유력</p><ol class="tlv-pr-list">' + alive.slice(0, 5).map(function (r, i) {
+      return '<li class="tlv-pr-row"><span class="num tlv-pr-i">' + (i + 1) + '</span><b>' + esc(TT().maskName(nm(r.p))) + '</b><span class="num tlv-pr-p">' + pct(r.prob) + '</span></li>';
+    }).join('') + '</ol><p class="tlv-pr-sub">전부 맞힐 수 있는 사람 <b class="num">' + alive.length + '</b>명</p></aside>';
+  }
 
   // ---------- 5. 전자 점수판 (#board/코트) ----------
   view('board', function (ctx, st) {

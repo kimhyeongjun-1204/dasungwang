@@ -68,7 +68,7 @@ cd dasungwang
 node build.js
 node logic.test.js; node deploy.test.js; node tourney.test.js; node push.test.mjs
 ```
-- SQL 테스트(로컬 Postgres 16, 빈 DB에서): `psql -d ddw -f supabase/schema.sql` 다음 `psql -qAt -d ddw -f supabase/tests/members.sql`(signups.sql, roles.sql, live_action.sql, push.sql도). 줄마다 `ok …` 또는 `FAIL …`. 전부 rollback이라 아무것도 안 남음 — **운영 DB에서는 절대 돌리지 않기**
+- SQL 테스트(로컬 Postgres 16, 빈 DB에서): `psql -d ddw -f supabase/schema.sql` 다음 `psql -qAt -d ddw -f supabase/tests/members.sql`(signups.sql, roles.sql, live_action.sql, push.sql, tourney.sql, tourney_pred.sql도). 줄마다 `ok …` 또는 `FAIL …`. 전부 rollback이라 아무것도 안 남음 — **운영 DB에서는 절대 돌리지 않기**
   - signups.sql은 '다음 주 월요일'을 써서, 실제 신청이 들어간 DB 복사본에서는 FAIL이 남(데이터 겹침). 새 DB에서 돌리기
 - 화면 확인: `$env:PORT=8799; $env:MOCK_DEMO=1; $env:MOCK_SIGNUPS=1; $env:MOCK_GRADES=1; $env:MOCK_MEMBER_PINS="p010:1234"; node tools/mock_supabase.js` → http://localhost:8799 (가짜 서버 급수·이름은 가짜. 사진 보낼 때 그렇게 적기). #39 브랜치에서는 `$env:MOCK_ROLES="p010:admin"`으로 돼장 역할도 흉내
 

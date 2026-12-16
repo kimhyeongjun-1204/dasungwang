@@ -836,4 +836,43 @@ test('태블릿: 이 코트 다음 경기를 지금 못 하면(늦음 등) 그 �
   location.hash = '';
 });
 
+console.log('12/16 빔 우승 예측');
+const PRED_L = [{ p: 'p1', picks: { 1: '1t1', 2: '2t1' } }, { p: 'p2', picks: { 1: '1t2', 2: '2t1' } }, { p: 'p3', picks: { 1: '1t3', 2: '2t3' } }];
+const D2 = (a, b) => ({ status: 'done', court: null, played_court: 1, score_a: a, score_b: b, version: 9, started_at: NOW - 60e3, finished_at: NOW - 30e3 });
+function tvPred(pred, live) {
+  const c = open({ ui: { me: null }, live: live || {} }); TA.st.pred = pred;
+  const html = TL.views.tv(c, TA.st); TA.st.pred = null;
+  return (html.match(/<aside class="tlv-pred[\s\S]*?<\/aside>/) || [''])[0];
+}
+test('빔: 예측판이 없으면 예측 칸 없음', () => {
+  const c = open({ ui: { me: null } }); TA.st.pred = null;
+  assert.ok(!/tlv-pred/.test(TL.views.tv(c, TA.st)));
+});
+test('빔 마감 전: "우승 예측 · N명 참여 · 첫 경기 시작에 마감"', () => {
+  const p = tvPred({ closed: false, n: 3, counts: {}, list: null });
+  assert.ok(/우승 예측/.test(p) && /3명 참여/.test(p) && /첫 경기 시작에 마감/.test(p), p);
+  assert.ok(!/tlv-pr-row/.test(p));
+});
+test('빔 마감 뒤, 리그 절반 전: 순위 없이 "절반이 끝나면" 안내', () => {
+  const p = tvPred({ closed: true, n: 3, counts: {}, list: PRED_L }, { '1-1': D2(21, 10), '2-1': D2(21, 12) });
+  assert.ok(/절반이 끝나면/.test(p), p);
+  assert.ok(!/tlv-pr-row/.test(p));
+});
+test('빔 리그 절반 넘음: 예측 성공 유력 순서(이름 가림 "강**" + 확률), 전부 맞힐 수 있는 사람 수', () => {
+  // 1시드 1t1 2승(끝), 2시드 2-1·2-2 끝(2t1 2승) → p1(1t1·2t1) 100%, p2·p3 0%
+  const live = { '1-1': D2(21, 10), '1-2': D2(21, 12), '1-3': D2(21, 19), '2-1': D2(21, 12), '2-2': D2(21, 15) };
+  const p = tvPred({ closed: true, n: 3, counts: {}, list: PRED_L }, live);
+  const rows = [...p.matchAll(/class="tlv-pr-row[^"]*"[^>]*>([\s\S]*?)<\/li>/g)].map(x => x[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+  assert.deepStrictEqual(rows, ['1 강** 100%'], '0%인 사람은 목록에서 뺌: ' + JSON.stringify(rows));
+  assert.ok(/전부 맞힐 수 있는 사람 <b[^>]*>1<\/b>명/.test(p), p);
+  assert.ok(!/강하나/.test(p), '끝나기 전엔 이름 가림');
+});
+test('빔 리그 다 끝남: 다 맞힌 사람 이름 공개, 없으면 "아무도"', () => {
+  const live = { '1-1': D2(21, 10), '1-2': D2(21, 12), '1-3': D2(21, 19), '2-1': D2(21, 12), '2-2': D2(21, 15), '2-3': D2(21, 3) };
+  let p = tvPred({ closed: true, n: 3, counts: {}, list: PRED_L }, live);
+  assert.ok(/다 맞힌 사람/.test(p) && /강하나/.test(p) && !/김둘/.test(p), p);
+  p = tvPred({ closed: true, n: 1, counts: {}, list: [PRED_L[2]] }, live);
+  assert.ok(/아무도 다 맞히지 못했어요/.test(p), p);
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });

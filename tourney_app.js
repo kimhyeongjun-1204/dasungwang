@@ -19,6 +19,8 @@ var TApp = (function () {
     failAt: 0, ticks: 0,       // 대회 목록 읽기 실패 시각: 30초 동안 다시 안 읽음(그릴 때마다 다시 읽는 고리 막기)
     liveAt: {},      // 경기 id → 내 요청 결과를 받은 시각(늦게 도착한 다시 읽기가 덮지 않게)
     back: null,      // 점수판을 닫으면 돌아갈 화면
+    pred: null,      // 12/16 우승 예측판(t_pred_board): { closed, n, counts{조:{팀:수}}, list(닫힌 뒤 [{p, picks}]) }. 못 읽으면 null
+    predMine: null,  // 내 예측 { 조 id: 팀 id } (회원 로그인일 때만)
   };
   var views = {}, acts = {}, inputs = [], ctx = null;
 
@@ -65,8 +67,10 @@ var TApp = (function () {
       var t = cur();
       if (!t) return null;
       watch(t.id);
-      return Promise.all([R.tLive(t.id), R.availability(t.date).catch(function () { return []; })]).then(function (x) {
-        st.live = liveMap(x[0]); st.res = resMap(x[0]); st.away = awayMap(x[1]);
+      var mt = ctx.member && ctx.member(), mtok = mt && mt.ok && mt.token;
+      return Promise.all([R.tLive(t.id), R.availability(t.date).catch(function () { return []; }), predBoard(t.id),
+        mtok && R.tPredMine ? R.tPredMine(mtok, t.id).catch(function () { return null; }) : null]).then(function (x) {
+        st.live = liveMap(x[0]); st.res = resMap(x[0]); st.away = awayMap(x[1]); st.pred = x[2]; st.predMine = x[3] || null;
       });
     }).then(function () { st.loading = false; st.failAt = 0; st.at = Date.now(); ctx.render(); }, function (e) {
       st.loading = false; st.failAt = Date.now(); st.err = '대회 정보를 불러오지 못했어요.'; if (window.console) console.error(e); ctx.render();
@@ -77,8 +81,32 @@ var TApp = (function () {
     var R = ctx.remote(), t0 = Date.now();
     return Promise.all([R.tLive(t.id), R.availability(t.date).catch(function () { return null; })]).then(function (x) {
       st.live = mergeLive(st.live, liveMap(x[0]), st.liveAt, t0); st.res = mergeRes(st.res, resMap(x[0]), st.liveAt, t0); if (x[1]) st.away = awayMap(x[1]); st.at = Date.now(); ctx.render();
+      // 예측은 첫 경기 시작에 닫힘 → 닫힌 판(이름 목록)을 한 번 다시 읽음
+      if (st.pred && !st.pred.closed && Object.keys(st.live).some(function (k) { var L = st.live[k]; return L && (L.status === 'playing' || L.status === 'done'); }))
+        predBoard(t.id).then(function (b) { if (b) { st.pred = b; ctx.render(); } });
     }, function () { });
   }
+  // ---- 우승 예측 (12/16 돼장 "그 조 우승 침": 조마다 한 팀, 한 사람 한 번 — 다시 내면 바뀜, 첫 경기 시작에 마감) ----
+  function predBoard(tid) {
+    var R = ctx.remote();
+    return R.tPredBoard ? R.tPredBoard(tid).then(function (b) { return b || null; }, function () { return null; }) : Promise.resolve(null);
+  }
+  function predSubmit(picks) {
+    var t = cur(); if (!t || !ctx) return Promise.reject({ code: 'no_tournament' });
+    var mt = ctx.member(); if (!mt || !mt.ok || !mt.token) { ctx.toast('예측은 로그인한 회원만 낼 수 있어요.'); return Promise.reject({ code: 'unauthorized' }); }
+    if (st.busy.pred) return Promise.reject({ code: 'busy' });
+    st.busy.pred = true; ctx.render();
+    return ctx.remote().tPredSubmit(mt.token, t.id, picks).then(function () {
+      delete st.busy.pred; st.predMine = picks; ctx.toast('예측을 냈어요. 첫 경기 시작 전까지 바꿀 수 있어요.');
+      return predBoard(t.id).then(function (b) { if (b) st.pred = b; ctx.render(); });
+    }, function (e) {
+      delete st.busy.pred; ctx.toast(PERR[e && e.code] || errText(e)); ctx.render();
+      if (e && e.code === 'closed') predBoard(t.id).then(function (b) { if (b) { st.pred = b; ctx.render(); } });
+      throw e;
+    });
+  }
+  var PERR = { closed: '첫 경기가 시작돼서 예측이 마감됐어요.', bad_picks: '조마다 한 팀씩 골라 주세요.', not_open: '아직 공개 전인 대회예요.',
+    unauthorized: '로그인이 풀렸어요. 내 정보에서 다시 로그인해 주세요.', bad_player: '활동 중인 회원만 예측할 수 있어요.' };
   // 다시 읽은 판(fresh)과 지금 판(local) 합치기: 다시 읽기가 출발한 뒤(t0 이후) 내가 받은 줄은 version이 더 크면 남기고,
   // 그 밖엔 서버 판을 따름(서버에 없는 줄 = 코트에서 뺀 경기)
   function mergeLive(local, fresh, at, t0) {
@@ -267,7 +295,7 @@ var TApp = (function () {
     load: load, refreshLive: refreshLive, cur: cur, liveMap: liveMap, resMap: resMap, awayMap: awayMap, pick: pick,
     tablet: tablet, tabletLogin: tabletLogin, tabletCourt: tabletCourt, tabletOut: tabletOut,
     isAdmin: isAdmin, isStaff: isStaff, me: me, isEntrant: isEntrant, action: action, errText: errText, ERR: ERR,
-    navOn: navOn, page: page, homeCard: homeCard, go: go, standalone: standalone, standalonePage: standalonePage,
+    predSubmit: predSubmit, navOn: navOn, page: page, homeCard: homeCard, go: go, standalone: standalone, standalonePage: standalonePage,
     onAct: onAct, onInput: onInput, ctx: function () { return ctx; },
   };
 })();

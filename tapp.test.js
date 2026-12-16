@@ -29,12 +29,15 @@ function fakeCtx(o) {
     tLive: tid => { calls.push(['tLive', tid]); return Promise.resolve(o.live || []); },
     availability: d => { calls.push(['availability', d]); return Promise.resolve(o.avail || []); },
     watchTourney: tid => { calls.push(['watch', tid]); return { live: () => true, stop() { calls.push(['stop', tid]); } }; },
+    tPredBoard: tid => { calls.push(['tPredBoard', tid]); return o.boardFail ? Promise.reject({ code: 'network' }) : Promise.resolve(o.board === undefined ? { closed: false, n: 0, counts: {}, list: null } : o.board); },
+    tPredMine: (tok, tid) => { calls.push(['tPredMine', tok, tid]); return Promise.resolve(o.mine || null); },
+    tPredSubmit: (tok, tid, picks) => { calls.push(['tPredSubmit', tok, tid, picks]); return o.predFail ? Promise.reject({ code: o.predFail }) : Promise.resolve('2026-12-16T01:00:00Z'); },
     tAction: (tok, tid, mid, act, opt) => { calls.push(['tAction', tok, tid, mid, act, Object.assign({}, opt)]); return o.fail ? Promise.reject({ code: o.fail }) : Promise.resolve(o.row === undefined ? { match_id: mid, status: 'playing', court: 1, score_a: 1, score_b: 0, version: 3 } : o.row); },
   };
   const ui = Object.assign({ tab: 'ddb', admin: false, op: false, me: 'p1' }, o.ui || {});
   return {
     calls, toasts, ui,
-    remote: () => remote, token: () => o.token || null, member: () => ({ ok: true, token: 'mtok' }),
+    remote: () => remote, token: () => o.token || null, member: () => (o.noMember ? { ok: false, token: null } : { ok: true, token: 'mtok' }),
     render() { calls.push(['render']); }, toast(m) { toasts.push(m); }, adminExpired() { calls.push(['expired']); },
     esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     md: d => { const p = d.split('-'); return (+p[1]) + '/' + (+p[2]); }, today: () => o.today || '2026-12-10',
@@ -68,7 +71,7 @@ test('load: 대회 고르고 그 대회 진행 상태·그날 자리 비움을 �
   assert.strictEqual(T.cur().id, 't1');
   assert.strictEqual(T.st.live['1-1'].court, 2);
   assert.strictEqual(T.st.away.p2.status, 'away');
-  assert.deepStrictEqual(c.calls.filter(x => x[0] !== 'render').map(x => x.join(':')), ['watch:t1', 'tLive:t1', 'availability:2026-12-18']);
+  assert.deepStrictEqual(c.calls.filter(x => x[0] !== 'render').map(x => x.join(':')), ['watch:t1', 'tLive:t1', 'availability:2026-12-18', 'tPredBoard:t1', 'tPredMine:mtok:t1'], '12/16 예측판·내 예측도');
   reset(T);
 });
 test('navOn: 대회가 오늘~30일 안이거나 어제면 하단 탭에 뚠뚠배', () => {
@@ -338,6 +341,49 @@ test('12/2 발견: remote.js tLive가 played_court를 읽어야 심판 안내(�
   const r = fs.readFileSync(path.join(__dirname, 'remote.js'), 'utf8');
   const sel = (/from\('t_live'\)\.select\('([^']+)'\)/.exec(r) || [])[1] || '';
   assert.ok(sel.split(',').indexOf('played_court') >= 0, 'select: ' + sel);
+});
+
+console.log('12/16 우승 예측');
+test('load: 대회를 읽을 때 예측판(누구나)과 내 예측(회원 로그인만)도 읽음', async () => {
+  const T = need(); reset(T);
+  let c = fakeCtx({ list: [TOUR('a', '2026-12-18')], board: { closed: false, n: 3, counts: { 1: { A: 2, B: 1 } }, list: null }, mine: { 1: 'A' } });
+  T.init(c); await T.load();
+  assert.deepStrictEqual(T.st.pred, { closed: false, n: 3, counts: { 1: { A: 2, B: 1 } }, list: null });
+  assert.deepStrictEqual(T.st.predMine, { 1: 'A' });
+  assert.ok(c.calls.some(x => x[0] === 'tPredMine' && x[1] === 'mtok' && x[2] === 'a'));
+  reset(T); c = fakeCtx({ list: [TOUR('a', '2026-12-18')], noMember: true }); T.init(c); await T.load();
+  assert.ok(!c.calls.some(x => x[0] === 'tPredMine'), '로그인 안 했으면 내 예측 안 읽음');
+  assert.strictEqual(T.st.predMine, null);
+  reset(T); c = fakeCtx({ list: [TOUR('a', '2026-12-18')], boardFail: true }); T.init(c); await T.load();
+  assert.strictEqual(T.st.err, '', '예측판을 못 읽어도 대회 화면은 뜸');
+  assert.strictEqual(T.st.pred, null);
+});
+test('predSubmit: 회원 열쇠로 내고 내 예측·인원 갱신, 실패하면 이유 알림(closed·bad_picks)', async () => {
+  const T = need(); reset(T);
+  let c = fakeCtx({ list: [TOUR('a', '2026-12-18')] }); T.init(c); await T.load();
+  await need().predSubmit({ 1: 'B' });
+  const call = c.calls.find(x => x[0] === 'tPredSubmit');
+  assert.deepStrictEqual(call, ['tPredSubmit', 'mtok', 'a', { 1: 'B' }]);
+  assert.deepStrictEqual(T.st.predMine, { 1: 'B' });
+  assert.ok(c.calls.filter(x => x[0] === 'tPredBoard').length >= 2, '낸 뒤 인원 다시 읽음');
+  reset(T); c = fakeCtx({ list: [TOUR('a', '2026-12-18')], predFail: 'closed' }); T.init(c); await T.load();
+  await T.predSubmit({ 1: 'B' }).catch(() => {});
+  assert.ok(/마감/.test(c.toasts.join()), c.toasts.join());
+  assert.strictEqual(T.st.predMine, null, '실패하면 그대로');
+  reset(T); c = fakeCtx({ list: [TOUR('a', '2026-12-18')], noMember: true }); T.init(c); await T.load();
+  await T.predSubmit({ 1: 'B' }).catch(() => {});
+  assert.ok(!c.calls.some(x => x[0] === 'tPredSubmit'), '로그인 안 했으면 안 보냄');
+  assert.ok(/로그인/.test(c.toasts.join()), c.toasts.join());
+});
+test('refreshLive: 예측이 아직 안 닫혔는데 경기가 시작됐으면 예측판을 다시 읽음(닫힌 뒤 이름 목록)', async () => {
+  const T = need(); reset(T);
+  let c = fakeCtx({ list: [TOUR('a', '2026-12-18')] }); T.init(c); await T.load();
+  const n0 = c.calls.filter(x => x[0] === 'tPredBoard').length;
+  await T.refreshLive();
+  assert.strictEqual(c.calls.filter(x => x[0] === 'tPredBoard').length, n0, '경기 시작 전엔 안 읽음');
+  c = fakeCtx({ list: [TOUR('a', '2026-12-18')], live: [{ match_id: '1-1', status: 'playing', court: 1, score_a: 0, score_b: 0, version: 1 }] }); T.init(c);
+  await T.refreshLive(); await new Promise(r => setTimeout(r, 0));
+  assert.ok(c.calls.some(x => x[0] === 'tPredBoard'), '시작됐으면 다시 읽음');
 });
 
 Promise.all(pending).then(() => { console.log(`\n${passed} passed`); process.exit(); });
