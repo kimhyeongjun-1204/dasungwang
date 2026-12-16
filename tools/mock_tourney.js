@@ -253,6 +253,12 @@ function create(ctx) {
   }
   function seed(mode) {
     if (!mode) return;
+    // MOCK_TOURNEY=file MOCK_SETUP=경로 → 그 대회 편성(JSON)을 공개 상태로 (운영 데이터 미리보기용 — 파일은 저장소 밖에 둘 것)
+    if (mode === 'file') {
+      const setup = JSON.parse(require('fs').readFileSync(process.env.MOCK_SETUP, 'utf8'));
+      S.tournaments.push({ id: 'ddb20261218', name: process.env.MOCK_TNAME || '대회', date: new Date(ctx.now() + 9 * 3600e3).toISOString().slice(0, 10), venue: '풍덕초', courts: [1, 2, 3, 4], status: 'published', setup, rev: 2, updated_at: iso() });
+      return;
+    }
     if (mode === '1214') return seed1214();
     if (mode === '1218') return seed1218();
     const ps = ctx.players().filter(p => p.active !== false);
