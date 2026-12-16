@@ -224,11 +224,10 @@ var TApp = (function () {
   function tabs() {
     var out = [['home', '홈'], ['bracket', '대진'], ['standings', '순위']];
     if (isStaff()) out.push(['progress', '경기 진행']);
-    if (isAdmin()) out.push(['admin', '관리']);
-    return out;
+    return out;   // 12/16 김형준 "관리탭은 없어도 됨": 관리는 다승왕 관리 화면의 '🏆 뚠뚠배 대회 관리'(t-admin)로만
   }
   function curView() {
-    var ok = tabs().map(function (x) { return x[0]; }).concat(st.ref ? ['ref'] : [], isStaff() ? ['score'] : []);
+    var ok = tabs().map(function (x) { return x[0]; }).concat(st.ref ? ['ref'] : [], isStaff() ? ['score'] : [], isAdmin() ? ['admin'] : []);
     var v = st.view;
     if (!v || ok.indexOf(v) < 0) v = !cur() && isAdmin() ? 'admin' : 'home';
     return v;

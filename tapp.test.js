@@ -130,7 +130,11 @@ test('화면: 탭은 누구나 홈·대진·순위, 도우미는 경기 진행, 
   assert.deepStrictEqual([...T.page().matchAll(/data-act="t-go" data-v="(\w+)"/g)].map(x => x[1]), ['home', 'bracket', 'standings', 'progress'], '도우미는 관리 X');
   c = fakeCtx({ ui: { admin: true } }); T.init(c);
   html = T.page();
-  assert.deepStrictEqual([...html.matchAll(/data-act="t-go" data-v="(\w+)"/g)].map(x => x[1]), ['home', 'bracket', 'standings', 'progress', 'admin']);
+  // 12/16 김형준 "관리탭은 없어도 됨": 돼장도 탭줄엔 관리 없음 — 다승왕 관리 화면의 '🏆 뚠뚠배 대회 관리'(t-admin)로 들어감
+  assert.deepStrictEqual([...html.matchAll(/data-act="t-go" data-v="(\w+)"/g)].map(x => x[1]), ['home', 'bracket', 'standings', 'progress']);
+  T.st.view = 'admin';
+  assert.ok(/admin 화면 준비 중/.test(T.page()), '탭줄엔 없어도 돼장은 관리 화면이 열림');
+  c.ui.admin = false; assert.ok(!/admin 화면 준비 중/.test(T.page()), '돼장이 아니면 관리 화면 X'); c.ui.admin = true;
   T.st.view = 'standings';
   assert.ok(/standings 화면 준비 중/.test(T.page()));
   let got = null; T.view('standings', (cx, st) => { got = [cx, st]; return '<p>순위표</p>'; });
