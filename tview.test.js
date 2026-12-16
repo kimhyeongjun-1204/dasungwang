@@ -492,7 +492,8 @@ test('홈 마감 전: 조마다 팀 버튼, 참여 인원, 다 고르기 전엔 
   assert.deepStrictEqual(btns, ['1:1t1', '1:1t2', '1:1t3', '1:1t4', '2:2t1', '2:2t2', '2:2t3', '3:3t1', '3:3t2', '3:3t3']);
   assert.ok(/data-act="t-v-psub"[^>]*disabled/.test(html), '다 안 골랐으면 못 냄');
   assert.ok(html.includes('김하나·이두리'), '팀 이름');
-  assert.ok(/첫 경기 시작 전까지/.test(html), '마감 안내');
+  // 12/16 16:20 김형준 "마감을 금요일 17:30으로": 첫 경기 시작이 아니라 대회 날 17:30
+  assert.ok(/12\/18\(금\) 17:30까지 바꿀 수 있어요/.test(html) && !/첫 경기/.test(html), '마감 안내: ' + String(html.match(/[^>]*바꿀 수 있어요/)));
 });
 test('t-v-pk로 고르면 눌림 표시, 다 고르면 "예측 내기" → TApp.predSubmit(고른 것)', () => {
   const { html } = draw('pred', { live: {}, ui: { me: 'p99' }, pred: OPEN(), pk: { 1: '1t2', 2: '2t1', 3: '3t3' } });
@@ -695,6 +696,12 @@ test('12/16 16:41 김형준 "우승 예측 페이지 가운데 정렬 + 테마�
   assert.ok(/justify-content: center/.test(rule('.tv-pred .tv-pk')) && /text-align: center/.test(rule('.tv-pred .tv-pk')), '버튼 글자 가운데');
   assert.ok(/justify-self: center/.test(rule('.tv-pred .tv-pg-h')), '조 이름 가운데');
   assert.ok(/position: sticky/.test(rule('.tv-pred .tv-pbtns')), '예측 내기 버튼은 아래 붙음');
+});
+
+test('12/16 마감 = 대회 날 17:30: 로그인 안 한 화면에도 "첫 경기"가 아니라 그 시각', () => {
+  const { html } = draw('pred', { live: {}, ui: { me: null }, pred: OPEN(0), noMember: true });
+  assert.ok(/로그인하면 예측할 수 있어요/.test(html), '로그인 안 한 화면');
+  assert.ok(/12\/18\(금\) 17:30까지/.test(html) && !/첫 경기/.test(html), String(html.match(/로그인하면[^<]*/)));
 });
 
 console.log(`\n${passed} passed`);

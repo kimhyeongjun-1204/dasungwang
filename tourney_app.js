@@ -81,7 +81,7 @@ var TApp = (function () {
     var R = ctx.remote(), t0 = Date.now();
     return Promise.all([R.tLive(t.id), R.availability(t.date).catch(function () { return null; })]).then(function (x) {
       st.live = mergeLive(st.live, liveMap(x[0]), st.liveAt, t0); st.res = mergeRes(st.res, resMap(x[0]), st.liveAt, t0); if (x[1]) st.away = awayMap(x[1]); st.at = Date.now(); ctx.render();
-      // 예측은 첫 경기 시작에 닫힘 → 닫힌 판(이름 목록)을 한 번 다시 읽음
+      // 경기가 바뀔 때 예측판도 한 번 다시 읽음(12/16 16:20부터 마감은 대회 날 17:30 — 서버 t_pred_deadline)
       if (st.pred && !st.pred.closed && Object.keys(st.live).some(function (k) { var L = st.live[k]; return L && (L.status === 'playing' || L.status === 'done'); }))
         predBoard(t.id).then(function (b) { if (b) { st.pred = b; ctx.render(); } });
     }, function () { });
@@ -104,7 +104,7 @@ var TApp = (function () {
     if (st.busy.pred) return Promise.reject({ code: 'busy' });
     st.busy.pred = true; ctx.render();
     return ctx.remote().tPredSubmit(mt.token, t.id, picks).then(function () {
-      delete st.busy.pred; st.predMine = picks; ctx.toast('예측을 냈어요. 첫 경기 시작 전까지 바꿀 수 있어요.');
+      delete st.busy.pred; st.predMine = picks; ctx.toast('예측을 냈어요. ' + predDeadline(cur()) + '까지 바꿀 수 있어요.');
       return predBoard(t.id).then(function (b) { if (b) st.pred = b; ctx.render(); });
     }, function (e) {
       delete st.busy.pred; ctx.toast(PERR[e && e.code] || errText(e)); ctx.render();
@@ -294,6 +294,11 @@ var TApp = (function () {
   var YE_DECO = YE_FLAGS + YE_SPARKS;
   var START = '17:30';
   var DOW_K = ['일', '월', '화', '수', '목', '금', '토'];
+  // 12/16 16:20 김형준 "마감을 금요일 17:30으로": 예측 마감 = 대회 날 17:30 (서버 t_pred_deadline과 같음) → '12/18(금) 17:30'
+  function predDeadline(t) {
+    var d = t && t.date; if (!d) return START;
+    return (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)) + '(' + DOW_K[new Date(d + 'T00:00:00Z').getUTCDay()] + ') ' + START;
+  }
   function ymdDow(d) {   // '2026-12-18' → '2026.12.18(금)'
     var p = String(d || '').split('-'); if (p.length < 3) return d || '';
     return p[0] + '.' + p[1] + '.' + p[2] + '(' + DOW_K[new Date(d + 'T00:00:00Z').getUTCDay()] + ')';
@@ -321,7 +326,7 @@ var TApp = (function () {
     load: load, refreshLive: refreshLive, cur: cur, liveMap: liveMap, resMap: resMap, awayMap: awayMap, pick: pick,
     tablet: tablet, tabletLogin: tabletLogin, tabletCourt: tabletCourt, tabletOut: tabletOut,
     isAdmin: isAdmin, isStaff: isStaff, me: me, isEntrant: isEntrant, action: action, errText: errText, ERR: ERR,
-    predSubmit: predSubmit, predMineLoad: predMineLoad, predOn: predOn, navOn: navOn, page: page, homeCard: homeCard, YE_DECO: YE_DECO, YE_FLAGS: YE_FLAGS, go: go, standalone: standalone, standalonePage: standalonePage,
+    predSubmit: predSubmit, predMineLoad: predMineLoad, predOn: predOn, navOn: navOn, page: page, homeCard: homeCard, predDeadline: predDeadline, YE_DECO: YE_DECO, YE_FLAGS: YE_FLAGS, go: go, standalone: standalone, standalonePage: standalonePage,
     onAct: onAct, onInput: onInput, ctx: function () { return ctx; },
   };
 })();

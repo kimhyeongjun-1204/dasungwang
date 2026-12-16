@@ -571,7 +571,7 @@ var TLive = (function () {
   function tvPred(ctx, st, s, pm) {
     var b = st.pred; if (!b) return '';
     var esc = ctx.esc, head = '<h2>우승 예측</h2>';   // 12/16 참여 인원은 안 보임
-    if (!b.closed) return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-msg">조마다 우승 팀을 골라요<br>첫 경기 시작에 마감</p></aside>';
+    if (!b.closed) return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-msg">조마다 우승 팀을 골라요<br>' + ctx.esc(TApp.predDeadline(TApp.cur())) + ' 마감</p></aside>';
     var pr = TT().leagueDone(s, st.live), list = b.list || [];
     if (!pr.total || pr.done * 2 < pr.total) return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-msg">리그가 절반이 끝나면<br>예측 성공 유력 후보를 보여 줘요</p><p class="tlv-pr-sub num">' + pr.done + '/' + pr.total + ' 경기 끝</p></aside>';
     var rk = TT().predRank(TT().predOdds(s, st.live), list), alive = rk.filter(function (r) { return r.alive; });
