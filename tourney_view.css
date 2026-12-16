@@ -256,6 +256,8 @@ u.tv-meu { background: color-mix(in srgb, var(--mc, #E8B53A) 22%, transparent); 
 .tv-hpred-l { font-size: 13px; color: var(--text-2); }
 .tv-ptaken { padding: 8px 10px; border-radius: 8px; background: #FDECEC; color: #B42318; font-size: 13px; font-weight: 700; }
 .tq-pred { padding-top: 4px; }
+.tv-pn { font-size: 14px; font-weight: 700; color: var(--text-2); white-space: nowrap; }   /* 12/16 예측 화면 머리 오른쪽 N명 참여 */
+.tv-pn b { color: var(--text); }
 .tq-back { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .tv-hpred .tv-hpred-l, .tv-hpred .tv-hpred-l .muted { color: rgb(255 255 255 / .88); }
 .tv-hpred .tv-hpred-l b { color: #fff; }

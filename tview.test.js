@@ -480,7 +480,8 @@ test('홈: 예측판이 없으면(서버 준비 전·못 읽음) 예측 카드 �
 test('홈 마감 전: 조마다 팀 버튼, 참여 인원, 다 고르기 전엔 "예측 내기" 못 누름', () => {
   const { html } = draw('pred', { live: {}, ui: { me: 'p99' }, pred: OPEN(5) });
   assert.ok(html.includes('class="card tv-pred'), '카드');
-  assert.ok(/우승 예측/.test(html) && !/명 참여/.test(html), '12/16 김형준 "예측한 명수 안 보이게"');
+  // 12/16 14:04 김형준 "맨 위 오른쪽 상단에 N명 참여로 표시": 예측 화면 카드 머리 오른쪽에만(팀 버튼·앱 홈 상자엔 없음)
+  assert.ok(/<div class="tv-h"><h2>우승 예측<\/h2><span class="tv-pn"><b class="num">5<\/b>명 참여<\/span><\/div>/.test(html), html.slice(0, 300));
   const btns = [...html.matchAll(/data-act="t-v-pk" data-g="(\w+)" data-t="(\w+)"/g)].map(x => x[1] + ':' + x[2]);
   assert.deepStrictEqual(btns, ['1:1t1', '1:1t2', '1:1t3', '1:1t4', '2:2t1', '2:2t2', '2:2t3', '3:3t1', '3:3t2', '3:3t3']);
   assert.ok(/data-act="t-v-psub"[^>]*disabled/.test(html), '다 안 골랐으면 못 냄');
@@ -522,7 +523,7 @@ test('홈 마감 뒤: 내 예측 팀마다 지금 순위 상자, "지금 순위�
   assert.strictEqual((card.match(/<span class="tv-pr-rk">–<\/span>/g) || []).length, 2, '끝난 경기가 없는 조(소갈비·닭갈비)는 순위 대신 –');
   assert.ok(!/data-act="t-v-pk"/.test(html), '마감 뒤엔 못 고름');
   ({ html } = draw('pred', { live: LEAGUE1, ui: { me: 'p98' }, pred: closed }));
-  assert.ok(/예측 마감/.test(html) && !/명 참여/.test(html));
+  assert.ok(/예측 마감/.test(html) && /<span class="tv-pn"><b class="num">\d+<\/b>명 참여<\/span>/.test(html), '마감 뒤에도 머리 오른쪽 N명 참여');
 });
 
 test('홈 예측 카드(12/16 급수): 조 제목에 급수 얼굴과 급수 색', () => {
@@ -654,7 +655,8 @@ test('12/16 같은 조합 막기: 고른 조합이 이미 누가 낸 조합이�
 test('12/16 김형준 "예측한 명수 안 보이게": 예측 화면 팀 버튼에 고른 인원(N명) 없음', () => {
   const { html } = draw('pred', { live: {}, ui: { me: 'p99' }, pred: OPEN(5), pk: {} });
   assert.ok(/data-act="t-v-pk"/.test(html));
-  assert.ok(!/\d+명/.test((html.match(/tv-pred[\s\S]*?<\/section>/) || [''])[0]), '숫자+명 없음');
+  const btns = (html.match(/<button type="button" class="tv-pk"[\s\S]*?<\/button>/g) || []).join('');
+  assert.ok(btns && !/\d+명/.test(btns), '팀 버튼에 숫자+명 없음');
 });
 
 console.log(`\n${passed} passed`);

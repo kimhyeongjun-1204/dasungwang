@@ -251,7 +251,8 @@ var TView = (function () {
     var b = st.pred; if (!b) return '';
     var esc = ctx.esc, pm = ctx.pm(), TT = window.Tourney || Tourney, gs = TT.predGroups(s), mine = st.predMine;
     var gName = function (gid) { return esc(gn(groupById(s, gid))); };
-    var head = '<div class="tv-h"><h2>우승 예측</h2></div>';   // 12/16 김형준 "예측한 명수 안 보이게"
+    // 12/16 김형준: 팀 버튼·앱 홈 상자엔 인원 없이, 14:04 "맨 위 오른쪽 상단에 N명 참여로 표시" → 카드 머리 오른쪽에만
+    var head = '<div class="tv-h"><h2>우승 예측</h2><span class="tv-pn"><b class="num">' + (+b.n || 0) + '</b>명 참여</span></div>';
     if (b.closed) {
       if (!mine) return '<section class="card tv-pred done">' + head + '<p class="small muted">예측 마감 · 조마다 우승 팀을 다 맞히면 상품</p></section>';
       // 12/16 김형준: 확률 대신 고른 팀의 지금 순위 상자(1위면 조 색으로 채움). 끝난 경기가 없는 조는 –
