@@ -420,16 +420,12 @@ test('12/16 t-pred(앱 홈 예측 상자): 하단 탭을 뚱뚱배로 + 예측 �
   assert.ok(/같은 조합/.test(c.toasts.join()), c.toasts.join());
 });
 
-test('12/16 김형준 "예측 탭은 숨겨만 놔": 기본은 예측판·내 예측을 안 읽음(상자·예측 화면·빔 칸 없음), 기기 저장값 ddw-pred=1이면 보임', async () => {
+test('12/16 예측 켜기(김형준 12:43 "예측 기능도 다시 활성화"): 미리보기 저장값이 없는 기기도 예측판·내 예측을 읽음, 예측 화면 열림', async () => {
   const T = need(); reset(T);
-  let c = fakeCtx({ list: [TOUR('a', '2026-12-18')], predOff: true }); T.init(c); await T.load();
-  assert.strictEqual(need().predOn(), false);
-  assert.ok(!c.calls.some(x => x[0] === 'tPredBoard' || x[0] === 'tPredMine'), '예측판 안 읽음');
-  assert.strictEqual(T.st.pred, null);
-  T.st.view = 'pred'; assert.ok(!/pred 화면 준비 중/.test(T.page()), '예측 화면도 안 열림');
-  await T.predMineLoad(); assert.ok(!c.calls.some(x => x[0] === 'tPredMine'));
-  reset(T); c = fakeCtx({ list: [TOUR('a', '2026-12-18')] }); T.init(c); await T.load();
-  assert.strictEqual(T.predOn(), true); assert.ok(c.calls.some(x => x[0] === 'tPredBoard'), '미리보기 기기는 읽음');
+  const c = fakeCtx({ list: [TOUR('a', '2026-12-18')], predOff: true }); T.init(c); await T.load();
+  assert.strictEqual(need().predOn(), true, 'PRED_ON = true');
+  assert.ok(c.calls.some(x => x[0] === 'tPredBoard') && c.calls.some(x => x[0] === 'tPredMine'), '예측판·내 예측 읽음');
+  T.st.view = 'pred'; assert.ok(/pred 화면 준비 중/.test(T.page()), '예측 화면 열림');
 });
 
 test('12/16 김형준 "통일": 화면 이름은 뚱뚱배(LABEL·예측 화면 돌아가기·클럽 홈 행사), 화면 코드에 "뚠뚠배" 없음', () => {

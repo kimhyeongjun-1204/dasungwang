@@ -147,7 +147,7 @@ var TApp = (function () {
   var TTOK = 'ddw-ttok', TCOURT = 'ddw-tcourt';
   // 12/16 김형준 "예측 탭은 숨겨만 놔": 우승 예측은 기본 꺼 둠(앱 홈·대회 홈 상자, 예측 화면, 빔 칸 모두 안 보임).
   // 다시 켜려면 PRED_ON = true. 이 기기에서만 미리 보려면 localStorage ddw-pred = '1'
-  var PRED_ON = false, PRED_KEY = 'ddw-pred';
+  var PRED_ON = true, PRED_KEY = 'ddw-pred';   // 12/16 12:43 김형준 "예측 기능도 다시 활성화"
   function predOn() { return PRED_ON || lsGet(PRED_KEY) === '1'; }
   function lsGet(k) { try { return ctx.ls.get(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { ctx.ls.set(k, v); } catch (e) { } }
