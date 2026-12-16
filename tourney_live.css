@@ -316,3 +316,4 @@ button.tl-row:hover { background: var(--surface-2); }
 .tlv-pb .face { width: 1.25vw; height: 1.25vw; }
 .tlv-pb.top { background: var(--gc, #4A3A46); border-color: var(--gc, #4A3A46); color: #fff; }
 .tlv-pr-row b { flex: none; }
+.tl-tn { white-space: nowrap; }

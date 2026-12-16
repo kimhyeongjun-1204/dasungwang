@@ -386,4 +386,23 @@ test('refreshLive: 예측이 아직 안 닫혔는데 경기가 시작됐으면 �
   assert.ok(c.calls.some(x => x[0] === 'tPredBoard'), '시작됐으면 다시 읽음');
 });
 
+test('predMineLoad(12/16): 로그인이 늦게 확인되거나 새로 로그인하면 내 예측을 다시 읽음, 로그아웃이면 비움', async () => {
+  const T = need(); reset(T);
+  let c = fakeCtx({ list: [TOUR('a', '2026-12-18')], noMember: true, mine: { 1: 'B' } }); T.init(c); await T.load();
+  assert.strictEqual(T.st.predMine, null, '처음엔 로그인 전');
+  c.member = () => ({ ok: true, token: 'mtok' });
+  await need().predMineLoad();
+  assert.deepStrictEqual(T.st.predMine, { 1: 'B' });
+  c.member = () => ({ ok: false, token: null });
+  await T.predMineLoad();
+  assert.strictEqual(T.st.predMine, null, '로그아웃');
+});
+test('app.js: 로그인(memberIn)·로그인 확인(memberCheck)·로그아웃(memberOut) 뒤에 TApp.predMineLoad()', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  const body = name => { const i = src.indexOf('function ' + name + '('); return src.slice(i, src.indexOf('\n  }\n', i)); };
+  assert.ok(/TApp\.predMineLoad\(\)/.test(body('memberIn')), 'memberIn');
+  assert.ok(/TApp\.predMineLoad\(\)/.test(body('memberOut')), 'memberOut');
+  assert.ok(/memberCheck\(member\.token\)\.then\(function \(pid\) \{[\s\S]{0,300}TApp\.predMineLoad\(\)/.test(src), 'memberCheck');
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed`); process.exit(); });

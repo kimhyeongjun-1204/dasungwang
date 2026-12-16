@@ -291,7 +291,7 @@ console.log('화면: 대회 홈');
 test('home(참가자): 내 팀 → 실시간(코트) → 내 경기 (12/2 김형준: \'지금 코트\' → \'실시간\', 내 경기 위로). 회원 폰 심판 하기는 없앰(태블릿)', () => {
   const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p03' } });   // p03 = 1t2
   assert.ok(html.includes('내 팀'), '내 팀 칸');
-  assert.ok(html.includes('박세찬·최네오'), '내 팀 이름');
+  assert.ok(html.includes('<u class="tv-meu">박세찬</u>·최네오'), '내 팀 이름(12/16 내 이름 밑줄)');
   assert.ok(html.includes('내 경기'));
   assert.ok(!html.includes('지금 코트') && /<h2>실시간<\/h2>/.test(html), '실시간');
   assert.ok(html.indexOf('<h2>실시간</h2>') < html.indexOf('<h2>내 경기</h2>'), '실시간이 내 경기보다 먼저');
@@ -392,7 +392,7 @@ test('homeCard: 대회 기간(navOn)만, D-day, 대회 이름, 누르면 tab ddb
   assert.ok(/data-act="tab" data-v="ddb"/.test(html));
   assert.ok(html.includes('D-17'));
   assert.ok(html.includes('아듀 2026 뚠뚠배'));
-  assert.ok(html.includes('김하나·이두리'), '내 팀');
+  assert.ok(html.includes('<u class="tv-meu">김하나</u>·이두리'), '내 팀(12/16 내 이름 밑줄)');
   assert.ok(!html.includes('진행 중'), '당일 아니면 진행 수 없음');
   html = draw('homeCard', { today: '2026-11-01' }).html;
   assert.strictEqual(html, '', '30일보다 전이면 안 보임');
@@ -533,8 +533,38 @@ test('홈 예측 카드(12/16 급수): 조 제목에 급수 얼굴과 급수 색
 
 test('홈(12/16 급수): 실시간 코트·내 경기의 조 표시에 작은 얼굴, 색은 급수 색', () => {
   const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p01' } });
-  assert.ok(/<span class="tv-sd" style="--g:var\(--tq-g1\)"><i class="face face-lb tv-sdf" aria-hidden="true"><\/i>랍스터<\/span>/.test(html), String(html.match(/<span class="tv-sd[^]{0,120}/)));
-  assert.ok(/<span class="tv-sd" style="--g:var\(--tq-g3\)"><i class="face face-bf tv-sdf"/.test(html), '소갈비 초록');
+  assert.ok(/<span class="tv-sd hf" style="--g:var\(--tq-g1\)"><i class="face face-lb tv-sdf" aria-hidden="true"><\/i>랍스터<\/span>/.test(html), String(html.match(/<span class="tv-sd[^]{0,120}/)));
+  assert.ok(/<span class="tv-sd hf" style="--g:var\(--tq-g3\)"><i class="face face-bf tv-sdf"/.test(html), '소갈비 초록');
+});
+
+test('12/16 김형준 "내 이름에 밑줄": 회원 화면 팀 이름에서 내 이름만 <u class="tv-meu">, 다른 사람 이름은 그대로', () => {
+  let { html } = draw('home', { live: LIVE_MID, ui: { me: 'p01' } });
+  assert.ok(html.includes('<u class="tv-meu">김하나</u>·이두리'), '내 팀 카드·실시간·내 경기');
+  assert.ok(!/<u class="tv-meu">이두리/.test(html), '같은 팀 다른 사람은 밑줄 없음');
+  assert.ok(!/<u class="tv-meu">(?!김하나)/.test(html), '밑줄은 내 이름만');
+  ({ html } = draw('bracket', { live: LIVE_MID, ui: { me: 'p03' }, g: '1' }));
+  assert.ok(html.includes('<u class="tv-meu">박세찬</u>'), '대진 화면도');
+  assert.ok(/<span class="tv-lt">B<\/span><span><u class="tv-meu">박세찬<\/u>·최네오<\/span>/.test(html), '팀 목록 줄(flex)에서도 이름 한 덩어리');
+  ({ html } = draw('standings', { live: LIVE_MID, ui: { me: 'p03' }, g: '1' }));
+  assert.ok(html.includes('<u class="tv-meu">박세찬</u>'), '순위 화면도');
+  ({ html } = draw('home', { live: {}, ui: { me: 'p01' }, pred: OPEN(), pk: {} }));
+  assert.ok(/data-t="1t1"[^>]*><span class="tv-pk-n"><u class="tv-meu">김하나<\/u>·이두리<\/span>/.test(html), '예측 팀 버튼도(이름을 한 덩어리로 — 버튼 flex 간격에 안 벌어지게)');
+  ({ html } = draw('home', { live: LIVE_MID, ui: { me: 'p99' } }));
+  assert.ok(!html.includes('tv-meu'), '대회에 없는 사람은 밑줄 없음');
+});
+
+test('디자인 검토(12/16): 조 경기가 하나도 안 끝났으면 내 팀 순위·조 순위·순위표에 "1위" 대신 – / "경기 전"', () => {
+  let { html } = draw('home', { live: {}, ui: { me: 'p01' } });
+  assert.ok(/<div class="tv-me-rk"><b class="num">–<\/b><small>경기 전<\/small><\/div>/.test(html), String(html.match(/tv-me-rk[\s\S]{0,80}/)));
+  assert.ok(!/class="tv-rk r1 num">1</.test(html), '조 순위 요약도 1 아님');
+  ({ html } = draw('standings', { live: {}, ui: { me: 'p01' }, g: '1' }));
+  assert.ok(!/class="tv-rk r1 num">1</.test(html), '순위 화면도');
+  ({ html } = draw('home', { live: LIVE_MID, ui: { me: 'p01' } }));
+  assert.ok(/<div class="tv-me-rk"><b class="num">1위<\/b>/.test(html), '경기가 끝나면 그대로');
+});
+test('디자인 검토(12/16): 조 표시에 얼굴이 있으면 색 점은 안 붙음(hf)', () => {
+  const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p01' } });
+  assert.ok(/<span class="tv-sd hf" style="--g:var\(--tq-g1\)"><i class="face face-lb tv-sdf"/.test(html));
 });
 
 console.log(`\n${passed} passed`);

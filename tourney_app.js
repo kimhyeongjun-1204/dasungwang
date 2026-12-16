@@ -91,6 +91,13 @@ var TApp = (function () {
     var R = ctx.remote();
     return R.tPredBoard ? R.tPredBoard(tid).then(function (b) { return b || null; }, function () { return null; }) : Promise.resolve(null);
   }
+  // 로그인 상태가 바뀌면(새로 로그인 · 기억한 로그인 확인이 늦게 끝남 · 로그아웃) 내 예측만 다시 읽기 (12/16)
+  function predMineLoad() {
+    var t = cur(); if (!t || !ctx) return Promise.resolve();
+    var mt = ctx.member && ctx.member(), R = ctx.remote();
+    if (!mt || !mt.ok || !mt.token || !R.tPredMine) { st.predMine = null; return Promise.resolve(); }
+    return R.tPredMine(mt.token, t.id).then(function (m) { st.predMine = m || null; ctx.render(); }, function () { });
+  }
   function predSubmit(picks) {
     var t = cur(); if (!t || !ctx) return Promise.reject({ code: 'no_tournament' });
     var mt = ctx.member(); if (!mt || !mt.ok || !mt.token) { ctx.toast('예측은 로그인한 회원만 낼 수 있어요.'); return Promise.reject({ code: 'unauthorized' }); }
@@ -295,7 +302,7 @@ var TApp = (function () {
     load: load, refreshLive: refreshLive, cur: cur, liveMap: liveMap, resMap: resMap, awayMap: awayMap, pick: pick,
     tablet: tablet, tabletLogin: tabletLogin, tabletCourt: tabletCourt, tabletOut: tabletOut,
     isAdmin: isAdmin, isStaff: isStaff, me: me, isEntrant: isEntrant, action: action, errText: errText, ERR: ERR,
-    predSubmit: predSubmit, navOn: navOn, page: page, homeCard: homeCard, go: go, standalone: standalone, standalonePage: standalonePage,
+    predSubmit: predSubmit, predMineLoad: predMineLoad, navOn: navOn, page: page, homeCard: homeCard, go: go, standalone: standalone, standalonePage: standalonePage,
     onAct: onAct, onInput: onInput, ctx: function () { return ctx; },
   };
 })();

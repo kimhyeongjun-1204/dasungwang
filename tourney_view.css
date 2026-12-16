@@ -223,3 +223,7 @@ button.tv-ct:hover { border-color: var(--tv-plum); }
 .tv-pr-g .face { width: 18px; height: 18px; }
 .tv-pr-rk { min-width: 44px; padding: 4px 8px; border-radius: 8px; border: 1.5px solid color-mix(in srgb, var(--g, #999) 45%, #fff); color: var(--g, var(--text)); font-weight: 800; text-align: center; }
 .tv-pr-rk.top { background: var(--g, var(--tq-plum)); border-color: var(--g, var(--tq-plum)); color: #fff; }
+/* 12/16 내 이름 밑줄 */
+u.tv-meu { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: currentColor; }
+.tv-sd.hf::before { display: none; }   /* 12/16: 얼굴이 있으면 색 점 빼기 */
+.tv-psub:not([disabled]) { background: var(--tq-plum); border-color: var(--tq-plum); color: #fff; }   /* 12/16 디자인 검토: 누를 수 있을 땐 채운 주 버튼 */

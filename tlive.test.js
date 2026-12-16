@@ -910,10 +910,26 @@ test('급수 얼굴(12/16 "전반적으로"): 경기 진행 순서·당겨오기
   const c = open({ ui: { op: true }, token: 'op' }); c.gradeCh = { '랍스터': 'lb', '소갈비': 'bf' };
   const t = TA.st.list[0]; t.setup.groups[0].name = '1시드 랍스터'; t.setup.groups[1].name = '2시드 소갈비';
   const prog = TL.views.progress(c, TA.st);
-  assert.ok(/<small class="muted"><i class="face face-(lb|bf) tl-gf" aria-hidden="true"><\/i>(랍스터|소갈비) /.test(prog), '코트 순서 줄');
+  assert.ok(/<div class="tl-row nx[^"]*" style="--gc:var\(--tq-g[13]\)"><i class="face face-(lb|bf)"/.test(prog), '코트 순서 줄: 왼쪽 얼굴(12/16 디자인 검토 뒤 글줄 안 얼굴은 뺌)');
   const h0 = global.location.hash; global.location.hash = '#board/1';
   let board; try { board = TL.views.board(c, TA.st); } finally { global.location.hash = h0; }
   assert.ok(/tl-btag">1코트 · <i class="face face-lb tl-gf"/.test(board), '전자 점수판 머리: ' + board.slice(0, 200));
+});
+
+test('디자인 검토(12/16): 코트 순서 줄은 조 표시 하나만(얼굴 있으면 점 없음, 글줄 안 얼굴 반복 없음), 팀 이름은 중간에서 안 끊김', () => {
+  const c = open({ ui: { op: true }, token: 'op' }); c.gradeCh = { '랍스터': 'lb', '소갈비': 'bf' };
+  const t = TA.st.list[0]; t.setup.groups[0].name = '1시드 랍스터'; t.setup.groups[1].name = '2시드 소갈비';
+  const prog = TL.views.progress(c, TA.st);
+  const row = (prog.match(/<div class="tl-row nx[^"]*"[\s\S]*?<\/span><\/div>/) || [''])[0];
+  assert.strictEqual((row.match(/class="face /g) || []).length, 1, '얼굴 하나: ' + row);
+  assert.ok(!/tl-dot/.test(row), '얼굴 있으면 점 없음');
+  assert.ok(/<span class="tl-tn">[^<]*<\/span> <i>vs<\/i> <span class="tl-tn">/.test(prog), '팀마다 묶음');
+});
+test('디자인 검토(12/16): 빔 순위표는 그 조 경기가 하나도 안 끝났으면 순위 대신 –', () => {
+  const c = open({ ui: { me: null }, live: {} });
+  const html = TL.views.tv(c, TA.st);
+  assert.ok(!/<tr><td class="num">1<\/td>/.test(html), '모두 1위로 안 보임');
+  assert.ok(/<tr><td class="num">–<\/td>/.test(html));
 });
 
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });

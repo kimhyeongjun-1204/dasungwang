@@ -196,7 +196,8 @@ var TLive = (function () {
     return (ch ? '<i class="face face-' + ch + ' tl-gf" aria-hidden="true"></i>' : '') + ctx.esc(gLabel(setup, gid));
   }
   function dot(setup, gid) { return '<span class="tl-dot" style="' + gVar(setup, gid) + '" aria-hidden="true"></span>'; }
-  function vs(ctx, setup, m) { var pm = ctx.pm(); return ctx.esc(teamName(setup, pm, m.a)) + ' <i>vs</i> ' + ctx.esc(teamName(setup, pm, m.b)); }
+  // 12/16 디자인 검토: 줄이 넘어가도 팀 이름 중간에서 안 끊기게 팀마다 묶음
+  function vs(ctx, setup, m) { var pm = ctx.pm(); return '<span class="tl-tn">' + ctx.esc(teamName(setup, pm, m.a)) + '</span> <i>vs</i> <span class="tl-tn">' + ctx.esc(teamName(setup, pm, m.b)) + '</span>'; }
   function findM(setup, id) { return byId(setup.matches, id); }
   function staffOnly() { return '<section class="card empty"><b>경기 진행은 돼장·도우미만 볼 수 있어요.</b></section>'; }
   // 경과 분은 30초마다 다시 그려서 맞춤 (경기 진행·빔·전자 점수판을 보고 있을 때만)
@@ -246,8 +247,9 @@ var TLive = (function () {
         (q.length ? q.map(function (m, i) {
           var blk = i === 0 && nn && nn.m.id === m.id && nn.why;
           var why = blk ? '<span class="tl-why"><b class="tl-blk">지금 못 함</b> ' + esc(whyLines(nn, s, pm).join(' · ')) + '</span>' : '';
-          return '<div class="tl-row' + (i === 0 ? ' nx' : '') + (blk ? ' blocked' : '') + '" style="' + gVar(s, m.group) + '">' + dot(s, m.group) + (gFace(ctx, s, m.group, true) || '') +
-            '<span class="tl-no num">' + (i === 0 ? '다음' : (i + 1) + '') + '</span><span class="tl-t"><small class="muted">' + gTag(ctx, s, m.group) + ' ' + stageLabel(m) + '</small> ' + vs(ctx, s, m) + why + '</span></div>';
+          // 12/16 디자인 검토: 조 표시는 왼쪽 얼굴 하나(없으면 점), 글줄엔 몇 번째만
+          return '<div class="tl-row' + (i === 0 ? ' nx' : '') + (blk ? ' blocked' : '') + '" style="' + gVar(s, m.group) + '">' + (gFace(ctx, s, m.group) || dot(s, m.group)) +
+            '<span class="tl-no num">' + (i === 0 ? '다음' : (i + 1) + '') + '</span><span class="tl-t"><small class="muted">' + stageLabel(m) + '</small> ' + vs(ctx, s, m) + why + '</span></div>';
         }).join('') : '<p class="small muted">이 코트에 남은 경기가 없어요.' + (s.groups.some(function (g) { return TT().gCourts(g).indexOf(+no) >= 0 && TT().PO_FORMATS[g.format]; }) ? ' 리그가 끝났으면 관리에서 플레이오프를 추가해 주세요.' : '') + '</p>') + '</section>';
     }).join('');
     // 완료 (접힘)
@@ -547,7 +549,7 @@ var TLive = (function () {
       return '<div class="tlv-st" style="' + gVar(s, g.id) + '"><div class="tlv-sth">' + gFace(ctx, s, g.id, true) + '<b>' + esc(gLabel(s, g.id)) + '</b><span>' + (TT().FORMAT_NAME[g.format] || '리그') + ' · ' + gr.done + '/' + gr.total + ' 경기 끝' + (gr.po ? ' · 플레이오프' : '') + '</span></div>' +
         '<table><thead><tr><th>순위</th><th class="t">팀</th><th>승</th><th>패</th><th>득실</th></tr></thead><tbody>' +
         gr.rows.map(function (r) {
-          return '<tr><td class="num">' + r.rank + '</td><td class="t">' + esc(teamName(s, pm, r.team)) + '</td><td class="num">' + r.w + '</td><td class="num">' + r.l + '</td>' +
+          return '<tr><td class="num">' + (gr.done ? r.rank : '–') + '</td><td class="t">' + esc(teamName(s, pm, r.team)) + '</td><td class="num">' + r.w + '</td><td class="num">' + r.l + '</td>' +
             '<td class="num ' + (r.diff > 0 ? 'up' : r.diff < 0 ? 'down' : '') + '">' + (r.diff > 0 ? '+' + r.diff : r.diff < 0 ? '−' + (-r.diff) : '0') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }).join('');

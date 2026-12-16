@@ -665,6 +665,10 @@ var Tourney = (function () {
   // 다승왕과 같은 색: 캐비어·랍스터 빨강(g1) · 소갈비·양갈비 초록(g3) · 돼지갈비·닭갈비 분홍(g4). 급수 없는 조는 조 순서(g1~g4)
   var GRADES = ['돼지갈비', '캐비어', '랍스터', '소갈비', '양갈비', '닭갈비'];   // 긴 것 먼저
   var GRADE_G = { '캐비어': 1, '랍스터': 1, '소갈비': 3, '양갈비': 3, '돼지갈비': 4, '닭갈비': 4 };
+  // 그 조 리그 경기가 하나라도 끝났나(12/16 디자인 검토: 경기 전엔 모두 공동 1위로 보여서 순위 대신 –)
+  function groupStarted(setup, live, gid) {
+    return (setup.matches || []).some(function (m) { var L = live && live[m.id]; return String(m.group) === String(gid) && !isPo(m) && L && L.status === 'done'; });
+  }
   function gradeOf(name) { for (var i = 0; i < GRADES.length; i++) if (String(name || '').indexOf(GRADES[i]) >= 0) return GRADES[i]; return null; }
   function groupColor(setup, gid) {
     var gs = (setup && setup.groups) || [], i = gs.map(function (g) { return g.id; }).indexOf(gid), k = i >= 0 ? gradeOf(gs[i].name) : null;
@@ -673,6 +677,6 @@ var Tourney = (function () {
 
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
     groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts,
-    predGroups: predGroups, maskName: maskName, leagueDone: leagueDone, champOdds: champOdds, predOdds: predOdds, predRank: predRank, predRanks: predRanks, gradeOf: gradeOf, groupColor: groupColor };
+    predGroups: predGroups, maskName: maskName, leagueDone: leagueDone, champOdds: champOdds, predOdds: predOdds, predRank: predRank, predRanks: predRanks, gradeOf: gradeOf, groupColor: groupColor, groupStarted: groupStarted };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;
