@@ -141,6 +141,9 @@ var TLive = (function () {
         var po = (s.matches || []).filter(function (m) { return m.group === g.id && TT().isPo(m); });
         return { g: g, idx: i, rows: TT().standings(s, live, g.id, { lots: g.lots }), total: ms.length, po: po.length > 0,
           done: ms.filter(function (m) { return live[m.id] && live[m.id].status === 'done'; }).length };
+      }).sort(function (x, y) {   // 12/17 김형준 "밑에 순위도 위랑 똑같이": 그 조 첫 코트 순서(코트 없으면 뒤, 같으면 원래 순서)
+        var cx = Math.min.apply(null, TT().gCourts(x.g).concat([1e9])), cy = Math.min.apply(null, TT().gCourts(y.g).concat([1e9]));
+        return cx - cy || x.idx - y.idx;
       }),
     };
   }
@@ -556,7 +559,9 @@ var TLive = (function () {
     // 12/16 김형준: 위 제목 줄(대회 이름·리본·실시간·날짜)은 지우고 나머지를 크게 — 이름은 화면 읽기용으로만
     return '<div class="tlv">' + TApp.YE_DECO + '<h1 class="tq-sr">' + esc(t.name) + '</h1>' +
       '<section class="tlv-courts" style="grid-template-columns:repeat(' + Math.max(v.courts.length, 1) + ',minmax(0,1fr))">' + courts + '</section>' +
-      '<div class="tlv-bot"><section class="tlv-sts" style="grid-template-columns:repeat(' + Math.max(v.groups.length, 1) + ',minmax(0,1fr))">' + sts + '</section>' + tvPred(ctx, st, s, pm) + '</div></div>';
+      // 12/17 김형준 "상자 열 위아래 맞춰주고": 아래 줄(순위 + 우승 예측)을 위 코트 줄과 같은 격자로 — 칸 수가 같으면 열이 맞음
+      (function () { var pr = tvPred(ctx, st, s, pm), k = Math.max(v.groups.length + (pr ? 1 : 0), 1);
+        return '<div class="tlv-bot" style="grid-template-columns:repeat(' + k + ',minmax(0,1fr))"><section class="tlv-sts">' + sts + '</section>' + pr + '</div>'; })() + '</div>';
   });
   // 빔 '다음' 줄: 두 줄로 넘어가도 팀 이름 중간에서 안 끊기게 팀마다 묶음
   function tvVs(ctx, s, pm, m) { var esc = ctx.esc; return '<span class="tlv-nt">' + esc(teamName(s, pm, m.a)) + '</span> <i>vs</i> <span class="tlv-nt">' + esc(teamName(s, pm, m.b)) + '</span>'; }

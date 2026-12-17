@@ -455,6 +455,18 @@ test('심판 점수판: 핸디 경기는 시작 점수부터(−1 막힘), 없�
   html = TL.views.ref(c, TA.st);
   assert.ok(/data-act="t-ref-close"/.test(html) && /코트에 들어간 경기가 아니에요/.test(html));
 });
+test('12/17 김형준 "상자 열 위아래 맞춰주고 밑에 순위도 위랑 똑같이 닭·랍·소 순서로": 아래 순위는 그 조 첫 코트 순서, 아래 줄(순위+우승 예측)은 한 격자라 칸 수가 같으면 위 코트 칸과 열이 맞음', () => {
+  const c = open({ ui: { me: null } });
+  const t = TA.st.list[0]; t.setup.groups[0].court = 3; t.setup.groups[1].court = 1;   // 랍스터 3코트, 소갈비 1코트 → 아래는 소갈비 먼저
+  const html = TL.views.tv(c, TA.st);
+  const names = [...html.matchAll(/class="tlv-sth">[\s\S]*?<b>([^<]*)<\/b>/g)].map(x => x[1]);
+  assert.ok(names.length === 2 && /소갈비/.test(names[0]) && /랍스터/.test(names[1]), '코트 순서: ' + names);
+  const k = (html.match(/class="tlv-st\b/g) || []).length + (html.match(/class="tlv-pred\b/g) || []).length;
+  assert.ok(new RegExp('<div class="tlv-bot" style="grid-template-columns:repeat\\(' + k + ',minmax\\(0,1fr\\)\\)">').test(html), '아래 줄 한 격자 ' + k + '칸: ' + String(html.match(/<div class="tlv-bot[^>]*>/)));
+  const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_live.css'), 'utf8');
+  assert.ok(/\.tlv-bot \{[^}]*display: grid[^}]*gap: 1vw[^}]*padding: 0 1\.4vw/.test(css) && /\.tlv-bot \.tlv-sts \{ display: contents; \}/.test(css), '위 코트 줄과 같은 간격·여백');
+  assert.ok(/\.tlv-st th \{[^}]*white-space: nowrap/.test(css), '칸이 좁아져도 머리글 한 줄(8팀 조가 안 잘리게)');
+});
 test('빔프로젝터: 코트 3칸(점수·다음 경기)과 시드별 순위, 로그인 없이', () => {
   const c = open({ ui: { me: null } });
   const html = TL.views.tv(c, TA.st);
