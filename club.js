@@ -44,8 +44,11 @@ var Club = (function () {
   }
   function postUrl(post) { return BAND + '/post/' + post; }
   // 행사 당일이고 따로 페이지(live)가 있으면 그날만 홈 맨 위 큰 카드 (2026-11-27 청백전, 다승왕과 자리 바꿈)
+  // 12/17 김형준 "홈의 다승왕 상자는 잠시 내리고 토요일까진 뚱뚱배를 메인 상자로": 이 날짜까지 홈 다승왕 상자 숨김
+  var DSW_PAUSE = ['2026-12-17', '2026-12-19'];
+  function dswPaused(today) { return today >= DSW_PAUSE[0] && today <= DSW_PAUSE[1]; }
   function heroEvent(today, events) { return (events || EVENTS).filter(function (e) { return e.live && e.date === today; })[0] || null; }
 
-  return { BAND: BAND, NOTICES: NOTICES, SIGNUPS: SIGNUPS, EVENTS: EVENTS, activeNotices: activeNotices, currentSignup: currentSignup, upcoming: upcoming, postUrl: postUrl, heroEvent: heroEvent };
+  return { BAND: BAND, NOTICES: NOTICES, SIGNUPS: SIGNUPS, EVENTS: EVENTS, activeNotices: activeNotices, currentSignup: currentSignup, upcoming: upcoming, postUrl: postUrl, heroEvent: heroEvent, dswPaused: dswPaused };
 })();
 if (typeof module !== 'undefined') module.exports = Club;
