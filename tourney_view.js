@@ -238,15 +238,15 @@ var TView = (function () {
   // ---- 대회 홈 ----
   // 내 다음 경기(12/8 김형준): 몇 코트 · 몇 경기 뒤 · 약 몇 분 뒤. 경기 시간은 오늘 기록 평균(없으면 추정)
   function nextBox(ctx, s, live, tid) {
-    var esc = ctx.esc, pm = ctx.pm(), now = Date.now(), n = TT().myNext(s, live, tid, now);
+    var esc = ctx.esc, pm = ctx.pm(), now = qBase(TApp.cur(), Date.now()), n = TT().myNext(s, live, tid, now);   // 12/18 시작 전엔 17:30부터
     if (!n) return '';
     var opp = tnH(s, n.m.a === tid ? n.m.b : n.m.a, pm);
     if (n.kind === 'playing') return '<div class="tv-next now"><b>지금 ' + n.court + '코트에서 경기 중</b><div class="small">vs ' + opp + '</div></div>';
-    var cy = TT().cycleMin(s, live, n.m.target), hm = hhmm(n.at);
+    var hm = hhmm(n.at);
     var main = n.ahead === 0 ? '곧 내 차례 · <span class="num">' + n.court + '</span>코트로 와 주세요'
       : '<span class="num">' + n.court + '</span>코트 · <span class="num">' + n.ahead + '</span>경기 뒤 · 약 <span class="num">' + n.min + '</span>분' + (hm ? ' <small>(' + hm + '쯤)</small>' : '');
-    return '<div class="tv-next"><span class="tv-next-t">다음 경기</span><b>' + main + '</b><div class="small">vs ' + opp + ' · ' + esc(noLabel(n.m)) +
-      '<span class="muted"> · 한 경기 평균 ' + cy.min + '분 기준 ' + (cy.measured ? '(오늘 기록)' : '예상') + '</span></div></div>';
+    // 12/18 김형준 "한 경기 15분 예상도 지우고"
+    return '<div class="tv-next"><span class="tv-next-t">다음 경기</span><b>' + main + '</b><div class="small">vs ' + opp + ' · ' + esc(noLabel(n.m)) + '</div></div>';
   }
 
   // ===== 12/17 15:15 김형준 "내가 몇 번째고 몇 경기 정도 뒤에 하겠구나 한눈에" =====
@@ -443,7 +443,7 @@ var TView = (function () {
     if (mine) mines.forEach(function (mine, mi) {   // 12/17 두 팀에 든 사람은 팀마다 카드
       var g = groupById(s, mine.group), sm = teamSummary(s, live, mine.group, mine.id);
       out += '<section class="card tv-me" style="--g:' + gColor(s, mine.group) + '"><div class="tv-me-h">' + faceHtml(ctx, pm[me] && ctx.gradeCh[pm[me].grade]) +
-        '<div class="tv-me-n"><small>내 팀 · ' + esc(gn(g)) + '</small><b>' + tnH(s, mine.id, pm) + '</b></div>' +
+        '<div class="tv-me-n"><b>' + tnH(s, mine.id, pm) + '</b></div>' +   // 12/18 김형준 "내 팀 랍스터 문구 필요없" (조는 얼굴·색으로)
         (TT().groupStarted(s, live, mine.group) ? '<div class="tv-me-rk"><b class="num">' + sm.rank + '위</b><small>' + sm.n + '팀 중</small></div></div>' : '<div class="tv-me-rk"><b class="num">–</b><small>경기 전</small></div></div>') +
         '<div class="tv-stats"><div><b class="num">' + sm.w + '승 ' + sm.l + '패</b><small>전적</small></div>' +
         '<div><b class="num ' + (sm.diff > 0 ? 'up' : sm.diff < 0 ? 'down' : '') + '">' + fmtDiff(sm.diff) + '</b><small>득실</small></div>' +
@@ -767,7 +767,8 @@ var TView = (function () {
     var live = st.live || {}, n = Object.keys(live).filter(function (k) { return live[k] && live[k].status === 'playing'; }).length;
     var sub = n ? '지금 <b class="num">' + n + '</b>경기 진행 중' : ctx.esc(TApp.predDeadline(t)) + (t.venue ? ' · ' + ctx.esc(t.venue) : '');
     var ids = t.setup ? teamsOf(t.setup, TApp.me()).map(function (y) { return y.id; }) : [], x = ids.length && myQ(t, live, ids)[0];   // 12/17 참가자면 내 다음 경기
-    var hint = x ? '<span class="tv-hgo-me">내 다음 경기 · ' + mqHead(x) + (x.kind === 'playing' ? '' : ' · ' + hhmm(x.at) + '쯤') + ' <b>›</b></span>'
+    // 12/18 김형준 "상대 그러면 간단히 형준·진호 이렇게": 성 빼고
+    var hint = x ? '<span class="tv-hgo-me">내 다음 경기 · ' + mqHead(x) + (x.kind === 'playing' ? '' : ' · ' + hhmm(x.at) + '쯤') + ' · <span class="tv-nw">vs ' + givenNames(t.setup, x.m.a === x.tid ? x.m.b : x.m.a, ctx.pm()) + ' <b>›</b></span></span>'
       : '<span class="tv-hgo-a">코트 · 내 경기 · 대진 · 순위 <b>›</b></span>';
     return '<button class="ev-card tv-hgo" data-act="t-open"><span class="tv-hgo-t">' + ctx.esc(t.name) + '</span><span class="tv-hgo-l">' + sub + '</span>' + hint + '</button>';
   }

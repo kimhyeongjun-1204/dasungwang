@@ -410,3 +410,12 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 .tv-pbx.top .tv-pbx-k b { color: var(--g); }
 .tv-pbx-live { font-size: 11px; font-weight: 800; color: #D23A3A; white-space: nowrap; }
 .tv-gn-ct { margin-left: 6px; padding: 2px 10px; border-radius: 999px; font-size: 14px; font-weight: 800; vertical-align: 2px; background: color-mix(in srgb, var(--g) 16%, var(--surface, #fff)); color: var(--g); }
+
+/* ===== 12/18 08:35 김형준 "색깔 너무 컬러풀한데 색 좀 줄여 주고, 저 형광펜은 없어도 됨" — 내 팀 카드 무채색 위주 ===== */
+.tv-me .tv-me-n b, .tv-me .tv-me-rk b, .tv-next b { color: var(--text-1, #20264F); }
+.tv-me .tv-stats div { background: var(--surface-2, #F4F5F8); }
+.tv-next { background: var(--surface-2, #F4F5F8); border-color: var(--line-2, #E3E6EE); }
+.tv-next.now { background: color-mix(in srgb, #FF5A5A 6%, var(--surface, #fff)); border-color: color-mix(in srgb, #FF5A5A 25%, transparent); }
+u.tv-meu { background: none; padding: 0; }
+.tv-hgo-me { word-break: keep-all; }
+.tv-nw { white-space: nowrap; }
