@@ -300,8 +300,7 @@ test('home(참가자): 내 팀 → 실시간(코트) → 내 경기 (12/2 김형
   assert.ok(!html.includes('data-act="t-ref"') && !html.includes('심판 하기'), '심판 하기 없음');
   assert.ok(/class="num tv-pa">14<\/b>[\s\S]*?class="num tv-pb">11<\/b>/.test(html), '진행 중 점수(코트 카드)');
   assert.ok(html.includes('패배') && html.includes('17 : 21'), '내 끝난 경기(1-1 b쪽) 패배 17:21');
-  assert.ok(html.includes('17:30'), '시작 시각');
-  assert.ok(html.includes('풍덕초 체육관'));
+  // 12/17 16:59 김형준 "대회 정보는 필요 없어" → 시작 시각·장소 줄(대회 정보 카드)은 뺐음(장소·일시는 앱 홈 바로 가기 상자에 있음). 새 테스트에서 카드 없음을 확인
 });
 test('home(참가자 아님): 내 팀 칸 대신 안내, 코트 카드는 보기만(t-ref 없음)', () => {
   const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p99' } });
@@ -853,6 +852,11 @@ test('12/17 두 팀: 앱 홈 상자는 두 팀 중 더 먼저 할 경기', () =>
   const live = { '3-1': P(3, 3, 2) }; live['3-1'].started_at = Date.now();   // 두 번째 팀(3t1)이 뛰는 중
   const { html } = draw('homeCard', { today: '2026-12-18', live, ui: { me: 'p01' }, setup: twoTeams() });
   assert.ok(/tv-hgo-me">내 다음 경기 · 지금 <b class="num">3<\/b>코트에서 경기 중/.test(html), html.slice(0, 400));
+});
+
+test('12/17 16:59 김형준 "대회 정보는 필요 없어": 뚱뚱배 홈에 대회 정보 카드 없음', () => {
+  const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p01' } });
+  assert.ok(!/tv-info/.test(html) && !/대회 정보/.test(html));
 });
 
 console.log(`\n${passed} passed`);

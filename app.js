@@ -1456,7 +1456,8 @@
             GROUP_GRADES[g.id].map(function (c) { return '<i class="ch ch-' + c + '"></i>'; }).join('') + '</span><b>' + esc(gname(g.id)) + '</b><small class="num">' + g.members.length + '명</small></button>';
         }).join('') + '</div>' +
         // 12/2 김형준: 대회 날 심판 태블릿(3대)은 회원 로그인 대신 태블릿 PIN으로
-        '<a class="lg-tablet small" href="#tablet">🏸 대회 심판 태블릿으로 들어가기</a></section>';
+        // 12/17 김형준 "로그인에서 빔프 들어갈 수 있게 빔프 버튼": 빔프로젝터(#tv)·심판 태블릿 나란히
+        '<div class="lg-dev"><a class="btn lg-devbtn" href="#tv">📽️ 빔프로젝터</a><a class="btn lg-devbtn" href="#tablet">🏸 심판 태블릿</a></div></section>';
     }
     var g = LG.filter(function (x) { return x.id === lg.gid; })[0] || { members: [] };
     if (lg.step === 'name' || !lg.pid) {
