@@ -207,7 +207,7 @@ button.tl-row:hover { background: var(--surface-2); }
 .tlv-sth b { font-size: 1.8vw; font-weight: 900; color: var(--gc, var(--tq-plum)); white-space: nowrap; }
 .tlv-sth span { font-size: 1.2vw; color: #6B5A66; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tlv-st table { width: 100%; border-collapse: collapse; font-size: 1.5vw; }
-.tlv-st th { padding: 0.2vw 0.3vw; border-bottom: 1px solid #E6DDE2; font-size: 1.15vw; font-weight: 700; color: #6B5A66; text-align: center; }
+.tlv-st th { padding: 0.2vw 0.3vw; border-bottom: 1px solid #E6DDE2; font-size: 1.15vw; font-weight: 700; color: #6B5A66; text-align: center; white-space: nowrap; }   /* 12/17 칸이 좁아져 '순위'가 두 줄 → 소갈비 8위가 잘려서 한 줄로 */
 .tlv-st td { padding: 0.22vw 0.3vw; line-height: 1.2; border-bottom: 1px solid #F3EDF0; text-align: center; }
 .tlv-st .t { text-align: left; }
 .tlv-st td.t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 55%; }
@@ -292,10 +292,10 @@ button.tl-row:hover { background: var(--surface-2); }
 .tl-tab .tl-pull .tl-put { min-height: 48px; font-size: 16px; }
 
 /* 12/16 빔 우승 예측: 순위표 오른쪽 좁은 칸 */
-.tlv-bot { flex: 1 1 0; display: flex; gap: 1vw; min-height: 0; overflow: hidden; padding-right: 1.4vw; }
+.tlv-bot { flex: 1 1 0; display: grid; gap: 1vw; min-height: 0; overflow: hidden; padding: 0 1.4vw; }   /* 12/17 위 코트 줄(.tlv-courts)과 같은 간격·여백 → 칸 수가 같으면 열이 맞음 */
 .tlv-bot .tlv-st { overflow: hidden; }
-.tlv-bot .tlv-sts { flex: 1; min-width: 0; padding-right: 0; }
-.tlv-pred { flex: 0 0 22vw; display: flex; flex-direction: column; gap: 0.4vw; min-width: 0; min-height: 0; overflow: hidden; padding: 0.8vw 1.1vw; background: #fff; border: 1px solid #E6DDE2; border-top: 0.35vw solid var(--tq-gold, #E8B53A); border-radius: 1vw; box-shadow: 0 0.1vw 0.3vw rgb(42 22 49 / .06); }
+.tlv-bot .tlv-sts { display: contents; }
+.tlv-pred { display: flex; flex-direction: column; gap: 0.4vw; min-width: 0; min-height: 0; overflow: hidden; padding: 0.8vw 1.1vw; background: #fff; border: 1px solid #E6DDE2; border-top: 0.35vw solid var(--tq-gold, #E8B53A); border-radius: 1vw; box-shadow: 0 0.1vw 0.3vw rgb(42 22 49 / .06); }
 .tlv-pred h2 { margin: 0; font-size: 1.8vw; font-weight: 900; color: var(--tq-plum, #4A2340); }
 .tlv-pr-n { font-size: 1.2vw; color: #6B5A66; }
 .tlv-pr-cap { margin: 0.2vw 0 0; font-size: 1.3vw; font-weight: 800; color: #8A5A00; }
