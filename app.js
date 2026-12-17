@@ -1406,6 +1406,7 @@
     Object.keys(days).forEach(function (d) { cnt[days[d]]++; });
     var ch = GRADE_CH[me.grade];
     var out = '<section class="card my-me">' + (ch ? '<i class="face face-' + ch + '" aria-hidden="true"></i>' : '') + '<span><b>' + esc(me.name) + '</b><small class="muted">' + esc(me.grade || '급수 없음') + ' · ' + esc(gname(me.group)) + '조</small></span></section>';
+    out += TApp.myCard ? TApp.myCard() : '';   // 12/17 뚱뚱배 기간이면 내 경기 일정 (내 번째·몇 경기 뒤·약 몇 시)
     // 달력
     out += '<section class="card my-cal" aria-labelledby="my-cal-h"><div class="my-cal-head"><button class="btn sm" data-act="my-month" data-v="-1" aria-label="지난달">‹</button>' +
       '<h2 id="my-cal-h" class="num">' + ym.slice(0, 4) + '년 ' + (+ym.slice(5, 7)) + '월</h2><button class="btn sm" data-act="my-month" data-v="1" aria-label="다음 달">›</button></div>' +

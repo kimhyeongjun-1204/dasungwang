@@ -791,4 +791,68 @@ test('12/17 결과 글(밴드 붙여넣기): 대회 이름 · 조마다 🥇🥈
   assert.ok(/경기 · [\d,]+점/.test(txt), '숫자 줄');
 });
 
+// ---- 12/17 15:15 김형준 "대진 전체로 나와 있는 거 보기 힘들어, 내가 몇 번째고 몇 경기 뒤에 하겠구나 한눈에" ----
+test('12/17 대진 탭: 내 조면 맨 위 "내 경기"(코트·몇 경기 뒤·약 몇 시), 리그 표·전체 경기 순서는 접어 둠(눌러서 펼침)', () => {
+  const { html } = draw('bracket', { live: {}, ui: { me: 'p01' } });
+  assert.ok(/<section class="card tv-bmine"/.test(html), '내 경기 칸');
+  const mine = (html.match(/<section class="card tv-bmine"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(/<b class="num">1<\/b>코트/.test(mine) && /경기 뒤|곧 내 차례/.test(mine) && /쯤/.test(mine), mine.slice(0, 400));
+  assert.ok(/<details class="tv-fold tv-mxd"><summary>리그 표 보기/.test(html), '리그 표 접힘');
+  assert.ok(/<details class="tv-fold tv-ordd"><summary>전체 경기 순서 <span class="num">\d+<\/span>경기/.test(html), '전체 순서 접힘');
+  assert.ok(html.indexOf('tv-bmine') < html.indexOf('tv-mxd'), '내 경기가 위');
+  const other = draw('bracket', { live: {}, ui: { me: 'p01' }, g: '2' }).html;
+  assert.ok(!/tv-bmine/.test(other), '내 조가 아니면 내 경기 칸 없음');
+});
+test('12/17 내 정보 탭 "내 뚱뚱배 경기" 카드(TApp.myCard): 다음 경기 + 남은 경기 한 줄씩(번째·코트·몇 경기 뒤·약 몇 시), 참가자 아니면 없음', () => {
+  const c = fakeCtx({ today: '2026-12-18', ui: { me: 'p01' } }); TA.init(c);
+  TA.st.list = [TOUR(mkSetup())]; TA.st.tid = 't1'; TA.st.live = {}; TA.st.view = 'home';
+  const html = TA.myCard();
+  assert.ok(/^<section class="card tv-mycard"/.test(html), html.slice(0, 120));
+  assert.ok(/다음 경기/.test(html) && /<button class="btn tv-mycard-go" data-act="t-open">/.test(html));
+  const rows = html.match(/<li class="tv-mq/g) || []; assert.strictEqual(rows.length, 3, '1t1 남은 경기 3개');
+  assert.ok(/번째/.test(html) && /코트/.test(html) && /쯤/.test(html));
+  const c2 = fakeCtx({ today: '2026-12-18', ui: { me: 'p99' } }); TA.init(c2); TA.st.list = [TOUR(mkSetup())]; TA.st.tid = 't1'; TA.st.live = {};
+  assert.strictEqual(TA.myCard(), '', '참가자 아니면 없음');
+  const app = require('fs').readFileSync(require('path').join(__dirname, 'app.js'), 'utf8');
+  assert.ok(/function viewMy\(\) \{[\s\S]{0,1200}TApp\.myCard\(\)/.test(app), 'app.js 내 정보에 붙음');
+});
+test('12/17 앱 홈 바로 가기 상자: 참가자면 "내 다음 경기 · N코트 · M경기 뒤"', () => {
+  const { html } = draw('homeCard', { today: '2026-12-18', live: {}, ui: { me: 'p01' } });
+  assert.ok(/<span class="tv-hgo-me">내 다음 경기 · <b class="num">1<\/b>코트 · (곧 내 차례|<b class="num">\d+<\/b>경기 뒤) · \d\d:\d\d쯤/.test(html), html.slice(0, 400));
+  assert.ok(/<span class="tv-hgo-l">12\/18\(금\) 17:30/.test(html), '일시·장소 줄은 그대로');
+  assert.ok(/tv-hgo-a/.test(draw('homeCard', { today: '2026-12-18', live: {}, ui: { me: 'p99' } }).html), '참가자 아니면 원래 안내');
+});
+
+// ---- 12/17 16:47 두 팀에 든 사람(운영: 한 사람이 1시드·3시드 두 팀) — '내 팀'이 첫 팀만 잡던 것 ----
+function twoTeams() { const s = mkSetup(); const e = s.entrants.find(x => x.player_id === 'p15'); e.player_id = 'p01'; return s; }   // p01 = 1t1 + 3t1
+test('12/17 두 팀: 내 정보 카드에 두 팀 경기를 시각 순으로 합치고 조 표시, 같은 시각이면 겹침 경고', () => {
+  const c = fakeCtx({ today: '2026-12-18', ui: { me: 'p01' } }); TA.init(c);
+  TA.st.list = [TOUR(twoTeams())]; TA.st.tid = 't1'; TA.st.live = {}; TA.st.view = 'home';
+  const html = TA.myCard();
+  assert.strictEqual((html.match(/<li class="tv-mq/g) || []).length, 5, '1t1 3경기 + 3t1 2경기');
+  assert.ok(/랍스터/.test(html) && /닭갈비/.test(html), '어느 조 경기인지');
+  assert.ok(/tv-mq-clash/.test(html), '1코트·3코트 첫 경기가 둘 다 17:30 → 겹침 경고');
+  const one = fakeCtx({ today: '2026-12-18', ui: { me: 'p01' } }); TA.init(one); TA.st.list = [TOUR(mkSetup())]; TA.st.tid = 't1'; TA.st.live = {};
+  assert.ok(!/tv-mq-clash/.test(TA.myCard()), '한 팀이면 경고 없음');
+});
+test('12/17 두 팀: 대회 홈에 내 팀 카드 둘, 내 경기 목록도 두 팀 다', () => {
+  const { html } = draw('home', { live: {}, ui: { me: 'p01' }, setup: twoTeams() });
+  assert.strictEqual((html.match(/<section class="card tv-me"/g) || []).length, 2, '내 팀 카드 2');
+  const my = (html.match(/<section class="card tv-my">[\s\S]*?<\/section>/) || [''])[0];
+  assert.strictEqual((my.match(/class="tv-mm /g) || []).length, 5, my.slice(0, 200));
+});
+test('12/17 두 팀: 대진 탭 두 번째 팀 조에서도 내 경기·내 팀 표시, 예측 화면 내 팀 표시 둘', () => {
+  let { html } = draw('bracket', { live: {}, ui: { me: 'p01' }, setup: twoTeams(), g: '3' });
+  assert.ok(/tv-bmine/.test(html), '3시드에서도 내 경기');
+  assert.ok(/<li class="me">/.test(html), '3시드 팀 목록에 내 팀');
+  ({ html } = draw('pred', { live: {}, ui: { me: 'p01' }, setup: twoTeams(), pred: OPEN(), pedit: true }));
+  const card = (html.match(/tv-pred[\s\S]*?<\/section>/) || [''])[0];
+  assert.strictEqual((card.match(/tv-mytag/g) || []).length, 2, '내 팀 표시 2');
+});
+test('12/17 두 팀: 앱 홈 상자는 두 팀 중 더 먼저 할 경기', () => {
+  const live = { '3-1': P(3, 3, 2) }; live['3-1'].started_at = Date.now();   // 두 번째 팀(3t1)이 뛰는 중
+  const { html } = draw('homeCard', { today: '2026-12-18', live, ui: { me: 'p01' }, setup: twoTeams() });
+  assert.ok(/tv-hgo-me">내 다음 경기 · 지금 <b class="num">3<\/b>코트에서 경기 중/.test(html), html.slice(0, 400));
+});
+
 console.log(`\n${passed} passed`);

@@ -976,4 +976,20 @@ test('review: 앱이 들고 있는 시간은 숫자(ms, tourney_app이 Date.pars
   assert.strictEqual(num.spanMin, iso.spanMin); assert.strictEqual(num.avgMin, 17); assert.strictEqual(num.awards.longest.value, 25);
   assert.strictEqual(T.myReview(s, live, '1t0').mins, 35);
 });
+test('12/17 myQueue(김형준 "내가 몇 번째고 몇 경기 뒤에 하겠구나 한눈에"): 남은 내 경기 전부 — 코트·앞에 남은 경기 수·약 몇 분 뒤, 시간 순. 끝난 경기는 빼고 진행 중이면 맨 앞', () => {
+  const s = mkSetup([{ id: '1', n: 4 }]); s.groups[0].court = 1; s.matches = T.groupMatches(s);
+  const q = T.courtQueue(s, 1), tid = q[0].a, now = Date.parse('2026-12-18T09:00:00Z');
+  const mine = q.filter(m => m.a === tid || m.b === tid);
+  let r = need('myQueue')(s, {}, tid, now);
+  assert.strictEqual(r.length, mine.length, '내 경기 수만큼');
+  assert.deepStrictEqual(r.map(x => x.m.id), mine.map(m => m.id), '코트 순서대로');
+  assert.deepStrictEqual(r.map(x => x.ahead), mine.map(m => q.indexOf(m)), '앞에 남은 경기 수');
+  assert.strictEqual(r[1].min, r[1].ahead * 15, '21점 한 경기 15분(기록 없을 때)');
+  assert.strictEqual(r[0].court, 1); assert.strictEqual(r[0].at, now + r[0].min * 60000);
+  const live = {}; live[q[0].id] = { status: 'done', score_a: 21, score_b: 10 }; live[q[1].id] = { status: 'playing', court: 1, score_a: 3, score_b: 2, started_at: now - 5 * 60000 };
+  r = T.myQueue(s, live, tid, now);
+  assert.ok(!r.some(x => x.m.id === q[0].id), '끝난 경기 없음');
+  const first = r[0]; assert.strictEqual(first.kind, mine.includes(q[1]) ? 'playing' : 'wait');
+  assert.deepStrictEqual(T.myNext(s, live, tid, now) && T.myNext(s, live, tid, now).m.id, first.m.id, 'myNext = 첫 칸');
+});
 console.log('\n' + passed + ' passed');

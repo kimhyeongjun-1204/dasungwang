@@ -492,26 +492,34 @@ var Tourney = (function () {
   }
   // 내 팀 다음 경기(12/8 김형준): 그 코트 고정 순서에서 앞에 남은 경기 수(진행 중 포함)와 약 몇 분 뒤.
   // 진행 중 경기는 평균에서 지난 분을 뺌(0 밑으로 안 감). 내가 뛰는 중이면 playing, 남은 경기 없으면 null
-  function myNext(setup, live, tid, now) {
+  // 12/17 김형준 "내가 몇 번째고 몇 경기 뒤에 하겠구나 한눈에": 남은 내 경기 전부(진행 중 → 기다리는 경기, 약 몇 분 뒤 순)
+  function myQueue(setup, live, tid, now) {
     live = live || {};
-    var mine = (setup.matches || []).filter(function (m) { return m.a === tid || m.b === tid; });
-    var playing = mine.filter(function (m) { return live[m.id] && live[m.id].status === 'playing'; })[0];
-    if (playing) return { kind: 'playing', m: playing, court: live[playing.id].court };
-    var best = null;
-    mine.filter(function (m) { return !live[m.id]; }).forEach(function (m) {
+    var mine = (setup.matches || []).filter(function (m) { return m.a === tid || m.b === tid; }), out = [];
+    mine.forEach(function (m) {
+      var L = live[m.id];
+      if (L && L.status === 'playing') { out.push({ kind: 'playing', m: m, court: L.court, ahead: 0, min: 0, at: now }); return; }
+      if (L) return;   // 끝난 경기
       var g = groupOf(setup, m.group), gcs = gCourts(g), court = gcs.length > 1 ? (m.court != null ? +m.court : gcs[0]) : g && g.court;
       if (court == null) return;
       var q = courtQueue(setup, court), idx = q.indexOf(m), ahead = 0, min = 0;
       q.slice(0, idx).forEach(function (x) {
-        var L = live[x.id];
-        if (L && L.status === 'done') return;
+        var X = live[x.id];
+        if (X && X.status === 'done') return;
         var c = cycleMin(setup, live, x.target).min;
         ahead++;
-        min += L && L.status === 'playing' && L.started_at != null ? Math.max(0, Math.round(c - (now - L.started_at) / 60000)) : c;
+        min += X && X.status === 'playing' && X.started_at != null ? Math.max(0, Math.round(c - (now - X.started_at) / 60000)) : c;
       });
-      if (!best || min < best.min || (min === best.min && ahead < best.ahead)) best = { kind: 'wait', m: m, court: court, ahead: ahead, min: min, at: now + min * 60000 };
+      out.push({ kind: 'wait', m: m, court: court, ahead: ahead, min: min, at: now + min * 60000 });
     });
-    return best;
+    return out.sort(function (x, y) { return (x.kind === 'playing' ? -1 : 0) - (y.kind === 'playing' ? -1 : 0) || x.min - y.min || x.ahead - y.ahead; });
+  }
+  // 내 팀 다음 경기(12/8 김형준): 그 코트 고정 순서에서 앞에 남은 경기 수(진행 중 포함)와 약 몇 분 뒤.
+  // 진행 중 경기는 평균에서 지난 분을 뺌(0 밑으로 안 감). 내가 뛰는 중이면 playing, 남은 경기 없으면 null (12/17 myQueue의 첫 칸)
+  function myNext(setup, live, tid, now) {
+    var q = myQueue(setup, live, tid, now), x = q[0];
+    if (!x) return null;
+    return x.kind === 'playing' ? { kind: 'playing', m: x.m, court: x.court } : x;   // 예전 모양 그대로
   }
 
   // 빔 박빙 표시(12/8 김형준): 진행 중이고 앞선 팀이 목표−6점(21점→15, 25점→19) 이상, 2점 차 이하 → 'hot'
@@ -751,7 +759,7 @@ var Tourney = (function () {
   }
 
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
-    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts, review: review, myReview: myReview,
+    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts, myQueue: myQueue, review: review, myReview: myReview,
     predGroups: predGroups, maskName: maskName, leagueDone: leagueDone, champOdds: champOdds, predOdds: predOdds, predRank: predRank, predRanks: predRanks, gradeOf: gradeOf, groupColor: groupColor, groupStarted: groupStarted };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;

@@ -358,3 +358,38 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 .tv-hgo-a { margin-top: 6px; padding: 6px 14px; border-radius: 999px; background: rgb(255 255 255 / .92); color: var(--navy, #20264F); font-size: 13px; font-weight: 700; }
 .tv-hgo-a b { color: var(--ye-wine); }
 .ev-card.tv-hgo + .ev-card.tv-hpred { margin-top: 10px; }
+
+/* ===== 12/17 내 경기 일정 (김형준 "내가 몇 번째고 몇 경기 정도 뒤에 하겠구나 한눈에") ===== */
+.tv-mq-l { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.tv-mq { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface-2); }
+.tv-mq.first { border: 2px solid var(--g, var(--tq-g1, #2E8B57)); background: var(--tv-me, #FFF8D6); }
+.tv-mq.playing { border-color: #FF5A5A; background: color-mix(in srgb, #FF5A5A 10%, var(--surface, #fff)); }
+.tv-mq-at { font-size: 12px; color: var(--text-2); text-align: center; line-height: 1.2; }
+.tv-mq-at b { display: block; font-size: 18px; font-weight: 900; color: var(--text-1, #20264F); }
+.tv-mq.playing .tv-mq-at { font-size: 15px; font-weight: 900; color: #D23A3A; }
+.tv-mq-b { display: grid; gap: 2px; min-width: 0; }
+.tv-mq-b > b { font-size: 15px; font-weight: 800; word-break: keep-all; }
+.tv-mq-b > b .num { font-size: 17px; font-weight: 900; }
+.tv-mq-b small { font-size: 13px; color: var(--text-2); word-break: keep-all; }
+.tv-mq-note { margin: 8px 0 0; }
+.tv-bmine .tv-h h2 { font-size: 18px; }
+.tv-fold > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; font-weight: 800; color: var(--text-1, #20264F); list-style: none; }
+.tv-fold > summary .small { margin-left: 4px; }
+.tv-fold > summary::-webkit-details-marker { display: none; }
+.tv-fold > summary::before { content: '▸'; color: var(--text-2); margin-right: 4px; }
+.tv-fold[open] > summary::before { content: '▾'; }
+.tv-mxd { margin-top: 10px; border-top: 1px solid var(--line-2); }
+.tv-mycard .tv-h h2 { font-size: 18px; }
+.tv-mycard-top { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--ye-gold, #F5C84B) 18%, var(--surface, #fff)); display: grid; gap: 2px; }
+.tv-mycard-k { font-size: 12px; font-weight: 700; color: var(--text-2); }
+.tv-mycard-big { font-size: 20px; font-weight: 900; word-break: keep-all; }
+.tv-mycard-at { font-size: 14px; color: var(--text-2); word-break: keep-all; }
+.tv-mycard-at b { font-size: 16px; color: var(--text-1, #20264F); }
+.tv-mycard .tv-mq-l .tv-mq.first { display: none; }   /* 첫 경기는 위 큰 칸에 있음 */
+.tv-mycard-go { margin-top: 10px; width: 100%; min-height: 44px; }
+.tv-hgo-me { margin-top: 6px; padding: 6px 14px; border-radius: 999px; background: var(--ye-gold, #F5C84B); color: var(--navy, #20264F); font-size: 14px; font-weight: 800; }
+.tv-hgo-me b { color: var(--ye-wine); }
+.tv-mq-warn { display: block; margin-top: 2px; font-size: 12px; font-weight: 800; color: #B4480C; }
+.tv-mq.tv-mq-clash { border-color: #F08A3C; }
+.tv-mycard-top .tv-mq-warn { font-size: 13px; }
+.tv-mq-legend { margin: 10px 0 0; line-height: 1.45; word-break: keep-all; }
