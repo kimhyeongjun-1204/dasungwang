@@ -289,7 +289,7 @@ var TLive = (function () {
       (free ? '<button class="tl-put" data-act="t-l-start" data-m="' + esc(m.id) + '" data-c="' + c.no + '" title="태블릿 없이 여기서 시작">바로 시작</button>' : '') +
       '</span></div>';
   }
-  // 자리 비움: 대회 참가자 중 늦음·레슨·못 옴 (다승왕 진행 화면 '지금 못 하는 사람'과 같은 방식)
+  // 자리 비움: 대회 참가자 중 늦음·못 옴 (12/17 김형준 "레슨은 필요없음" → 레슨 버튼 뺌. 예전에 저장된 'away'는 표시만 '레슨'으로)
   function awayBox(ctx, st, t) {
     var s = t.setup, pm = ctx.pm(), esc = ctx.esc;
     var ents = (s.entrants || []).filter(function (e) { return e.player_id; });
@@ -300,12 +300,12 @@ var TLive = (function () {
         var a = st.away[pid];
         return '<span class="tl-ab-chip ' + esc(a.status) + '"><b>' + esc(playerName(pm, pid)) + '</b> ' + esc(awayText(a.status, a.until)) +
           '<button data-act="t-l-av" data-p="' + esc(pid) + '" data-st="here" aria-label="' + esc(playerName(pm, pid)) + ' 다시 가능">×</button></span>';
-      }).join('') + '</div>' : A.avAdd ? '' : '<p class="small muted">모두 있어요. 늦거나 레슨으로 빠지는 사람은 + 추가</p>');
+      }).join('') + '</div>' : A.avAdd ? '' : '<p class="small muted">모두 있어요. 늦거나 못 오는 사람은 + 추가</p>');
     if (A.avAdd) {
       if (A.avPick) {
         var p = esc(A.avPick), b = function (st2, min, label) { return '<button class="btn sm" data-act="t-l-av" data-p="' + p + '" data-st="' + st2 + '"' + (min ? ' data-min="' + min + '"' : '') + '>' + label + '</button>'; };
         out += '<div class="tl-ab-pick"><p><b>' + esc(playerName(pm, A.avPick)) + '</b>을(를) 어떻게 표시할까요?</p><div class="row">' +
-          b('late', 15, '늦음 15분') + b('late', 30, '늦음 30분') + b('late', 0, '늦음') + b('away', 0, '레슨') + b('out', 0, '못 옴') +
+          b('late', 15, '늦음 15분') + b('late', 30, '늦음 30분') + b('late', 0, '늦음') + b('out', 0, '못 옴') +
           '<button class="btn sm" data-act="t-l-av-pick" data-p="">취소</button></div></div>';
       } else {
         var here = ents.filter(function (e) { return !st.away[e.player_id]; }).sort(function (x, y) {
