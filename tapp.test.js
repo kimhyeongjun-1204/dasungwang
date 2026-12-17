@@ -228,7 +228,9 @@ test('12/1 김형준: 머리는 포스터 그림(연하게) + 대회 이름은 �
   // 16:31 에셋 팩(RAT.zip): 대회 홈 배너(글자 없음) 가운데 빈 곳에 앱이 대회 이름을 실제 데이터로 씀
   assert.ok(/<div class="tq-art"><h1 class="tq-title">송년 t1<\/h1><\/div>/.test(html), '배너 위 대회 이름: ' + String(html.match(/tq-art[^]{0,120}/)));
   // 12/16 돼장 "연말 반짝반짝 + 공지(포스터) 느낌": 날짜·장소 줄 → 포스터처럼 칠판(일시·장소), 그림 위 깃발·반짝이(장식만)
-  assert.ok(/<div class="tq-board" role="group" aria-label="일시와 장소"><p><b>일시<\/b><span>2026\.12\.18\(금\) 17:30<\/span><\/p><p><b>장소<\/b><span>풍덕초<\/span><\/p><\/div>/.test(html), '칠판: ' + String(html.match(/tq-board[^]{0,200}/)));
+  // 12/17 15:05 김형준 (뚱뚱배 홈 머리 스크린샷) "이거 밑에 일시는 필요없음": 칠판(일시·장소) 없이 배너 + 대회 이름만, 아래 여백 없음
+  assert.ok(!/tq-board|일시와 장소/.test(html) && /<header class="tq-head art">[\s\S]*?<div class="tq-art"><h1 class="tq-title">송년 t1<\/h1><\/div><\/header>/.test(html), String(html.match(/<header[\s\S]*?<\/header>/)).slice(0, 300));
+  assert.ok(/\.tq-head\.art \{[^}]*padding: 0;/.test(fs.readFileSync(path.join(__dirname, 'tourney.css'), 'utf8')), '머리 아래 여백 없음');
   // 14:43 김형준이 새 포스터 원본(960×1280)을 줌 → 머리 그림은 새 포스터 위쪽(제목·리본·깃발·전구가 그림 안에 있어 코드 깃발은 뺌), 반짝이만 위에
   assert.ok(!/ye-flags/.test(html.match(/<header[\s\S]*?<\/header>/)[0]) && /<header class="tq-head art"><span class="ye-sparks" aria-hidden="true">(<i><\/i>){6}<\/span>/.test(html), '반짝이만(화면 읽기엔 안 읽힘)');
   const qcss = fs.readFileSync(path.join(__dirname, 'tourney.css'), 'utf8');

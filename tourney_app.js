@@ -252,9 +252,8 @@ var TApp = (function () {
     // 12/16 김형준 "예측 상자로 들어가면 예측 탭만": 탭줄 없이 예측만 + 돌아가기
     if (v === 'pred') return '<div class="tq tq-pred">' + call('pred') + '</div>';   // 12/16 "뚱뚱배 탭은 없애줘": 뚱뚱배로 가는 링크 없음, 돌아가기는 맨 위 ‹ 라켓뚱보단
     var t = cur(), esc = ctx.esc;
-    // 12/16 돼장 "연말 반짝반짝 + 공지(새 포스터) 느낌": 새 포스터 위쪽 그림 + 반짝이 + 칠판(일시·장소). 깃발·전구는 그림 안에 있어서 코드 깃발은 안 씀
-    var head = t ? '<header class="tq-head art">' + YE_SPARKS + '<div class="tq-art"><h1 class="tq-title">' + esc(t.name) + '</h1></div>' +
-        '<div class="tq-board" role="group" aria-label="일시와 장소"><p><b>일시</b><span>' + esc(ymdDow(t.date)) + ' ' + START + '</span></p>' + (t.venue ? '<p><b>장소</b><span>' + esc(t.venue) + '</span></p>' : '') + '</div></header>'
+    // 12/16 돼장 "연말 반짝반짝 + 공지(새 포스터) 느낌": 배너 + 반짝이(12/17 칠판 일시·장소는 뺌). 깃발·전구는 그림 안에 있어서 코드 깃발은 안 씀
+    var head = t ? '<header class="tq-head art">' + YE_SPARKS + '<div class="tq-art"><h1 class="tq-title">' + esc(t.name) + '</h1></div></header>'   // 12/17 15:05 김형준 "밑에 일시는 필요없음" → 칠판 뺌
       : '<header class="tq-head"><span class="tq-flags" aria-hidden="true"></span><span class="tq-lights" aria-hidden="true"></span><span class="tq-ribbon">' + LABEL + '</span>' +
         '<h1 class="tq-title">' + (st.loading ? '불러오는 중…' : '열린 대회가 없어요') + '</h1></header>';
     var nav = t || isAdmin() ? '<nav class="tabs tq-tabs" role="tablist">' + tabs().map(function (x) {
