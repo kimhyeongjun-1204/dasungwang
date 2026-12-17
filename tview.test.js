@@ -916,4 +916,25 @@ test('12/17 늦음(본인): 누르면 setAvailability(대회 날, 나, late) →
   assert.deepStrictEqual(calls.filter(x => x[0] === 'set')[1], ['set', '2026-12-18', 'p01', 'here', null]);
 });
 
+// ---- 12/17 22:21 김형준 "내 예측 각 몇 등인지(빔프처럼 상자로 작게 1등처럼 3개), 내 예측 경기가 어디서 진행 중인지" ----
+test('12/17 예측 상자: 낸 사람은 조마다 작은 상자(조 얼굴 · 이름(성 빼고) · 지금 순위), 그 팀이 뛰는 중이면 "N코트 경기 중"', () => {
+  const pick = { 1: '1t1', 2: '2t1', 3: '3t1' }, setup = mkSetup();
+  const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p99' }, pred: OPEN(3), predMine: pick });
+  const box = html.match(/<button class="card tv-pbox[\s\S]*?<\/button>/)[0];
+  const bx = box.match(/<span class="tv-pbx[ "][\s\S]*?<\/span><\/span>/g) || [];
+  assert.strictEqual(bx.length, 3, box);
+  const rk = Tourney.predRanks(setup, LIVE_MID, [{ p: 'me', picks: pick }])[0].ranks;
+  ['1', '2', '3'].forEach((g, i) => assert.ok(rk[g] ? new RegExp('>' + rk[g] + '위<').test(bx[i]) : /경기 전/.test(bx[i]), g + ': ' + bx[i]));
+  ['1', '2', '3'].forEach((g, i) => {
+    const m = setup.matches.find(x => (x.a === pick[g] || x.b === pick[g]) && LIVE_MID[x.id] && LIVE_MID[x.id].status === 'playing');
+    assert.strictEqual(new RegExp((m ? LIVE_MID[m.id].court : 'X') + '코트 경기 중').test(bx[i]), !!m, g + ' 경기 중 표시: ' + bx[i]);
+  });
+  const nm = bx[0].match(/<b class="tv-pbx-n">([^<]*)<\/b>/);
+  assert.ok(nm && !/[가-힣]{3}/.test(nm[1]) && /·/.test(nm[1]), '이름은 성 빼고: ' + bx[0]);
+  const none = draw('home', { live: LIVE_MID, ui: { me: 'p99' }, pred: OPEN(3) }).html;
+  assert.ok(!/tv-pbx/.test(none), '안 냈으면 상자 없음');
+  const closed = draw('pred', { live: LIVE_MID, ui: { me: 'p99' }, pred: { closed: true, n: 2, counts: {}, list: [] }, predMine: pick }).html;
+  assert.ok(/<div class="tv-pr"[^>]*>[\s\S]*?코트 경기 중<\/span><\/div>/.test(closed), '마감 뒤 예측 화면 줄에도 경기 중 코트');
+});
+
 chain.then(() => console.log(`\n${passed} passed`));

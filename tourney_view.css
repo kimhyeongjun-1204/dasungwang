@@ -397,3 +397,15 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 .tv-late.on p { font-size: 15px; }
 .tv-late.on b { color: #B4480C; }
 .tv-late-x { background: #FFF1E6; border-color: #F08A3C; color: #8A3A08; }
+
+/* ===== 12/17 우승 예측 상자: 내가 고른 팀 지금 순위 · 경기 중 코트 ===== */
+.tv-pbox.mine { grid-template-rows: auto auto auto; }
+.tv-pbxs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.tv-pbx { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; border: 2px solid color-mix(in srgb, var(--g) 45%, transparent); background: color-mix(in srgb, var(--g) 6%, var(--surface, #fff)); text-align: center; min-width: 0; }
+.tv-pbx .face { width: 26px; height: 26px; }
+.tv-pbx-n { font-size: 12px; font-weight: 700; color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-pbx-k { font-size: 12px; color: var(--text-2); }
+.tv-pbx-k b { font-size: 18px; font-weight: 900; color: var(--text-1, #20264F); }
+.tv-pbx.top { border-color: var(--g); background: color-mix(in srgb, var(--g) 18%, var(--surface, #fff)); }
+.tv-pbx.top .tv-pbx-k b { color: var(--g); }
+.tv-pbx-live { font-size: 11px; font-weight: 800; color: #D23A3A; white-space: nowrap; }
