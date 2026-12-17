@@ -1165,6 +1165,12 @@ test('club.js 청백전: 다른 회원이 만든 실시간 점수판 링크 (김
   assert.ok(CL.EVENTS.filter(e => e.live).every(e => /^https:\/\//.test(e.live)), '링크는 https만');
 });
 
+test('club.js dswPaused: 12/17 김형준 "홈의 다승왕 상자는 잠시 내리고 토요일까진 뚱뚱배를 메인 상자로" — 12/19(토)까지 숨김, 12/20부터 다시', () => {
+  assert.strictEqual(CL.dswPaused('2026-12-17'), true);
+  assert.strictEqual(CL.dswPaused('2026-12-19'), true, '토요일까지');
+  assert.strictEqual(CL.dswPaused('2026-12-20'), false, '일요일부터 다시');
+  assert.strictEqual(CL.dswPaused('2026-12-01'), false, '전엔 그대로');
+});
 test('club.js heroEvent: 행사 당일이고 따로 페이지(live)가 있으면 그날만 홈 맨 위 큰 카드 (2026-11-27 청백전)', () => {
   assert.strictEqual(CL.heroEvent('2026-11-27').short, '청백전');
   assert.strictEqual(CL.heroEvent('2026-11-26'), null, '전날은 아님');

@@ -754,6 +754,13 @@ test('클럽 홈: 행사 당일(heroEvent)엔 그 행사가 맨 위 큰 카드, 
   const css = fs.readFileSync(path.join(__dirname, 'app.css'), 'utf8');
   assert.ok(/\.ev-card\.cb \{/.test(css), '청백전 카드 꾸밈');
 });
+test('클럽 홈: 12/17 다승왕 쉬는 동안(Club.dswPaused) 다승왕 큰 상자·작은 상자 없음, 뚱뚱배 상자가 맨 위', () => {
+  const h = appSrc.match(/function viewHome\(\) \{[\s\S]*?\n  \}\n/)[0];
+  assert.ok(/dswOff = Club\.dswPaused\(t\);/.test(h), '쉬는 기간 확인');
+  assert.ok(/else if \(!dswOff\) out \+= '<button class="ev-card dsw"/.test(h), '큰 상자');
+  assert.ok(/var dswMini = hero && !dswOff \?/.test(h), '작은 상자');
+  assert.ok(h.indexOf('TApp.homeCard()') < h.indexOf('ev-card dsw'), '뚱뚱배 상자가 위');
+});
 test('앱 시작: "불러오는 중"에서 멈추지 않음 — 그리다 오류 나면 오류 내용 + 다시 시도·처음 상태로, 15초 넘게 못 받으면 다시 시도 (2026-11-27 폰에서 멈춤)', () => {
   assert.ok(/remote\.load\(\)\.then\(function \(s\) \{ clearTimeout\(bootTimer\); try \{ start\(s\); \} catch \(e\) \{ bootError\(e\); \} \}/.test(appSrc), 'start 오류를 잡아서 보여 줌');
   assert.ok(/var bootTimer = setTimeout\(function \(\) \{[^}]*bootView\('불러오는 데 오래 걸려요/.test(appSrc), '오래 걸리면 다시 시도');
