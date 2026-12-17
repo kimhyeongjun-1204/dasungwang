@@ -714,4 +714,15 @@ test('12/17 김형준 "아직 본 사람 없음" → 웃는 돼지·환호 돼�
   assert.ok(/\.tv-next \{[^}]*padding-right: 7\dpx/.test(css), '글자가 돼지 밑으로 안 들어가게 오른쪽 여백');
 });
 
+test('12/17 계단식 상위 5팀(poTeams): 시상대는 마지막 칸(l4) 끝나면 확정, 6위는 시상대에 없음', () => {
+  const s = mkSetup(); s.groups[2].format = 'ladder'; s.groups[2].poTeams = 5; s.groups[2].handicap = 3;
+  ['3t4', '3t5', '3t6'].forEach(id => s.teams.push({ id, group: '3', e: [], name: id }));
+  s.matches = s.matches.filter(m => m.group !== '3');
+  const ids = ['3t1', '3t2', '3t3', '3t4', '3t5', '3t6'], live = {}; let n = 0;
+  for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) { const id = 'x' + (n++); s.matches.push({ id, group: '3', stage: 'league', no: n, a: ids[i], b: ids[j], start_a: 0, start_b: 0, target: 25 }); live[id] = { status: 'done', score_a: 25, score_b: 10 + j }; }
+  for (let k = 1; k <= 4; k++) { const po = TT.buildPlayoff(s, live, '3'); assert.strictEqual(po.length, 1, 'l' + k); s.matches.push(...po); live[po[0].id] = { status: 'done', score_a: 25, score_b: 12 }; }
+  const pd = V.podium(s, live, '3');
+  assert.strictEqual(pd.state, 'po_done'); assert.deepStrictEqual(pd.top, ['3t1', '3t2', '3t3', '3t4', '3t5'], '위 순위 팀이 다 이기면 리그 순서, 6위 없음');
+});
+
 console.log(`\n${passed} passed`);

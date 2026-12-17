@@ -335,7 +335,8 @@ var Tourney = (function () {
   //  q6: qf1 4위-5위, qf2 3위-6위 → sf1 1위 vs qf1 승자, sf2 2위 vs qf2 승자 → 결승(리그 순위 높은 팀 +핸디)
   //  이미 만든 칸의 팀은 돼장이 바꿨을 수 있으니 승자는 실제 경기 결과에서 읽음. 새로 만들 칸만 돌려줌
   function buildPo2(g, ms, live, st, done) {
-    var n = g.format === 'q6' ? 6 : st.length, gid = g.id;
+    // 12/17 계단식 상위 N팀만(group.poTeams — 돼장 "6팀 중 상위 5팀, 5위 vs 4위부터"). 없으면 전원
+    var n = g.format === 'q6' ? 6 : Math.min(st.length, +g.poTeams || st.length), gid = g.id;
     for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) if (st[i].rank === st[j].rank) return [];   // 추첨 안 끝남
     var rankOf = {}; st.forEach(function (r, k) { rankOf[r.team] = k; });
     var h = g.handicap == null ? 3 : g.handicap, tgt = g.poTarget || g.target || 21;
