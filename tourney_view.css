@@ -81,10 +81,6 @@ button.tv-ct:hover { border-color: var(--tv-plum); }
 .tv-lr .face { width: 24px; height: 24px; flex: none; }
 .tv-lr-g { flex: none; font-size: 12px; font-weight: 700; color: var(--text-2); }
 .tv-lr-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tv-info dl { display: grid; gap: 6px; margin: 0; }
-.tv-info dl div { display: flex; gap: 12px; font-size: 14px; }
-.tv-info dt { width: 40px; flex: none; color: var(--text-2); font-weight: 700; }
-.tv-info dd { margin: 0; }
 
 /* 시드 고르기: 얼굴 아이콘 칩 */
 .tv-gs { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 6px; }

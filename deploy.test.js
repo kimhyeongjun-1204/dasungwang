@@ -761,6 +761,12 @@ test('클럽 홈: 12/17 다승왕 쉬는 동안(Club.dswPaused) 다승왕 큰 �
   assert.ok(/var dswMini = hero && !dswOff \?/.test(h), '작은 상자');
   assert.ok(h.indexOf('TApp.homeCard()') < h.indexOf('ev-card dsw'), '뚱뚱배 상자가 위');
 });
+test('로그인: 12/17 16:59 김형준 "로그인에서 빔프 들어갈 수 있게 빔프 버튼" — #tv 버튼(로그인 없이 여는 빔 화면), 심판 태블릿과 나란히', () => {
+  const h = appSrc.match(/function viewLogin\(\) \{[\s\S]*?\n  \}\n/)[0];
+  assert.ok(/<div class="lg-dev"><a class="btn lg-devbtn" href="#tv">📽️ 빔프로젝터<\/a><a class="btn lg-devbtn" href="#tablet">🏸 심판 태블릿<\/a><\/div>/.test(h), h.slice(0, 200));
+  const css = fs.readFileSync(path.join(__dirname, 'app.css'), 'utf8');
+  assert.ok(/\.lg-dev \{[^}]*grid-template-columns: 1fr 1fr/.test(css), '두 버튼 나란히');
+});
 test('앱 시작: "불러오는 중"에서 멈추지 않음 — 그리다 오류 나면 오류 내용 + 다시 시도·처음 상태로, 15초 넘게 못 받으면 다시 시도 (2026-11-27 폰에서 멈춤)', () => {
   assert.ok(/remote\.load\(\)\.then\(function \(s\) \{ clearTimeout\(bootTimer\); try \{ start\(s\); \} catch \(e\) \{ bootError\(e\); \} \}/.test(appSrc), 'start 오류를 잡아서 보여 줌');
   assert.ok(/var bootTimer = setTimeout\(function \(\) \{[^}]*bootView\('불러오는 데 오래 걸려요/.test(appSrc), '오래 걸리면 다시 시도');

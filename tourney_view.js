@@ -435,12 +435,7 @@ var TView = (function () {
             '<span class="num muted">' + r.w + '승 ' + r.l + '패</span><span class="num tv-df ' + (r.diff > 0 ? 'up' : r.diff < 0 ? 'down' : '') + '">' + fmtDiff(r.diff) + '</span></div>';
         }).join('') + '</section>';
     } else out += leadersCard(ctx, s, live, null, '조별 1위');
-    // 대회 정보
-    out += '<section class="card tv-info"><h2>대회 정보</h2><dl>' +
-      '<div><dt>날짜</dt><dd>' + esc(dateLabel(t.date)) + '</dd></div><div><dt>시작</dt><dd class="num">' + START + '</dd></div>' +
-      (t.venue ? '<div><dt>장소</dt><dd>' + esc(t.venue) + '</dd></div>' : '') +
-      '<div><dt>조</dt><dd>' + (s.groups || []).length + '개 · ' + (s.teams || []).length + '팀</dd></div>' +
-      ((t.courts || []).length ? '<div><dt>코트</dt><dd>' + t.courts.join('·') + '코트</dd></div>' : '') + '</dl></section>';
+    // 12/17 김형준 "대회 정보는 필요 없어": 날짜·시작·장소·조·코트 카드 뺌
     return out;
   }
   // 시드마다 1위 (except: 뺄 시드)
