@@ -791,4 +791,36 @@ test('12/17 결과 글(밴드 붙여넣기): 대회 이름 · 조마다 🥇🥈
   assert.ok(/경기 · [\d,]+점/.test(txt), '숫자 줄');
 });
 
+// ---- 12/17 15:15 김형준 "대진 전체로 나와 있는 거 보기 힘들어, 내가 몇 번째고 몇 경기 뒤에 하겠구나 한눈에" ----
+test('12/17 대진 탭: 내 조면 맨 위 "내 경기"(코트·몇 경기 뒤·약 몇 시), 리그 표·전체 경기 순서는 접어 둠(눌러서 펼침)', () => {
+  const { html } = draw('bracket', { live: {}, ui: { me: 'p01' } });
+  assert.ok(/<section class="card tv-bmine"/.test(html), '내 경기 칸');
+  const mine = (html.match(/<section class="card tv-bmine"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(/<b class="num">1<\/b>코트/.test(mine) && /경기 뒤|곧 내 차례/.test(mine) && /쯤/.test(mine), mine.slice(0, 400));
+  assert.ok(/<details class="tv-fold tv-mxd"><summary>리그 표 보기/.test(html), '리그 표 접힘');
+  assert.ok(/<details class="tv-fold tv-ordd"><summary>전체 경기 순서 <span class="num">\d+<\/span>경기/.test(html), '전체 순서 접힘');
+  assert.ok(html.indexOf('tv-bmine') < html.indexOf('tv-mxd'), '내 경기가 위');
+  const other = draw('bracket', { live: {}, ui: { me: 'p01' }, g: '2' }).html;
+  assert.ok(!/tv-bmine/.test(other), '내 조가 아니면 내 경기 칸 없음');
+});
+test('12/17 내 정보 탭 "내 뚱뚱배 경기" 카드(TApp.myCard): 다음 경기 + 남은 경기 한 줄씩(번째·코트·몇 경기 뒤·약 몇 시), 참가자 아니면 없음', () => {
+  const c = fakeCtx({ today: '2026-12-18', ui: { me: 'p01' } }); TA.init(c);
+  TA.st.list = [TOUR(mkSetup())]; TA.st.tid = 't1'; TA.st.live = {}; TA.st.view = 'home';
+  const html = TA.myCard();
+  assert.ok(/^<section class="card tv-mycard"/.test(html), html.slice(0, 120));
+  assert.ok(/다음 경기/.test(html) && /<button class="btn tv-mycard-go" data-act="t-open">/.test(html));
+  const rows = html.match(/<li class="tv-mq/g) || []; assert.strictEqual(rows.length, 3, '1t1 남은 경기 3개');
+  assert.ok(/번째/.test(html) && /코트/.test(html) && /쯤/.test(html));
+  const c2 = fakeCtx({ today: '2026-12-18', ui: { me: 'p99' } }); TA.init(c2); TA.st.list = [TOUR(mkSetup())]; TA.st.tid = 't1'; TA.st.live = {};
+  assert.strictEqual(TA.myCard(), '', '참가자 아니면 없음');
+  const app = require('fs').readFileSync(require('path').join(__dirname, 'app.js'), 'utf8');
+  assert.ok(/function viewMy\(\) \{[\s\S]{0,1200}TApp\.myCard\(\)/.test(app), 'app.js 내 정보에 붙음');
+});
+test('12/17 앱 홈 바로 가기 상자: 참가자면 "내 다음 경기 · N코트 · M경기 뒤"', () => {
+  const { html } = draw('homeCard', { today: '2026-12-18', live: {}, ui: { me: 'p01' } });
+  assert.ok(/<span class="tv-hgo-me">내 다음 경기 · <b class="num">1<\/b>코트 · (곧 내 차례|<b class="num">\d+<\/b>경기 뒤) · \d\d:\d\d쯤/.test(html), html.slice(0, 400));
+  assert.ok(/<span class="tv-hgo-l">12\/18\(금\) 17:30/.test(html), '일시·장소 줄은 그대로');
+  assert.ok(/tv-hgo-a/.test(draw('homeCard', { today: '2026-12-18', live: {}, ui: { me: 'p99' } }).html), '참가자 아니면 원래 안내');
+});
+
 console.log(`\n${passed} passed`);

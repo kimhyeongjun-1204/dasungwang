@@ -274,6 +274,11 @@ var TApp = (function () {
     var t = cur(); if (!t || !navOn(ctx.today())) return '';
     return '<button class="card tq-homecard" data-act="tab" data-v="ddb"><b>' + ctx.esc(t.name) + '</b> <span class="small muted">' + ctx.md(t.date) + ' ›</span></button>';
   }
+  // 12/17 앱 내 정보 탭 '내 뚱뚱배 경기' 카드 (대회 기간, 참가자만)
+  function myCard() {
+    if (canLoad()) load();
+    return views.myCard ? call('myCard') : '';
+  }
   // 로그인 없이 여는 화면: #tv (빔프로젝터), #board/2 (코트 2 전자 점수판), #tablet (심판 태블릿 — PIN). 공개 데이터만 읽음
   function standalone() {
     var h = String(location.hash || '');
@@ -330,7 +335,7 @@ var TApp = (function () {
     load: load, refreshLive: refreshLive, cur: cur, liveMap: liveMap, resMap: resMap, awayMap: awayMap, pick: pick,
     tablet: tablet, tabletLogin: tabletLogin, tabletCourt: tabletCourt, tabletOut: tabletOut,
     isAdmin: isAdmin, isStaff: isStaff, me: me, isEntrant: isEntrant, action: action, errText: errText, ERR: ERR,
-    predSubmit: predSubmit, predMineLoad: predMineLoad, predOn: predOn, navOn: navOn, page: page, homeCard: homeCard, predDeadline: predDeadline, YE_DECO: YE_DECO, YE_FLAGS: YE_FLAGS, go: go, standalone: standalone, standalonePage: standalonePage,
+    predSubmit: predSubmit, predMineLoad: predMineLoad, predOn: predOn, navOn: navOn, page: page, homeCard: homeCard, myCard: myCard, predDeadline: predDeadline, YE_DECO: YE_DECO, YE_FLAGS: YE_FLAGS, go: go, standalone: standalone, standalonePage: standalonePage,
     onAct: onAct, onInput: onInput, ctx: function () { return ctx; },
   };
 })();
