@@ -324,3 +324,18 @@ button.tl-row:hover { background: var(--surface-2); }
 .tlv .ye-sparks i { --s: 1.4vw; }
 .tlv .ye-sparks i:nth-child(2n) { --s: 0.9vw; }
 .tlv .ye-flags { top: 0.4vw; }
+
+/* ===== 12/17 도우미 맞춤: 담당 조 · 옮기기 ===== */
+.tl-focus { display: grid; gap: 8px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.tl-focus-h { font-size: 15px; font-weight: 700; }
+.tl-focus-h b { color: var(--tq-plum); }
+.tl-focus .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-focus .chips button { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); font: inherit; font-weight: 700; color: var(--text); }
+.tl-focus .chips button .face { width: 20px; height: 20px; }
+.tl-focus .chips button[aria-pressed="true"] { background: var(--tq-plum); border-color: var(--tq-plum); color: #fff; }
+.tl-mvbtn { flex: none; margin-left: auto; min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); font: inherit; font-size: 12px; font-weight: 700; color: var(--text-2); }
+.tl-mvbtn[aria-expanded="true"] { border-color: var(--tq-plum); color: var(--tq-plum); }
+.tl-mvbar { display: grid; gap: 6px; margin: -2px 0 8px; padding: 10px; border-radius: 0 0 10px 10px; background: var(--surface-2); border: 1px solid var(--line); border-top: 0; }
+.tl-mvbar p { margin: 0; }
+.tl-mvbar .row { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-mvbar .row .btn { flex: 1; min-height: 44px; }

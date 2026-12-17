@@ -1005,4 +1005,30 @@ test('12/17 groupNext(김형준 "대진 더 간단하게"): 그 조 경기 중 �
   assert.ok(r.every(x => x.m.group === 'a'), '그 조 경기만');
   assert.strictEqual(T.groupNext(s, live, 'b', T0, 3).filter(x => x.kind === 'wait').length, 3);
 });
+// ---- 12/17 22:16 김형준 "각 도우미(1시드 2시드 3시드) 맞춤형 … 도우미들 권한" + 순서 바꾸기 · 다른 코트로 보내기 ----
+test('12/17 courtQueue: 경기에 court를 주면(다른 코트로 보냄) 원래 코트에서 빠지고 그 코트 순서에 들어감 — 한 코트 조도', () => {
+  const s = etaSetup(), q1 = ids(T.courtQueue(s, 1)), mv = q1[3];
+  s.matches.find(m => m.id === mv).court = 2;
+  assert.ok(!ids(T.courtQueue(s, 1)).includes(mv), '1코트에서 빠짐');
+  assert.ok(ids(T.courtQueue(s, 2)).includes(mv), '2코트에 들어감');
+  s.order = { 2: [mv] };
+  assert.strictEqual(T.courtQueue(s, 2)[0].id, mv, '순서 목록대로 맨 앞');
+  const e = T.myQueue(s, {}, T.courtQueue(s, 2)[0].a, T0).find(x => x.m.id === mv);
+  assert.strictEqual(e.court, 2, '예상 시각도 옮긴 코트 기준');
+});
+test('12/17 moveToCourt: 남은 경기를 다른 코트의 다음 경기로(시작한 경기 뒤 첫 자리), 시작한 경기는 못 옮김', () => {
+  const s = etaSetup(), q1 = ids(T.courtQueue(s, 1)), q2 = ids(T.courtQueue(s, 2)), live = {};
+  live[q2[0]] = { status: 'done' }; live[q2[1]] = { status: 'playing', court: 2 };
+  const r = need('moveToCourt')(s, live, q1[4], 2);
+  assert.deepStrictEqual(r.order, [q2[0], q2[1], q1[4], ...q2.slice(2)]);
+  assert.strictEqual(r.court, 2);
+  assert.strictEqual(T.moveToCourt(s, live, q2[1], 1).err, 'in_play');
+  assert.strictEqual(T.moveToCourt(s, live, q2[2], 2).err, 'same_court');
+});
+test('12/17 staffFocus: 도우미가 뛰는 조 = 담당 조(코트 목록과 함께), 참가자 아니면 null', () => {
+  const s = etaSetup();
+  const pid = s.entrants.find(e => (s.teams.find(t => t.group === 'b').e || []).includes(e.id)).player_id;
+  assert.deepStrictEqual(need('staffFocus')(s, pid), { group: 'b', courts: [2] });
+  assert.strictEqual(T.staffFocus(s, 'nobody'), null);
+});
 console.log('\n' + passed + ' passed');
