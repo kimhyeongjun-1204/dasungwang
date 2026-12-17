@@ -145,6 +145,7 @@ var Remote = (function () {
       tabletLogin: function (pin) { return rpc('tablet_login', { p_pin: pin }); },
       // 우승 예측(12/16, migrations_2026-12-16_tourney_pred.sql): 회원 열쇠로 내기·내 것 보기, 공개판은 누구나(마감 전엔 수만)
       tPredSubmit: function (token, tid, picks) { return rpc('t_pred_submit', { token: token, p_tid: tid, p_picks: picks }); },
+      tStaffQueue: function (token, tid, court, ids, move, rev) { return rpc('t_staff_queue', { token: token, p_tid: tid, p_court: court, p_ids: ids, p_move: move, p_expected_rev: rev }); },   // 12/17 도우미 순서·코트 옮기기
       tPredMine: function (token, tid) { return rpc('t_pred_mine', { token: token, p_tid: tid }); },
       tPredBoard: function (tid) { return rpc('t_pred_board', { p_tid: tid }); },
       adminTPredDelete: function (token, tid, pid) { return rpc('admin_t_pred_delete', { token: token, p_tid: tid, p_pid: pid }); },

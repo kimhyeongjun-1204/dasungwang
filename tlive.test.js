@@ -260,7 +260,7 @@ test('경기 진행: 회원은 못 봄, 돼장·도우미는 코트 칸·오래 
   let c = open({ ui: { op: false } });
   let html = TL.views.progress(c, TA.st);
   assert.ok(/돼장·도우미만/.test(html) && !/t-l-start/.test(html), '회원은 진행 화면 X');
-  c = open({ ui: { op: true }, token: 'op' });
+  c = open({ ui: { op: true, me: 'p99' }, token: 'op' });   // 12/17부터 대회에 뛰는 도우미는 담당 조만 — 여기선 참가자 아닌 도우미(전체)
   html = TL.views.progress(c, TA.st);
   assert.ok(/class="tl-court[^"]*\blong\b/.test(html) && /오래 걸림/.test(html), '30분째 1코트 노란색');
   assert.ok(/30분째/.test(html));
@@ -940,7 +940,7 @@ test('디자인 검토(12/16): 코트 순서 줄은 조 표시 하나만(얼굴 
   const c = open({ ui: { op: true }, token: 'op' }); c.gradeCh = { '랍스터': 'lb', '소갈비': 'bf' };
   const t = TA.st.list[0]; t.setup.groups[0].name = '1시드 랍스터'; t.setup.groups[1].name = '2시드 소갈비';
   const prog = TL.views.progress(c, TA.st);
-  const row = (prog.match(/<div class="tl-row nx[^"]*"[\s\S]*?<\/span><\/div>/) || [''])[0];
+  const row = (prog.match(/<div class="tl-row nx[^"]*"[\s\S]*?<\/button><\/div>/) || [''])[0];   // 12/17 줄 끝에 '옮기기' 버튼
   assert.strictEqual((row.match(/class="face /g) || []).length, 1, '얼굴 하나: ' + row);
   assert.ok(!/tl-dot/.test(row), '얼굴 있으면 점 없음');
   assert.ok(/<span class="tl-tn">[^<]*<\/span> <i>vs<\/i> <span class="tl-tn">/.test(prog), '팀마다 묶음');
@@ -950,6 +950,41 @@ test('디자인 검토(12/16): 빔 순위표는 그 조 경기가 하나도 안 
   const html = TL.views.tv(c, TA.st);
   assert.ok(!/<tr><td class="num">1<\/td>/.test(html), '모두 1위로 안 보임');
   assert.ok(/<tr><td class="num">–<\/td>/.test(html));
+});
+
+// ---- 12/17 22:16 김형준 "각 도우미(1시드 2시드 3시드) 맞춤형 생각해서 진행해 그리고 도우미들 권한" — 담당 조 먼저 · 순서 바꾸기 · 다른 코트로 ----
+test('12/17 경기 진행 맞춤: 도우미가 뛰는 조가 담당(칩 눌림) → 그 조 코트 순서만, "전체"를 누르면 모든 코트', async () => {
+  const c = open({ ui: { op: true, me: 'p7' }, token: 'op' });   // p7 = 2시드(2코트)
+  let html = TL.views.progress(c, TA.st);
+  assert.ok(/<div class="tl-focus">/.test(html) && /data-act="t-l-focus" data-g="2" aria-pressed="true"/.test(html), html.slice(0, 600));
+  assert.ok(/2코트 순서/.test(html) && !/1코트 순서/.test(html) && !/3코트 순서/.test(html), '담당 코트 순서만');
+  assert.ok(html.indexOf('<b class="tl-cn">2코트') < html.indexOf('<b class="tl-cn">1코트'), '담당 코트 칸이 먼저');
+  TA.onAct('t-l-focus', el({ 'data-g': 'all' }), {});
+  html = TL.views.progress(c, TA.st);
+  assert.ok(/1코트 순서/.test(html) && /2코트 순서/.test(html) && /data-g="all" aria-pressed="true"/.test(html));
+  const c2 = open({ ui: { op: true, me: 'p99' }, token: 'op' });   // 참가자 아닌 돼장·도우미는 전체
+  assert.ok(/data-g="all" aria-pressed="true"/.test(TL.views.progress(c2, TA.st)));
+});
+test('12/17 경기 진행: 남은 경기 "옮기기" → 위·아래 / 다른 코트로 → tStaffQueue(토큰, 대회, 코트, 순서, 보낸 경기, rev), 시작한 경기엔 없음', async () => {
+  const c = open({ ui: { op: true, me: 'p3' }, token: 'op' }), q = [];
+  c.remote().tStaffQueue = (...a) => { q.push(a); return Promise.resolve(2); };
+  c.remote().tournaments = () => { c.calls.push(['tournaments']); return Promise.resolve([TOUR()]); };
+  let html = TL.views.progress(c, TA.st);
+  assert.ok(/data-act="t-l-mvopen" data-m="1-3"/.test(html) && !/data-act="t-l-mvopen" data-m="1-1"/.test(html), '진행 중 경기는 옮기기 없음');
+  TA.onAct('t-l-mvopen', el({ 'data-m': '1-3' }), {});
+  html = TL.views.progress(c, TA.st);
+  assert.ok(/data-act="t-l-mv" data-m="1-3" data-c="1" data-d="-1"/.test(html) && /data-act="t-l-mvc" data-m="1-3" data-to="2"/.test(html) && /data-act="t-l-mvc" data-m="1-3" data-to="3"/.test(html) && !/data-to="1"/.test(html), html.slice(html.indexOf('tl-mvbar'), html.indexOf('tl-mvbar') + 700));
+  TA.onAct('t-l-mv', el({ 'data-m': '1-3', 'data-c': '1', 'data-d': '-1' }), {});
+  await tick(); await tick();
+  assert.deepStrictEqual(q[0], ['op', 't1', 1, ['1-1', '1-3', '1-2'], null, 1]);
+  assert.ok(c.calls.some(x => x[0] === 'tournaments'), '바꾼 뒤 대회 다시 읽기');
+  TA.onAct('t-l-mvc', el({ 'data-m': '1-3', 'data-to': '2' }), {});
+  await tick(); await tick();
+  assert.deepStrictEqual(q[1], ['op', 't1', 2, ['2-1', '1-3', '2-2', '2-3'], '1-3', 1]);
+  c.remote().tStaffQueue = () => Promise.reject({ code: 'conflict' });
+  TA.onAct('t-l-mv', el({ 'data-m': '1-3', 'data-c': '1', 'data-d': '-1' }), {});
+  await tick(); await tick();
+  assert.ok(/먼저 바꿨/.test(c.toasts.join(' ')), c.toasts.join(' / '));
 });
 
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });

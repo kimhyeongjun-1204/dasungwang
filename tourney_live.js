@@ -174,6 +174,7 @@ var TLive = (function () {
     A.editMatch = null; A.ea = null; A.eb = null;
     A.swap = false; A.dismissed = {}; A.queue = []; A.qm = null; A.sending = false; A.claimed = {};
     A.pin = ''; A.pinMsg = ''; A.pinBusy = false;
+    A.focus = null; A.mv = null; A.mvBusy = false;   // 12/17 담당 조 · 옮기기
   }
   resetState();
   if (typeof TApp === 'undefined') return mkApi();
@@ -221,9 +222,13 @@ var TLive = (function () {
     tickOn(ctx);
     var res = st.res || {};
     var P = progressModel(s, st.live, st.away, { courts: t.courts || [1, 2, 3], now: now, startMs: startOf(t), res: res }), b = P.board;
-    var out = '<div class="tl-prog">';
+    // 12/17 22:16 김형준 "각 도우미(1시드 2시드 3시드) 맞춤형": 도우미가 뛰는 조가 담당 → 그 조 코트 칸 먼저, 코트 순서는 담당 코트만('전체'로 다 보기)
+    var fc = focusOf(s, ctx), fCourts = fc === 'all' ? null : TT().gCourts(groupById(s, fc)).map(Number);
+    var inF = function (no) { return !fCourts || fCourts.indexOf(+no) >= 0; };
+    var out = '<div class="tl-prog">' + focusBar(ctx, s, fc, fCourts);
+    var cards = P.cards.slice().sort(function (x, y) { return (inF(x.no) ? 0 : 1) - (inF(y.no) ? 0 : 1) || x.no - y.no; });
     // 코트 칸
-    out += '<section class="tl-courts" aria-label="코트">' + P.cards.map(function (c) {
+    out += '<section class="tl-courts" aria-label="코트">' + cards.map(function (c) {
       if (!c.m) return '<div class="tl-court free"><div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b><span class="small muted">비어 있음 · 심판 태블릿에서 시작</span></div>' + nextBox(ctx, s, st, c, true) +
         (!c.next || c.next.why ? pullBox(ctx, s, st, c.no, 't-l-start') : '') + '</div>';
       var m = c.m, L = c.L, ask = A.ask && A.ask.m === m.id ? A.ask.kind : null;
@@ -243,7 +248,7 @@ var TLive = (function () {
     out += awayBox(ctx, st, t);
     // 코트별 순서(12/8 돼장: 순서 고정) — 남은 경기를 그 코트 순서대로. 맨 위가 다음 경기
     var done = b.done;
-    out += (t.courts || []).map(function (no) {
+    out += (t.courts || []).filter(inF).map(function (no) {
       var q = TT().courtQueue(s, no).filter(function (m) { return !st.live[m.id]; });
       var nx = P.cards.filter(function (c) { return c.no === no; })[0], nn = nx && nx.next;
       return '<section class="tl-sec tl-q"><h3>' + no + '코트 순서 <span class="num muted">' + q.length + '</span><small class="muted">남은 경기 · 위에서부터</small></h3>' +
@@ -252,7 +257,9 @@ var TLive = (function () {
           var why = blk ? '<span class="tl-why"><b class="tl-blk">지금 못 함</b> ' + esc(whyLines(nn, s, pm).join(' · ')) + '</span>' : '';
           // 12/16 디자인 검토: 조 표시는 왼쪽 얼굴 하나(없으면 점), 글줄엔 몇 번째만
           return '<div class="tl-row' + (i === 0 ? ' nx' : '') + (blk ? ' blocked' : '') + '" style="' + gVar(s, m.group) + '">' + (gFace(ctx, s, m.group) || dot(s, m.group)) +
-            '<span class="tl-no num">' + (i === 0 ? '다음' : (i + 1) + '') + '</span><span class="tl-t"><small class="muted">' + stageLabel(m) + '</small> ' + vs(ctx, s, m) + why + '</span></div>';
+            '<span class="tl-no num">' + (i === 0 ? '다음' : (i + 1) + '') + '</span><span class="tl-t"><small class="muted">' + stageLabel(m) + '</small> ' + vs(ctx, s, m) + why + '</span>' +
+            '<button class="tl-mvbtn" data-act="t-l-mvopen" data-m="' + esc(m.id) + '" aria-expanded="' + (A.mv === m.id) + '">옮기기</button></div>' +
+            (A.mv === m.id ? mvBar(ctx, t, m, no, i, q.length) : '');
         }).join('') : '<p class="small muted">이 코트에 남은 경기가 없어요.' + (s.groups.some(function (g) { return TT().gCourts(g).indexOf(+no) >= 0 && TT().PO_FORMATS[g.format]; }) ? ' 리그가 끝났으면 관리에서 플레이오프를 추가해 주세요.' : '') + '</p>') + '</section>';
     }).join('');
     // 완료 (접힘)
@@ -264,6 +271,60 @@ var TLive = (function () {
           '<button class="btn sm" data-act="t-l-edit" data-m="' + esc(m.id) + '">점수 고치기</button></div>';
       }).join('') || '<p class="small muted">아직 끝난 경기가 없어요.</p>' : '') + '</section>';
     return out + '</div>';
+  });
+  // 담당 조: A.focus(누른 칩) → 없으면 도우미가 뛰는 조 → 참가자 아니면 전체
+  function groupById(s, gid) { return (s.groups || []).filter(function (g) { return g.id === gid; })[0] || null; }
+  function focusOf(s, ctx) {
+    if (A.focus && (A.focus === 'all' || groupById(s, A.focus))) return A.focus;
+    var f = TT().staffFocus(s, ctx.ui && ctx.ui.me);
+    return f ? f.group : 'all';
+  }
+  function focusBar(ctx, s, fc, fCourts) {
+    var esc = ctx.esc, gs = (s.groups || []).filter(function (g) { return TT().gCourts(g).length; });
+    return '<div class="tl-focus"><span class="tl-focus-h">🎙 담당' + (fCourts ? ' <b>' + esc(gLabel(s, fc)) + '</b> · ' + fCourts.join('·') + '코트' : ' <b>전체</b>') + '</span><div class="chips">' +
+      gs.map(function (g) { return '<button data-act="t-l-focus" data-g="' + esc(g.id) + '" aria-pressed="' + (fc === g.id) + '">' + (gFace(ctx, s, g.id, true) || dot(s, g.id)) + esc(gLabel(s, g.id)) + '</button>'; }).join('') +
+      '<button data-act="t-l-focus" data-g="all" aria-pressed="' + (fc === 'all') + '">전체</button></div></div>';
+  }
+  // 12/17 '옮기기': 위·아래 한 칸, 다른 코트의 다음 경기로
+  function mvBar(ctx, t, m, no, i, n) {
+    var esc = ctx.esc, id = esc(m.id), dis = A.mvBusy ? ' disabled' : '';
+    var others = (t.courts || []).filter(function (c) { return +c !== +no; });
+    return '<div class="tl-mvbar"><div class="row">' +
+      '<button class="btn sm" data-act="t-l-mv" data-m="' + id + '" data-c="' + no + '" data-d="-1"' + (i === 0 ? ' disabled' : dis) + '>▲ 위로</button>' +
+      '<button class="btn sm" data-act="t-l-mv" data-m="' + id + '" data-c="' + no + '" data-d="1"' + (i === n - 1 ? ' disabled' : dis) + '>▼ 아래로</button></div>' +
+      (others.length ? '<p class="small muted">다른 코트로 보내기 (그 코트 다음 경기로)</p><div class="row">' + others.map(function (c) {
+        return '<button class="btn sm" data-act="t-l-mvc" data-m="' + id + '" data-to="' + c + '"' + dis + '>' + c + '코트로</button>';
+      }).join('') + '</div>' : '') + '</div>';
+  }
+  var MV_ERR = { conflict: '다른 사람이 먼저 바꿨어요. 새로 불러왔으니 다시 해 주세요.', match_in_play: '이미 시작한 경기는 못 옮겨요.', not_open: '공개된 대회가 아니에요.',
+    bad_court: '없는 코트예요.', bad_ids: '순서가 맞지 않아요. 새로 불러왔어요.', PGRST202: '서버 준비 전이에요. 돼장에게 말해 주세요.' };
+  function sendQueue(ctx, court, order, move) {
+    var t = cur(); if (!t || A.mvBusy) return;
+    if (!ctx.remote().tStaffQueue) return;
+    A.mvBusy = true;
+    ctx.remote().tStaffQueue(ctx.token(), t.id, +court, order, move || null, t.rev).then(function () {
+      A.mvBusy = false; A.mv = null; ctx.toast(move ? court + '코트 다음 경기로 보냈어요.' : '순서를 바꿨어요.'); return TApp.load();
+    }, function (e) {
+      A.mvBusy = false;
+      var code = e && e.code;
+      if (code === 'unauthorized') { ctx.adminExpired(); ctx.toast('도우미 로그인을 다시 확인해 주세요.'); return; }
+      ctx.toast(MV_ERR[code] || '저장하지 못했어요 (' + (code || '오류') + ').');
+      if (code === 'conflict' || code === 'bad_ids') TApp.load();
+    });
+  }
+  TApp.act('t-l-focus', function (el, ev, ctx) { A.focus = el.getAttribute('data-g'); A.mv = null; ctx.render(); });
+  TApp.act('t-l-mvopen', function (el, ev, ctx) { var m = el.getAttribute('data-m'); A.mv = A.mv === m ? null : m; ctx.render(); });
+  TApp.act('t-l-mv', function (el, ev, ctx, st) {
+    var t = cur(); if (!t) return;
+    var r = TT().moveInQueue(t.setup, st.live, +el.getAttribute('data-c'), el.getAttribute('data-m'), +el.getAttribute('data-d'));
+    if (r.err) { ctx.toast(r.err === 'in_play' ? '이미 시작한 경기는 못 옮겨요.' : '더 옮길 수 없어요.'); return; }
+    sendQueue(ctx, el.getAttribute('data-c'), r.order, null);
+  });
+  TApp.act('t-l-mvc', function (el, ev, ctx, st) {
+    var t = cur(); if (!t) return;
+    var to = +el.getAttribute('data-to'), mid = el.getAttribute('data-m'), r = TT().moveToCourt(t.setup, st.live, mid, to);
+    if (r.err) { ctx.toast(r.err === 'in_play' ? '이미 시작한 경기는 못 옮겨요.' : '이미 그 코트 경기예요.'); return; }
+    sendQueue(ctx, to, r.order, mid);
   });
   // 코트 칸의 '다음' 줄: 예약(도우미가 정함) 또는 자동(그 코트 순서). free: 빈 코트면 태블릿 없이 여기서 바로 시작하는 버튼도
   // 다른 코트 경기 당겨오기(12/14 김형준): 이 코트가 비었는데 할 경기가 없거나 못 하면, 밀린 코트의 지금 바로 할 수 있는 경기를 여기서 시작

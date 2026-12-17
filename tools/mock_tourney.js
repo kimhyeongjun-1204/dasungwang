@@ -41,6 +41,23 @@ function create(ctx) {
       if ([...preds.get(t.id)].some(([q, o]) => q !== pid && key(o) === key(pk))) return ctx.fail(res, 'taken');
       preds.get(t.id).set(pid, pk); ctx.send(res, 200, JSON.stringify(iso()));
     },
+    // 12/17 도우미 순서 바꾸기 · 다른 코트로 — supabase migrations_2026-12-17_staff_queue.sql 흉내
+    t_staff_queue: (a, res) => {
+      const role = ctx.roleOf(a.token); if (!role) return ctx.fail(res, 'unauthorized');
+      const t = tour(a.p_tid); if (!t || !['published', 'live'].includes(t.status)) return ctx.fail(res, 'not_open');
+      if (a.p_expected_rev != null && t.rev !== a.p_expected_rev) return ctx.fail(res, 'conflict');
+      if (!(t.courts || []).includes(+a.p_court)) return ctx.fail(res, 'bad_court');
+      const ids = a.p_ids; if (!Array.isArray(ids) || ids.some(x => !t.setup.matches.some(m => m.id === x))) return ctx.fail(res, 'bad_ids');
+      if (a.p_move) {
+        if (!ids.includes(a.p_move)) return ctx.fail(res, 'bad_ids');
+        if (S.live.some(l => l.tournament_id === t.id && l.match_id === a.p_move && l.status !== 'reserved')) return ctx.fail(res, 'match_in_play');
+        t.setup.matches.find(m => m.id === a.p_move).court = +a.p_court;
+        Object.keys(t.setup.order || {}).forEach(k => { if (k !== String(a.p_court)) t.setup.order[k] = t.setup.order[k].filter(x => x !== a.p_move); });
+      }
+      t.setup.order = Object.assign({}, t.setup.order || {}, { [a.p_court]: ids });
+      t.rev += 1; t.updated_at = iso();
+      ctx.send(res, 200, JSON.stringify(t.rev));
+    },
     t_pred_mine: (a, res) => {
       const pid = ctx.memberOf(a.token); if (!pid) return ctx.fail(res, 'unauthorized');
       const m = preds.get(a.p_tid); ctx.send(res, 200, JSON.stringify((m && m.get(pid)) || null));
