@@ -292,7 +292,19 @@ var TView = (function () {
     var cy = TT().cycleMin(s, live, xs[0] && xs[0].m.target);
     var gid = xs[0] ? xs[0].m.group : null;
     return '<section class="card tv-bmine"' + (gid ? ' style="--g:' + gColor(s, gid) + '"' : '') + '><div class="tv-h"><h2>내 경기</h2><span class="small muted">' + (xs.length ? '남은 <b class="num">' + xs.length + '</b>경기' : '다 끝났어요') + (done ? ' · 끝난 <b class="num">' + done + '</b>' : '') + '</span></div>' +
-      (xs.length ? mqRows(ctx, s, xs, tid) + '<p class="small muted tv-mq-note">시각은 한 경기 ' + cy.min + '분 ' + (cy.measured ? '(오늘 기록)' : '예상') + '으로 셈 · 앞 경기가 빨리 끝나면 당겨져요</p>' : '') + '</section>';
+      (xs.length ? mqRows(ctx, s, xs.slice(0, 3), tid) + (xs.length > 3 ? '<p class="small muted tv-mq-note">나머지 ' + (xs.length - 3) + '경기는 내 정보 탭에서 다 볼 수 있어요</p>' : '') + '<p class="small muted tv-mq-note">시각은 한 경기 ' + cy.min + '분 ' + (cy.measured ? '(오늘 기록)' : '예상') + '으로 셈 · 앞 경기가 빨리 끝나면 당겨져요</p>' : '') + '</section>';
+  }
+  // 대진 탭: 이 조의 지금 경기 + 다음 경기 3개(누구에게나). 내 팀 경기는 테두리
+  function groupNextBox(ctx, t, live, gid, myId) {
+    var s = t.setup, pm = ctx.pm(), xs = TT().groupNext(s, live, gid, qBase(t, Date.now()), 3);
+    if (!xs.length) return '';
+    return '<section class="card tv-gnext" style="--g:' + gColor(s, gid) + '"><div class="tv-h"><h2>이 조 다음 경기</h2><span class="small muted">코트 순서대로</span></div><ol class="tv-mq-l">' +
+      xs.map(function (x) {
+        var L = live[x.m.id], mine = myId && (x.m.a === myId || x.m.b === myId);
+        var sc = x.kind === 'playing' && L ? ' <b class="num">' + L.score_a + ':' + L.score_b + '</b>' : '';
+        return '<li class="tv-mq ' + x.kind + (mine ? ' first' : '') + '"><span class="tv-mq-at">' + (x.kind === 'playing' ? '지금' : '<b class="num">' + hhmm(x.at) + '</b>쯤') + '</span>' +
+          '<span class="tv-mq-b"><b>' + mqHead(x).replace('에서 경기 중', '').replace('곧 내 차례', '곧 시작') + sc + '</b><small>' + tnH(s, x.m.a, pm) + ' vs ' + tnH(s, x.m.b, pm) + ' · ' + ctx.esc(noLabel(x.m)) + '</small></span></li>';
+      }).join('') + '</ol></section>';
   }
   // 앱 내 정보 탭 카드: 다음 경기 크게 + 남은 경기
   function viewMyCard(ctx, st) {
@@ -469,12 +481,13 @@ var TView = (function () {
     // 12/17 김형준 "대진 전체로 나와 있는 거 보기 힘들어": 내 조면 내 경기 먼저, 리그 표·전체 순서는 접어 둠
     var inG = !!(c.mine && c.mine.group === gid);
     if (inG) out += bracketMine(ctx, t, live, myId);
+    out += groupNextBox(ctx, t, live, gid, inG ? myId : null);   // 12/17 20:10 "대진 더 간단하게": 이 조 다음 경기 몇 개
     out += '<section class="card tv-grp" style="--g:' + gColor(s, gid) + '"><div class="tv-gh">' + faceHtml(ctx, gFace(ctx, g), 'tv-gface') +
       '<div><h2>' + esc(gn(g)) + ' · ' + mx.teams.length + '팀</h2><span class="small muted">' + (g.court ? TT().gCourts(g).join('·') + '코트 · ' : '') + (g.target || 21) + '점 ' + formatText(g) + ' · 듀스 없음</span></div></div>' +
       '<ol class="tv-teams">' + mx.teams.map(function (id) {
         return '<li' + (id === myId ? ' class="me"' : '') + '><span class="tv-lt">' + letter[id] + '</span><span>' + tnH(s, id, pm) + '</span>' + (id === myId ? ' <span class="chip tv-mine">내 팀</span>' : '') + '</li>';
       }).join('') + '</ol>' +
-      (mx.teams.length > 1 ? '<details class="tv-fold tv-mxd"' + (inG ? '' : ' open') + '><summary>리그 표 보기</summary><div class="tv-mx-w"><table class="tv-mx" style="--n:' + mx.teams.length + '" aria-label="' + esc(gn(g)) + ' 리그 표"><thead><tr><th scope="col" class="tv-mx-c"></th>' + mx.teams.map(function (id) { return '<th scope="col">' + letter[id] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      (mx.teams.length > 1 ? '<details class="tv-fold tv-mxd"><summary>리그 표 보기</summary><div class="tv-mx-w"><table class="tv-mx" style="--n:' + mx.teams.length + '" aria-label="' + esc(gn(g)) + ' 리그 표"><thead><tr><th scope="col" class="tv-mx-c"></th>' + mx.teams.map(function (id) { return '<th scope="col">' + letter[id] + '</th>'; }).join('') + '</tr></thead><tbody>' +
         mx.rows.map(function (r) {
           return '<tr' + (r.team === myId ? ' class="me"' : '') + '><th scope="row">' + letter[r.team] + ' ' + tnH(s, r.team, pm) + '</th>' + r.cells.map(function (cl) {
             if (cl.self) return '<td class="self"></td>';
@@ -486,7 +499,7 @@ var TView = (function () {
     // 경기 순서
     var ms = leagueList(s, live, gid);
     var left = ms.filter(function (m) { return !live[m.id] || live[m.id].status !== 'done'; }).length;
-    out += '<section class="card tv-list"><details class="tv-fold tv-ordd"' + (inG ? '' : ' open') + '><summary>전체 경기 순서 <span class="num">' + ms.length + '</span>경기' +
+    out += '<section class="card tv-list"><details class="tv-fold tv-ordd"><summary>전체 경기 순서 <span class="num">' + ms.length + '</span>경기' +
       '<span class="small muted"> · 남은 ' + left + (g.court ? ' · ' + TT().gCourts(g).join('·') + '코트' : '') + '</span></summary>' +
       (ms.length ? ms.map(function (m) { return listRow(ctx, s, m, live, myId); }).join('') : '<p class="small muted">아직 경기가 없어요.</p>') + '</details></section>';
     if (g.format === 'league_po') out += poCard(ctx, s, live, g, myId);

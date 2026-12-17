@@ -492,6 +492,29 @@ var Tourney = (function () {
   }
   // 내 팀 다음 경기(12/8 김형준): 그 코트 고정 순서에서 앞에 남은 경기 수(진행 중 포함)와 약 몇 분 뒤.
   // 진행 중 경기는 평균에서 지난 분을 뺌(0 밑으로 안 감). 내가 뛰는 중이면 playing, 남은 경기 없으면 null
+  // 기다리는 경기 하나: 그 코트 고정 순서에서 앞에 남은 경기 수(진행 중 포함)와 약 몇 분 뒤. 진행 중 경기는 평균에서 지난 분을 뺌(0 밑으로 안 감)
+  function etaOf(setup, live, m, now) {
+    var g = groupOf(setup, m.group), gcs = gCourts(g), court = gcs.length > 1 ? (m.court != null ? +m.court : gcs[0]) : g && g.court;
+    if (court == null) return null;
+    var q = courtQueue(setup, court), idx = q.indexOf(m), ahead = 0, min = 0;
+    q.slice(0, idx).forEach(function (x) {
+      var X = live[x.id];
+      if (X && X.status === 'done') return;
+      var c = cycleMin(setup, live, x.target).min;
+      ahead++;
+      min += X && X.status === 'playing' && X.started_at != null ? Math.max(0, Math.round(c - (now - X.started_at) / 60000)) : c;
+    });
+    return { kind: 'wait', m: m, court: court, ahead: ahead, min: min, at: now + min * 60000 };
+  }
+  // 12/17 20:10 김형준 "대진 탭 더 간단하게": 그 조의 진행 중 경기 + 기다리는 경기 n개(약 몇 분 뒤 순)
+  function groupNext(setup, live, gid, now, n) {
+    live = live || {};
+    var ms = (setup.matches || []).filter(function (m) { return m.group === gid; });
+    var playing = ms.filter(function (m) { return live[m.id] && live[m.id].status === 'playing'; }).map(function (m) { return { kind: 'playing', m: m, court: live[m.id].court, ahead: 0, min: 0, at: now }; });
+    var wait = ms.filter(function (m) { return !live[m.id]; }).map(function (m) { return etaOf(setup, live, m, now); }).filter(Boolean)
+      .sort(function (x, y) { return x.min - y.min || x.ahead - y.ahead || x.court - y.court; });
+    return playing.concat(wait.slice(0, n == null ? 3 : n));
+  }
   // 12/17 김형준 "내가 몇 번째고 몇 경기 뒤에 하겠구나 한눈에": 남은 내 경기 전부(진행 중 → 기다리는 경기, 약 몇 분 뒤 순)
   function myQueue(setup, live, tid, now) {
     live = live || {};
@@ -500,17 +523,8 @@ var Tourney = (function () {
       var L = live[m.id];
       if (L && L.status === 'playing') { out.push({ kind: 'playing', m: m, court: L.court, ahead: 0, min: 0, at: now }); return; }
       if (L) return;   // 끝난 경기
-      var g = groupOf(setup, m.group), gcs = gCourts(g), court = gcs.length > 1 ? (m.court != null ? +m.court : gcs[0]) : g && g.court;
-      if (court == null) return;
-      var q = courtQueue(setup, court), idx = q.indexOf(m), ahead = 0, min = 0;
-      q.slice(0, idx).forEach(function (x) {
-        var X = live[x.id];
-        if (X && X.status === 'done') return;
-        var c = cycleMin(setup, live, x.target).min;
-        ahead++;
-        min += X && X.status === 'playing' && X.started_at != null ? Math.max(0, Math.round(c - (now - X.started_at) / 60000)) : c;
-      });
-      out.push({ kind: 'wait', m: m, court: court, ahead: ahead, min: min, at: now + min * 60000 });
+      var e = etaOf(setup, live, m, now);
+      if (e) out.push(e);
     });
     return out.sort(function (x, y) { return (x.kind === 'playing' ? -1 : 0) - (y.kind === 'playing' ? -1 : 0) || x.min - y.min || x.ahead - y.ahead; });
   }
@@ -759,7 +773,7 @@ var Tourney = (function () {
   }
 
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
-    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts, myQueue: myQueue, review: review, myReview: myReview,
+    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts, myQueue: myQueue, groupNext: groupNext, review: review, myReview: myReview,
     predGroups: predGroups, maskName: maskName, leagueDone: leagueDone, champOdds: champOdds, predOdds: predOdds, predRank: predRank, predRanks: predRanks, gradeOf: gradeOf, groupColor: groupColor, groupStarted: groupStarted };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;
