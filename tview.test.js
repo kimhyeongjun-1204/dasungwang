@@ -823,4 +823,36 @@ test('12/17 앱 홈 바로 가기 상자: 참가자면 "내 다음 경기 · N�
   assert.ok(/tv-hgo-a/.test(draw('homeCard', { today: '2026-12-18', live: {}, ui: { me: 'p99' } }).html), '참가자 아니면 원래 안내');
 });
 
+// ---- 12/17 16:47 두 팀에 든 사람(운영: 한 사람이 1시드·3시드 두 팀) — '내 팀'이 첫 팀만 잡던 것 ----
+function twoTeams() { const s = mkSetup(); const e = s.entrants.find(x => x.player_id === 'p15'); e.player_id = 'p01'; return s; }   // p01 = 1t1 + 3t1
+test('12/17 두 팀: 내 정보 카드에 두 팀 경기를 시각 순으로 합치고 조 표시, 같은 시각이면 겹침 경고', () => {
+  const c = fakeCtx({ today: '2026-12-18', ui: { me: 'p01' } }); TA.init(c);
+  TA.st.list = [TOUR(twoTeams())]; TA.st.tid = 't1'; TA.st.live = {}; TA.st.view = 'home';
+  const html = TA.myCard();
+  assert.strictEqual((html.match(/<li class="tv-mq/g) || []).length, 5, '1t1 3경기 + 3t1 2경기');
+  assert.ok(/랍스터/.test(html) && /닭갈비/.test(html), '어느 조 경기인지');
+  assert.ok(/tv-mq-clash/.test(html), '1코트·3코트 첫 경기가 둘 다 17:30 → 겹침 경고');
+  const one = fakeCtx({ today: '2026-12-18', ui: { me: 'p01' } }); TA.init(one); TA.st.list = [TOUR(mkSetup())]; TA.st.tid = 't1'; TA.st.live = {};
+  assert.ok(!/tv-mq-clash/.test(TA.myCard()), '한 팀이면 경고 없음');
+});
+test('12/17 두 팀: 대회 홈에 내 팀 카드 둘, 내 경기 목록도 두 팀 다', () => {
+  const { html } = draw('home', { live: {}, ui: { me: 'p01' }, setup: twoTeams() });
+  assert.strictEqual((html.match(/<section class="card tv-me"/g) || []).length, 2, '내 팀 카드 2');
+  const my = (html.match(/<section class="card tv-my">[\s\S]*?<\/section>/) || [''])[0];
+  assert.strictEqual((my.match(/class="tv-mm /g) || []).length, 5, my.slice(0, 200));
+});
+test('12/17 두 팀: 대진 탭 두 번째 팀 조에서도 내 경기·내 팀 표시, 예측 화면 내 팀 표시 둘', () => {
+  let { html } = draw('bracket', { live: {}, ui: { me: 'p01' }, setup: twoTeams(), g: '3' });
+  assert.ok(/tv-bmine/.test(html), '3시드에서도 내 경기');
+  assert.ok(/<li class="me">/.test(html), '3시드 팀 목록에 내 팀');
+  ({ html } = draw('pred', { live: {}, ui: { me: 'p01' }, setup: twoTeams(), pred: OPEN(), pedit: true }));
+  const card = (html.match(/tv-pred[\s\S]*?<\/section>/) || [''])[0];
+  assert.strictEqual((card.match(/tv-mytag/g) || []).length, 2, '내 팀 표시 2');
+});
+test('12/17 두 팀: 앱 홈 상자는 두 팀 중 더 먼저 할 경기', () => {
+  const live = { '3-1': P(3, 3, 2) }; live['3-1'].started_at = Date.now();   // 두 번째 팀(3t1)이 뛰는 중
+  const { html } = draw('homeCard', { today: '2026-12-18', live, ui: { me: 'p01' }, setup: twoTeams() });
+  assert.ok(/tv-hgo-me">내 다음 경기 · 지금 <b class="num">3<\/b>코트에서 경기 중/.test(html), html.slice(0, 400));
+});
+
 console.log(`\n${passed} passed`);

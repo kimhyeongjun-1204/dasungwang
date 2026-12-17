@@ -389,3 +389,7 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 .tv-mycard-go { margin-top: 10px; width: 100%; min-height: 44px; }
 .tv-hgo-me { margin-top: 6px; padding: 6px 14px; border-radius: 999px; background: var(--ye-gold, #F5C84B); color: var(--navy, #20264F); font-size: 14px; font-weight: 800; }
 .tv-hgo-me b { color: var(--ye-wine); }
+.tv-mq-warn { display: block; margin-top: 2px; font-size: 12px; font-weight: 800; color: #B4480C; }
+.tv-mq.tv-mq-clash { border-color: #F08A3C; }
+.tv-mycard-top .tv-mq-warn { font-size: 13px; }
+.tv-mq-legend { margin: 10px 0 0; line-height: 1.45; word-break: keep-all; }
