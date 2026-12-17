@@ -881,43 +881,39 @@ test('12/17 20:10 김형준 "대진 탭 더 간단하게"(참가자가 아니어
   assert.ok(/나머지 <?[^<]*1경기는 내 정보 탭에서/.test(bm), '나머지는 내 정보에서');
 });
 
-// ---- 12/17 22:14 김형준 "늦음 몇 시 도착 예정인지 개인이 선택할 수 있게" ----
-function arrCtx(away) {
-  const c = fakeCtx({ today: '2026-12-17', ui: { me: 'p01' } }); TA.init(c);
+// ---- 12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게 하고 도착하면 x표로 제거" ----
+function lateCtx(today, away) {
+  const c = fakeCtx({ today, ui: { me: 'p01' } }); TA.init(c);
   TA.st.list = [TOUR(mkSetup())]; TA.st.tid = 't1'; TA.st.live = {}; TA.st.away = away || {}; TA.st.view = 'home';
   return c;
 }
-test('12/17 도착 예정: 내 정보 카드에 "늦게 오나요?" → 18:00~21:30 30분 간격 고르기, 이미 알렸으면 시각 + 바꾸기 · 제때 와요', () => {
-  const realNow = Date.now; Date.now = () => Date.parse('2026-12-17T22:00:00+09:00');   // 전날 밤(배포 테스트가 대회 날 돌아도 같게)
-  try {
-  arrCtx();
+test('12/17 늦음(본인): 대회 날 내 정보 카드에 "늦어요", 누른 뒤엔 "× 도착했어요", 못 옴이면 못 바꿈, 전날엔 없음', () => {
+  lateCtx('2026-12-18');
   let html = TA.myCard();
-  assert.ok(/<div class="tv-arr">/.test(html) && /data-act="t-arr-open"/.test(html) && /늦게 오나요/.test(html), html.slice(-600));
-  TA.onAct('t-arr-open', { getAttribute: () => null }, {});
+  assert.ok(/data-act="t-late" data-v="late">🕖 늦어요</.test(html), html.slice(-500));
+  lateCtx('2026-12-18', { p01: { status: 'late', until: null } });
   html = TA.myCard();
-  const vs = (html.match(/data-act="t-arr" data-v="(\d\d:\d\d)"/g) || []).map(x => x.slice(-6, -1));
-  assert.deepStrictEqual(vs, ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30']);
-  arrCtx({ p01: { status: 'late', until: Date.parse('2026-12-18T19:00:00+09:00') } });
+  assert.ok(/<b>늦음<\/b>으로 표시했어요/.test(html) && /data-act="t-late" data-v="here">× 도착했어요</.test(html) && !/data-v="late"/.test(html));
+  lateCtx('2026-12-18', { p01: { status: 'out', until: null } });
   html = TA.myCard();
-  assert.ok(/<b class="num">19:00<\/b> 도착 예정으로 알렸어요/.test(html) && /data-act="t-arr-open"[^>]*>바꾸기/.test(html) && /data-act="t-arr" data-v="">제때 와요/.test(html), html.slice(-600));
-  arrCtx({ p01: { status: 'out', until: null } });
-  html = TA.myCard();
-  assert.ok(/돼장이 '못 옴'으로 표시했어요/.test(html) && !/data-act="t-arr/.test(html), '못 옴이면 못 바꿈');
-  } finally { Date.now = realNow; }
+  assert.ok(/돼장이 '못 옴'으로 표시했어요/.test(html) && !/data-act="t-late"/.test(html));
+  lateCtx('2026-12-17');
+  assert.ok(!/data-act="t-late"/.test(TA.myCard()), '전날엔 없음(서버가 당일만 받음)');
+  const home = draw('home', { today: '2026-12-18', live: {}, ui: { me: 'p01' }, setup: (() => { const x = mkSetup(); x.entrants.find(e => e.player_id === 'p15').player_id = 'p01'; return x; })() }).html;
+  assert.strictEqual((home.match(/data-act="t-late"/g) || []).length, 1, '대회 홈 내 팀 카드에도(두 팀이어도 한 번)');
 });
-test('12/17 도착 예정: 고르면 tArrive(내 토큰, 대회, 시각) → 자리 비움 다시 읽기 · 안내, 제때 와요는 null', async () => {
-  const c = arrCtx(), calls = [];
-  c.remote = () => ({ tArrive: (...a) => { calls.push(['tArrive', ...a]); return Promise.resolve('2026-12-18T10:00:00Z'); }, availability: d => { calls.push(['availability', d]); return Promise.resolve([{ player_id: 'p01', status: 'late', until: '2026-12-18T10:00:00Z' }]); }, tLive: () => Promise.resolve([]) });
+test('12/17 늦음(본인): 누르면 setAvailability(대회 날, 나, late) → 다시 읽기, ×는 here', async () => {
+  const c = lateCtx('2026-12-18'), calls = [];
+  c.remote = () => ({ setAvailability: (...a) => { calls.push(['set', ...a]); return Promise.resolve(null); }, availability: d => { calls.push(['availability', d]); return Promise.resolve([{ player_id: 'p01', status: 'late', until: null }]); }, tLive: () => Promise.resolve([]) });
   let toast = ''; c.toast = m => { toast = m; };
-  TA.onAct('t-arr', { getAttribute: k => (k === 'data-v' ? '19:00' : null) }, {});
+  TA.onAct('t-late', { getAttribute: k => (k === 'data-v' ? 'late' : null) }, {});
   for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
-  assert.deepStrictEqual(calls[0], ['tArrive', 'mtok', 't1', '19:00']);
+  assert.deepStrictEqual(calls[0], ['set', '2026-12-18', 'p01', 'late', null]);
   assert.ok(calls.some(x => x[0] === 'availability' && x[1] === '2026-12-18'), '다시 읽기');
-  assert.ok(/19:00 도착 예정/.test(toast), toast);
-  assert.strictEqual(TA.st.away.p01.status, 'late');
-  TA.onAct('t-arr', { getAttribute: k => (k === 'data-v' ? '' : null) }, {});
+  assert.strictEqual(TA.st.away.p01.status, 'late'); assert.ok(/늦음/.test(toast), toast);
+  TA.onAct('t-late', { getAttribute: k => (k === 'data-v' ? 'here' : null) }, {});
   for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
-  assert.deepStrictEqual(calls.filter(x => x[0] === 'tArrive')[1], ['tArrive', 'mtok', 't1', null]);
+  assert.deepStrictEqual(calls.filter(x => x[0] === 'set')[1], ['set', '2026-12-18', 'p01', 'here', null]);
 });
 
 chain.then(() => console.log(`\n${passed} passed`));

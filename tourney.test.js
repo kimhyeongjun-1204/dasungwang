@@ -1005,9 +1005,4 @@ test('12/17 groupNext(김형준 "대진 더 간단하게"): 그 조 경기 중 �
   assert.ok(r.every(x => x.m.group === 'a'), '그 조 경기만');
   assert.strictEqual(T.groupNext(s, live, 'b', T0, 3).filter(x => x.kind === 'wait').length, 3);
 });
-test('12/17 arriveSlots: 대회 날 18:00~21:30 30분 간격, 지난 시각은 뺌(KST)', () => {
-  assert.deepStrictEqual(need('arriveSlots')('2026-12-18', Date.parse('2026-12-17T22:00:00+09:00')), ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30']);
-  assert.deepStrictEqual(T.arriveSlots('2026-12-18', Date.parse('2026-12-18T19:10:00+09:00')), ['19:30', '20:00', '20:30', '21:00', '21:30']);
-  assert.deepStrictEqual(T.arriveSlots('2026-12-18', Date.parse('2026-12-18T22:00:00+09:00')), []);
-});
 console.log('\n' + passed + ' passed');

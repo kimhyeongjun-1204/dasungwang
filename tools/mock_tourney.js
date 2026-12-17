@@ -41,20 +41,6 @@ function create(ctx) {
       if ([...preds.get(t.id)].some(([q, o]) => q !== pid && key(o) === key(pk))) return ctx.fail(res, 'taken');
       preds.get(t.id).set(pid, pk); ctx.send(res, 200, JSON.stringify(iso()));
     },
-    // 12/17 도착 예정 시각(본인) — supabase migrations_2026-12-17_arrive.sql 흉내
-    t_member_arrive: (a, res) => {
-      const pid = ctx.memberOf(a.token); if (!pid) return ctx.fail(res, 'unauthorized');
-      const t = tour(a.p_tid); if (!t || !['published', 'live'].includes(t.status)) return ctx.fail(res, 'not_open');
-      if (!t.setup.entrants.some(e => e.player_id === pid)) return ctx.fail(res, 'not_entrant');
-      const A = ctx.avail(), i = A.findIndex(r => r.week_date === t.date && r.player_id === pid);
-      if (i >= 0 && A[i].by_admin && A[i].status === 'out') return ctx.fail(res, 'admin_locked');
-      if (a.p_at == null) { if (i >= 0 && A[i].status === 'late') A.splice(i, 1); return ctx.send(res, 200, 'null'); }
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(a.p_at) || a.p_at < '17:30' || a.p_at > '23:00') return ctx.fail(res, 'bad_time');
-      const until = new Date(Date.parse(t.date + 'T' + a.p_at + ':00+09:00')).toISOString();
-      const row = { week_date: t.date, player_id: pid, status: 'late', until, by_admin: false, updated_at: new Date().toISOString() };
-      if (i >= 0) A[i] = row; else A.push(row);
-      ctx.send(res, 200, JSON.stringify(until));
-    },
     t_pred_mine: (a, res) => {
       const pid = ctx.memberOf(a.token); if (!pid) return ctx.fail(res, 'unauthorized');
       const m = preds.get(a.p_tid); ctx.send(res, 200, JSON.stringify((m && m.get(pid)) || null));

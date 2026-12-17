@@ -114,9 +114,9 @@ test('elapsedMin·isLong: 시작부터 분(내림), 25분 넘으면(25분은 아
   assert.strictEqual(L({ started_at: NOW - 26 * 60e3 }, NOW), true);
   assert.strictEqual(L({ started_at: null }, NOW), false);
 });
-test('awayText: 도착 예정 시각 · 늦음 · (예전) 레슨 · 못 옴 (시각은 KST)', () => {
+test('awayText: 늦음(시각까지) · 늦음 · 레슨 · 못 옴 (시각은 KST)', () => {
   const f = need('awayText');
-  assert.strictEqual(f('late', Date.parse('2026-12-18T08:50:00Z')), '17:50 도착 예정', '12/17 22:14 도착 예정 시각으로');
+  assert.strictEqual(f('late', Date.parse('2026-12-18T08:50:00Z')), '늦음(17:50까지)');
   assert.strictEqual(f('late', null), '늦음');
   assert.strictEqual(f('away', null), '레슨');
   assert.strictEqual(f('out', null), '못 옴');
@@ -125,7 +125,7 @@ test('whyLines: 코트에서 뛰는 팀은 \'N코트에서 뛰는 중\', 자리 
   const f = need('whyLines'), s = mkSetup();
   const b = Tourney.tBoard(s, mkLive(), AWAY, { courts: [1, 2, 3], now: NOW, restMs: 5 * 60e3 });
   const x = b.blocked.find(y => y.m.id === '1-2');
-  assert.deepStrictEqual(f(x, s, PM), ['강하나·김둘 1코트에서 뛰는 중', '최다섯 19:10 도착 예정']);
+  assert.deepStrictEqual(f(x, s, PM), ['강하나·김둘 1코트에서 뛰는 중', '최다섯 늦음(19:10까지)']);
   const dup = { m: s.matches[0], why: [{ kind: 'away', player: 'p1', status: 'out', until: null }, { kind: 'away', player: 'p1', status: 'out', until: null }] };
   assert.deepStrictEqual(f(dup, s, PM), ['강하나 못 옴'], '같은 문구는 한 번');
 });
@@ -270,7 +270,7 @@ test('경기 진행: 회원은 못 봄, 돼장·도우미는 코트 칸·오래 
   assert.ok(!/t-l-pick|t-l-res|예약/.test(html), '예약·고르기 없음');
   const q1 = html.slice(html.indexOf('1코트 순서'), html.indexOf('2코트 순서'));
   assert.ok(q1.indexOf('강하나·김둘') > 0 && /다음/.test(q1), '1코트 순서: 1-2가 다음');
-  assert.ok(/최다섯 19:10 도착 예정/.test(q1), '다음 경기에 늦는 사람 이유');
+  assert.ok(/최다섯 늦음\(19:10까지\)/.test(q1), '다음 경기에 늦는 사람 이유');
   const q2 = html.slice(html.indexOf('2코트 순서'), html.indexOf('3코트 순서'));
   assert.ok(q2.indexOf('2-2') < 0 || true);
   assert.strictEqual((q2.match(/class="tl-row/g) || []).length, 2, '2코트 남은 2경기');
@@ -323,16 +323,13 @@ test('경기 진행: 자리 비움 — 참가자 골라 늦음·못 옴(adminSet
   assert.ok(/data-act="t-l-av-pick" data-p="p1"/.test(html) && !/data-act="t-l-av-pick" data-p="p5"/.test(html), '이미 비운 사람은 목록에서 뺌');
   TA.onAct('t-l-av-pick', el({ 'data-p': 'p1' }), {});
   html = TL.views.progress(c, TA.st);
-  // 12/17 22:14 늦음 15분·30분 대신 도착 예정 시각(지금보다 뒤인 30분 간격) + 늦음(시각 모름) + 못 옴
-  assert.ok(/data-act="t-l-av" data-p="p1" data-st="late" data-at="\d\d:\d\d">\d\d:\d\d 도착/.test(html) && /data-st="out"/.test(html) && !/늦음 15분|늦음 30분/.test(html), html.slice(html.indexOf('tl-ab-pick'), html.indexOf('tl-ab-pick') + 600));
+  // 12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게": 늦음 · 못 옴만(15분·30분 없음)
+  assert.ok(/data-act="t-l-av" data-p="p1" data-st="late">늦음</.test(html) && /data-st="out"/.test(html) && !/data-min=/.test(html) && !/늦음 15분|늦음 30분/.test(html));
   // 12/17 17:55 김형준 "레슨은 필요없음": 뚱뚱배 '지금 못 하는 사람'에 레슨 버튼 없음(늦음 15분·30분·늦음·못 옴)
   assert.ok(!/data-st="away"/.test(html) && !/레슨/.test(html), '레슨 없음');
-  const at = new Date(NOW0 + 9 * 3600e3 + 47 * 60000).toISOString().slice(11, 16);   // 화면 시계(KST)부터 47분 뒤
-  TA.onAct('t-l-av', el({ 'data-p': 'p1', 'data-st': 'late', 'data-at': at }), {});
+  TA.onAct('t-l-av', el({ 'data-p': 'p1', 'data-st': 'late' }), {});
   await tick(); await tick();
-  const call = c.calls.find(x => x[0] === 'adminSetAvailability').slice(1);
-  assert.deepStrictEqual(call.slice(0, 4), ['op', '2026-12-18', 'p1', 'late']);
-  assert.ok(call[4] >= 46 && call[4] <= 48, '도착 시각까지 남은 분: ' + call[4]);
+  assert.deepStrictEqual(c.calls.find(x => x[0] === 'adminSetAvailability').slice(1), ['op', '2026-12-18', 'p1', 'late', null]);
   assert.ok(c.calls.some(x => x[0] === 'availability'), '저장 뒤 다시 읽기(refreshLive)');
 });
 test('점수 고치기: 끝난 경기 고르기 → 미리 검사(규칙 안 맞으면 저장 막힘) → edit, 진행 중은 점수판으로', async () => {

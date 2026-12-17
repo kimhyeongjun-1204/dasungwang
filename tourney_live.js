@@ -36,7 +36,7 @@ var TLive = (function () {
   function hhmm(ms) { return new Date(ms + 9 * 3600e3).toISOString().slice(11, 16); }   // KST
   function awayText(status, until) {
     var b = AWAY[status] || status;
-    return status === 'late' && until != null ? hhmm(until) + ' 도착 예정' : b;   // 12/17 22:14 도착 예정 시각으로
+    return status === 'late' && until != null ? b + '(' + hhmm(until) + '까지)' : b;
   }
   // tBoard 지금 못 함 한 줄의 이유들 → 문구 (같은 문구는 한 번)
   function whyLines(x, setup, pm) {
@@ -289,7 +289,7 @@ var TLive = (function () {
       (free ? '<button class="tl-put" data-act="t-l-start" data-m="' + esc(m.id) + '" data-c="' + c.no + '" title="태블릿 없이 여기서 시작">바로 시작</button>' : '') +
       '</span></div>';
   }
-  // 자리 비움: 대회 참가자 중 늦음·못 옴 (12/17 김형준 "레슨은 필요없음" → 레슨 버튼 뺌. 예전에 저장된 'away'는 표시만 '레슨'으로)
+  // 자리 비움: 대회 참가자 중 늦음·못 옴 (12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게, 도착하면 ×" → 15분·30분 뺌. 12/17 "레슨은 필요없음" → 레슨 버튼 뺌. 예전에 저장된 'away'는 표시만 '레슨'으로)
   function awayBox(ctx, st, t) {
     var s = t.setup, pm = ctx.pm(), esc = ctx.esc;
     var ents = (s.entrants || []).filter(function (e) { return e.player_id; });
@@ -303,10 +303,9 @@ var TLive = (function () {
       }).join('') + '</div>' : A.avAdd ? '' : '<p class="small muted">모두 있어요. 늦거나 못 오는 사람은 + 추가</p>');
     if (A.avAdd) {
       if (A.avPick) {
-        // 12/17 22:14 김형준: 늦음 15분·30분 대신 몇 시 도착 예정인지 고르기(지금보다 뒤 30분 간격) + 늦음(시각 모름) + 못 옴
-        var p = esc(A.avPick), b = function (st2, label, at) { return '<button class="btn sm" data-act="t-l-av" data-p="' + p + '" data-st="' + st2 + '"' + (at ? ' data-at="' + at + '"' : '') + '>' + label + '</button>'; };
-        out += '<div class="tl-ab-pick"><p><b>' + esc(playerName(pm, A.avPick)) + '</b>을(를) 어떻게 표시할까요?</p><p class="small muted">몇 시 도착 예정?</p><div class="row">' +
-          TT().arriveSlots(t.date, api.clock()).map(function (v) { return b('late', v + ' 도착', v); }).join('') + b('late', '늦음(시각 모름)') + b('out', '못 옴') +
+        var p = esc(A.avPick), b = function (st2, min, label) { return '<button class="btn sm" data-act="t-l-av" data-p="' + p + '" data-st="' + st2 + '"' + (min ? ' data-min="' + min + '"' : '') + '>' + label + '</button>'; };
+        out += '<div class="tl-ab-pick"><p><b>' + esc(playerName(pm, A.avPick)) + '</b>을(를) 어떻게 표시할까요?</p><div class="row">' +
+          b('late', 0, '늦음') + b('out', 0, '못 옴') +
           '<button class="btn sm" data-act="t-l-av-pick" data-p="">취소</button></div></div>';
       } else {
         var here = ents.filter(function (e) { return !st.away[e.player_id]; }).sort(function (x, y) {
@@ -345,12 +344,7 @@ var TLive = (function () {
   TApp.act('t-l-av-pick', function (el, ev, ctx) { A.avPick = el.getAttribute('data-p') || ''; ctx.render(); });
   TApp.act('t-l-av', function (el, ev, ctx) {
     var t = cur(); if (!t) return;
-    var pid = el.getAttribute('data-p'), s = el.getAttribute('data-st'), min = +el.getAttribute('data-min') || null, at = el.getAttribute('data-at');
-    if (at) {   // 도착 예정 시각 → 지금부터 남은 분(돼장용 서버 함수는 분으로 받음)
-      min = Math.ceil((Date.parse(t.date + 'T' + at + ':00+09:00') - api.clock()) / 60000);
-      if (!(min > 0)) { ctx.toast('이미 지난 시각이에요.'); return; }
-      min = Math.min(min, 240);
-    }
+    var pid = el.getAttribute('data-p'), s = el.getAttribute('data-st'), min = +el.getAttribute('data-min') || null;
     ctx.remote().adminSetAvailability(ctx.token(), t.date, pid, s, min).then(function () {
       A.avPick = ''; A.avAdd = false; return TApp.refreshLive();
     }, function (e) {

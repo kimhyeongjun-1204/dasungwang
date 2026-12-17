@@ -306,16 +306,13 @@ var TView = (function () {
           '<span class="tv-mq-b"><b>' + mqHead(x).replace('에서 경기 중', '').replace('곧 내 차례', '곧 시작') + sc + '</b><small>' + tnH(s, x.m.a, pm) + ' vs ' + tnH(s, x.m.b, pm) + ' · ' + ctx.esc(noLabel(x.m)) + '</small></span></li>';
       }).join('') + '</ol></section>';
   }
-  // 12/17 22:14 김형준 "늦음 몇 시 도착 예정인지 개인이 선택": 본인이 도착 예정 시각 알리기
-  function arrBox(ctx, st, t) {
-    var me = TApp.me(), a = (st.away || {})[me];
-    if (a && a.status === 'out') return '<div class="tv-arr"><p>돼장이 \'못 옴\'으로 표시했어요</p></div>';
-    var head = a && a.status === 'late' && a.until
-      ? '<p class="tv-arr-now">🕖 <b class="num">' + hhmm(a.until) + '</b> 도착 예정으로 알렸어요</p><div class="row"><button class="btn sm" data-act="t-arr-open">바꾸기</button><button class="btn sm" data-act="t-arr" data-v="">제때 와요</button></div>'
-      : '<button class="btn tv-arr-ask" data-act="t-arr-open">늦게 오나요? 도착 예정 시각 알리기</button>';
-    var slots = st.arrOpen ? '<div class="tv-arr-pick"><p class="small muted">몇 시쯤 도착해요? 그 시각까지 도우미 화면에 \'지금 못 함\'으로 떠요</p><div class="chips">' +
-      (TT().arriveSlots(t.date, Date.now()).map(function (v) { return '<button class="btn sm" data-act="t-arr" data-v="' + v + '">' + v + '</button>'; }).join('') || '<p class="small muted">고를 수 있는 시각이 지났어요. 도우미에게 말해 주세요.</p>') + '</div></div>' : '';
-    return '<div class="tv-arr">' + head + slots + '</div>';
+  // 12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게 하고 도착하면 ×로 제거": 대회 날 본인 '늦어요' / '도착했어요 ×'
+  function lateBox(ctx, st, t) {
+    if (ctx.today() !== t.date) return '';   // 서버(set_availability)가 당일만 받음
+    var a = (st.away || {})[TApp.me()];
+    if (a && a.status === 'out') return '<div class="tv-late"><p>돼장이 \'못 옴\'으로 표시했어요</p></div>';
+    if (a && a.status === 'late') return '<div class="tv-late on"><p>🕖 <b>늦음</b>으로 표시했어요 · 도착하면 눌러 주세요</p><button class="btn tv-late-x" data-act="t-late" data-v="here">× 도착했어요</button></div>';
+    return '<div class="tv-late"><button class="btn tv-late-ask" data-act="t-late" data-v="late">🕖 늦어요</button><p class="small muted">누르면 도우미 화면에 \'늦음\'으로 떠요. 도착하면 × 로 지워요</p></div>';
   }
   // 앱 내 정보 탭 카드: 다음 경기 크게 + 남은 경기
   function viewMyCard(ctx, st) {
@@ -332,7 +329,7 @@ var TView = (function () {
       '<div class="tv-mycard-top">' + top + '</div>' +
       (Object.keys(cl).length ? '<p class="tv-mq-warn tv-mq-legend">⚠ 주황 테두리는 내 다른 경기와 예상 시각이 붙어 있는 경기예요. 한쪽이 끝나야 시작해서 조금 늦어질 수 있어요.</p>' : '') +
       (xs.length ? mqRows(ctx, s, xs, tid, cl) : '') +
-      arrBox(ctx, st, t) + '<button class="btn tv-mycard-go" data-act="t-open">뚱뚱배 화면 열기 ›</button></section>';
+      lateBox(ctx, st, t) + '<button class="btn tv-mycard-go" data-act="t-open">뚱뚱배 화면 열기 ›</button></section>';
   }
 
   // ===== 12/16 우승 예측 카드: 조마다 우승 팀 하나(돼장 "그 조 우승 침"). (16:20부터 마감은 대회 날 17:30) 원래 첫 경기 시작에 마감 =====
@@ -412,14 +409,14 @@ var TView = (function () {
     var out = '';
     // 12/17 다 끝나면 맨 위에 리뷰 배너
     if (reviewReady(ctx, st)) out += '<button class="card tv-rvban" data-act="t-go" data-v="review"><span class="tv-rvban-t">🏆 대회가 끝났어요</span><span class="tv-rvban-l">우승 팀 · 오늘의 상 · 내 대회 리뷰 보기 <b>›</b></span></button>';
-    if (mine) mines.forEach(function (mine) {   // 12/17 두 팀에 든 사람은 팀마다 카드
+    if (mine) mines.forEach(function (mine, mi) {   // 12/17 두 팀에 든 사람은 팀마다 카드
       var g = groupById(s, mine.group), sm = teamSummary(s, live, mine.group, mine.id);
       out += '<section class="card tv-me" style="--g:' + gColor(s, mine.group) + '"><div class="tv-me-h">' + faceHtml(ctx, pm[me] && ctx.gradeCh[pm[me].grade]) +
         '<div class="tv-me-n"><small>내 팀 · ' + esc(gn(g)) + '</small><b>' + tnH(s, mine.id, pm) + '</b></div>' +
         (TT().groupStarted(s, live, mine.group) ? '<div class="tv-me-rk"><b class="num">' + sm.rank + '위</b><small>' + sm.n + '팀 중</small></div></div>' : '<div class="tv-me-rk"><b class="num">–</b><small>경기 전</small></div></div>') +
         '<div class="tv-stats"><div><b class="num">' + sm.w + '승 ' + sm.l + '패</b><small>전적</small></div>' +
         '<div><b class="num ' + (sm.diff > 0 ? 'up' : sm.diff < 0 ? 'down' : '') + '">' + fmtDiff(sm.diff) + '</b><small>득실</small></div>' +
-        '<div><b class="num">' + sm.left + '경기</b><small>남음</small></div></div>' + nextBox(ctx, s, live, mine.id) + '</section>';
+        '<div><b class="num">' + sm.left + '경기</b><small>남음</small></div></div>' + nextBox(ctx, s, live, mine.id) + (mi === 0 ? lateBox(ctx, st, t) : '') + '</section>';   // 12/17 늦어요는 첫 카드에만
     });
     else {
       out += '<section class="card tv-guest"><b>이번 대회 참가자가 아니에요</b><span class="small muted">경기와 순위는 함께 볼 수 있어요.</span></section>';

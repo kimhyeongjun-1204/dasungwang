@@ -311,26 +311,23 @@ var TApp = (function () {
   }
 
   // ---- app.js가 넘겨주는 이벤트 ----
-  var ARR_ERR = { unauthorized: '다시 로그인해 주세요.', not_entrant: '이번 대회 참가자만 알릴 수 있어요.', past: '지난 대회예요.', not_open: '아직 공개 전 대회예요.',
-    admin_locked: "돼장이 '못 옴'으로 표시했어요. 돼장에게 말해 주세요.", bad_time: '17:30~23:00 사이로 골라 주세요.' };
+  var LATE_ERR = { not_today: '대회 날에만 누를 수 있어요.', not_attending: '이번 대회 참가자만 누를 수 있어요.', admin_locked: "돼장이 '못 옴'으로 표시했어요. 돼장에게 말해 주세요." };
   function onAct(name, el, ev) {
     if (name === 't-go') { go(el.getAttribute('data-v')); return true; }
     if (name === 't-reload') { load(); return true; }
     if (name === 't-pred') { tabTo('ddb'); go('pred'); return true; }
     if (name === 't-review') { tabTo('ddb'); go('review'); return true; }
     if (name === 't-open') { tabTo('ddb'); go('home'); return true; }   // 12/17 앱 홈 뚱뚱배 바로 가기   // 12/17 앱 홈 리뷰 상자   // 12/16 앱 홈 예측 상자
-    // 12/17 22:14 김형준 "몇 시 도착 예정인지 개인이 선택": 내 도착 예정 시각 알리기(본인 회원 로그인)
-    if (name === 't-arr-open') { st.arrOpen = !st.arrOpen; ctx.render(); return true; }
-    if (name === 't-arr') {
-      var ta = cur(), mt2 = ctx.member && ctx.member(), v = el.getAttribute('data-v') || null, R2 = ctx.remote();
-      if (!ta || !mt2 || !mt2.ok || !mt2.token || !R2.tArrive) { ctx.toast('로그인하면 알릴 수 있어요.'); return true; }
-      R2.tArrive(mt2.token, ta.id, v).then(function () {
-        st.arrOpen = false;
+    // 12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게, 도착하면 ×": 본인 늦음 / 도착(here)
+    if (name === 't-late') {
+      var ta = cur(), me = ctx.ui && ctx.ui.me, v = el.getAttribute('data-v'), R2 = ctx.remote();
+      if (!ta || !me || !R2.setAvailability) { ctx.toast('로그인하면 누를 수 있어요.'); return true; }
+      R2.setAvailability(ta.date, me, v, null).then(function () {
         return R2.availability(ta.date).then(function (rows) { st.away = awayMap(rows); });
       }).then(function () {
-        ctx.toast(v ? v + ' 도착 예정으로 알렸어요.' : '제때 온다고 바꿨어요.'); ctx.render();
+        ctx.toast(v === 'late' ? "'늦음'으로 표시했어요. 도착하면 × 를 눌러 주세요." : '도착했어요. 늦음을 지웠어요.'); ctx.render();
       }, function (e) {
-        ctx.toast(ARR_ERR[e && e.code] || '알리지 못했어요. 다시 해 주세요.');
+        ctx.toast(LATE_ERR[e && e.code] || '저장하지 못했어요. 다시 해 주세요.');
       });
       return true;
     }

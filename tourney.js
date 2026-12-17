@@ -492,15 +492,6 @@ var Tourney = (function () {
   }
   // 내 팀 다음 경기(12/8 김형준): 그 코트 고정 순서에서 앞에 남은 경기 수(진행 중 포함)와 약 몇 분 뒤.
   // 진행 중 경기는 평균에서 지난 분을 뺌(0 밑으로 안 감). 내가 뛰는 중이면 playing, 남은 경기 없으면 null
-  // 12/17 22:14 김형준 "몇 시 도착 예정인지 개인이 선택": 대회 날 18:00~21:30 30분 간격 중 지금보다 뒤인 것 (KST 'HH:MM')
-  function arriveSlots(date, now) {
-    var out = [];
-    for (var h = 18; h <= 21; h++) ['00', '30'].forEach(function (mm) {
-      var v = (h < 10 ? '0' : '') + h + ':' + mm, ms = Date.parse(date + 'T' + v + ':00+09:00');
-      if (!(ms <= now)) out.push(v);
-    });
-    return out;
-  }
   // 기다리는 경기 하나: 그 코트 고정 순서에서 앞에 남은 경기 수(진행 중 포함)와 약 몇 분 뒤. 진행 중 경기는 평균에서 지난 분을 뺌(0 밑으로 안 감)
   function etaOf(setup, live, m, now) {
     var g = groupOf(setup, m.group), gcs = gCourts(g), court = gcs.length > 1 ? (m.court != null ? +m.court : gcs[0]) : g && g.court;
@@ -782,7 +773,7 @@ var Tourney = (function () {
   }
 
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
-    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts, myQueue: myQueue, groupNext: groupNext, arriveSlots: arriveSlots, review: review, myReview: myReview,
+    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts, myQueue: myQueue, groupNext: groupNext, review: review, myReview: myReview,
     predGroups: predGroups, maskName: maskName, leagueDone: leagueDone, champOdds: champOdds, predOdds: predOdds, predRank: predRank, predRanks: predRanks, gradeOf: gradeOf, groupColor: groupColor, groupStarted: groupStarted };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;
