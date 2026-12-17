@@ -950,4 +950,15 @@ test('12/17 겹침 표시 고침: 한 팀이 지금 경기 중이면 그 팀 다
   assert.ok(/tv-mq-clash/.test(TA.myCard()), '두 팀: 1t1 경기 중 + 3t1 첫 경기 곧 → 겹침');
 });
 
+test('12/18 08:15 김형준 "2코트 반복 제거, 이 조 다음 경기 옆에 붙여": 코트 하나인 조는 제목 옆에 N코트, 줄에는 코트 없음. 두 코트 조는 줄마다 코트', () => {
+  const one = draw('bracket', { live: {}, ui: { me: 'p99' }, g: '1' }).html;
+  const nx = (one.match(/<section class="card tv-gnext"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(/<h2>이 조 다음 경기 <span class="tv-gn-ct"><b class="num">1<\/b>코트<\/span><\/h2>/.test(nx), nx.slice(0, 300));
+  assert.ok(!/<b class="num">1<\/b>코트 ·/.test(nx) && /곧 시작/.test(nx) && /<b class="num">1<\/b>경기 뒤/.test(nx), '줄엔 코트 없이 곧 시작 · N경기 뒤');
+  const s2 = mkSetup(); s2.groups.find(g => g.id === '2').courts = [2, 3]; s2.matches.filter(m => m.group === '2').forEach((m, i) => { m.court = i % 2 ? 3 : 2; });
+  const two = draw('bracket', { live: {}, ui: { me: 'p99' }, g: '2', setup: s2 }).html;
+  const nx2 = (two.match(/<section class="card tv-gnext"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(!/tv-gn-ct/.test(nx2) && /<b class="num">[23]<\/b>코트 ·/.test(nx2), '두 코트 조는 줄마다 코트: ' + nx2.slice(0, 400));
+});
+
 chain.then(() => console.log(`\n${passed} passed`));
