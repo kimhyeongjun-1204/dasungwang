@@ -265,7 +265,18 @@ test('경기 진행: 회원은 못 봄, 돼장·도우미는 코트 칸·오래 
   assert.ok(/class="tl-court[^"]*\blong\b/.test(html) && /오래 걸림/.test(html), '30분째 1코트 노란색');
   assert.ok(/30분째/.test(html));
   // 12/18 08:42 김형준 "바로 시작 없애고 심판이 태블릿에서 시작 안 했으면 준비 중 빨간색으로"
-  assert.ok(!/data-act="t-l-start" data-m="2-2" data-c="2"/.test(html) && /<b class="tl-cn">2코트<\/b><span class="tl-ready">준비 중<\/span>/.test(html), '빈 2코트: 바로 시작 없이 준비 중 ' + (html.match(/<b class="tl-cn">2코트[\s\S]{0,300}/) || [''])[0]);
+  // 12/18 08:56 김형준 "바로 경기해야 되는데 난타 등으로 안 하고 있으면 '다음'으로 말고 경기 중일 때와 똑같이, 점수만 빼고"
+  const card2 = (html.match(/<div class="tl-court[^"]*"[^>]*><div class="tl-chd"><b class="tl-cn">2코트<\/b>[\s\S]*?(?=<div class="tl-court|<\/section>)/) || [''])[0];
+  const s0 = TA.st.list[0].setup, m22 = s0.matches.find(m => m.id === '2-2');
+  assert.ok(/^<div class="tl-court on ready"/.test(card2) && /<span class="tl-ready">준비 중<\/span>/.test(card2), '2코트: 경기 중 칸 모양 + 준비 중 ' + card2.slice(0, 300));
+  assert.ok(!/data-act="t-l-start" data-m="2-2" data-c="2"/.test(html), "바로 시작 없음");
+  assert.ok(/<div class="tl-tms"><span class="tl-t">/.test(card2) && !/tl-csc/.test(card2), '팀 이름 크게, 점수는 없음');
+  const after = Tourney.nextFixed(s0, Object.assign({}, TA.st.live, { '2-2': { status: 'playing', court: 2, score_a: 0, score_b: 0 } }), TA.st.away, 2, { courts: [1, 2, 3], now: NOW });
+  assert.ok(after && after.m.id !== '2-2', '픽스처에 2-2 다음 경기가 있어야 의미 있음');
+  const sug = (card2.match(/<div class="tl-sug[\s\S]*$/) || [''])[0];
+  const vsNow = (card2.match(/<span class="tl-t">([\s\S]*?)<\/span><\/div>/) || [])[1] || '';
+  const vsSug = (sug.match(/<br>([\s\S]*?<\/span> <i>vs<\/i> <span class="tl-tn">[^<]*<\/span>)/) || [])[1] || '';
+  assert.ok(vsNow && vsSug && vsNow.replace(/<[^>]+>/g, '') !== vsSug.replace(/<[^>]+>/g, '') && (card2.match(/<b>다음<\/b>/g) || []).length === 1, '다음 줄은 그 다음 경기(2-2 아님): ' + vsNow + ' / ' + vsSug);
   const pull3 = Tourney.pullable(TA.st.list[0].setup, TA.st.live, TA.st.away, 3, { courts: [1, 2, 3], now: NOW }).map(x => x.m.id).sort();
   assert.deepStrictEqual([...html.matchAll(/data-act="t-l-start" data-m="([^"]+)" data-c="3"/g)].map(x => x[1]).sort(), pull3, '3코트는 자기 순서가 없고 다른 코트에서 당겨온 경기만(12/14)');
   assert.ok(!/t-l-pick|t-l-res|예약/.test(html), '예약·고르기 없음');

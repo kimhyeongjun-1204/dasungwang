@@ -230,7 +230,19 @@ var TLive = (function () {
     // 코트 칸
     out += '<section class="tl-courts" aria-label="코트">' + cards.map(function (c) {
       // 12/18 김형준 "바로 시작 없애고, 심판이 태블릿에서 시작 안 했으면 준비 중 빨간색"
-      if (!c.m) return '<div class="tl-court free"><div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b>' + (c.next ? '<span class="tl-ready">준비 중</span>' : '<span class="small muted">비어 있음</span>') + '</div>' + nextBox(ctx, s, st, c, true) +
+      // 12/18 08:56 김형준 "바로 경기해야 되는데 난타 등으로 안 하고 있으면 '다음'으로 말고 경기 중일 때와 똑같이, 점수만 빼고"
+      // → 지금 바로 할 수 있는 다음 경기(why 없음)면 경기 중 칸 모양 + 준비 중, '다음' 줄은 그다음 경기. 사람이 없어 못 하면 예전대로 '다음 · 지금 못 함'
+      if (!c.m && c.next && !c.next.why) {
+        var rm = c.next.m, live2 = {}; Object.keys(st.live || {}).forEach(function (k) { live2[k] = st.live[k]; });
+        live2[rm.id] = { status: 'playing', court: c.no, score_a: 0, score_b: 0 };
+        var after = nextOn(s, live2, res, st.away, c.no, { courts: t.courts || [1, 2, 3], now: now, startMs: startOf(t) });
+        return '<div class="tl-court on ready" style="' + gVar(s, rm.group) + '">' +
+          '<div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b>' + (gFace(ctx, s, rm.group) || dot(s, rm.group)) + '<span class="tl-stage">' + stageLabel(rm) + '</span><span class="tl-ready">준비 중</span></div>' +
+          '<div class="tl-tms"><span class="tl-t">' + vs(ctx, s, rm) + '</span></div>' +
+          '<p class="tl-cref small muted">' + (refHint(ctx, s, st.live, rm, c.no) || '심판 아직 없음') + '</p>' +
+          nextBox(ctx, s, { live: live2, away: st.away }, { no: c.no, next: after }, false) + '</div>';   // 심판 추천도 준비 중 경기를 뛰는 셈 치고
+      }
+      if (!c.m) return '<div class="tl-court free"><div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b>' + (c.next ? '' : '<span class="small muted">비어 있음</span>') + '</div>' + nextBox(ctx, s, st, c, true) +
         (!c.next || c.next.why ? pullBox(ctx, s, st, c.no, 't-l-start') : '') + '</div>';
       var m = c.m, L = c.L, ask = A.ask && A.ask.m === m.id ? A.ask.kind : null;
       var win = L.score_a > L.score_b ? m.a : m.b;
