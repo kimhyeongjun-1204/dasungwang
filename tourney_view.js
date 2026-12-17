@@ -187,10 +187,10 @@ var TView = (function () {
     var win = function (m) { return mState(m, live).win === 'a' ? m.a : m.b; }, lose = function (m) { return win(m) === m.a ? m.b : m.a; };
     var all = { state: 'po', top: st.map(function (r) { return r.team; }) };
     if (g.format === 'ladder') {
-      var last = 'l' + (st.length - 1);
+      var n = Math.min(st.length, +g.poTeams || st.length), last = 'l' + (n - 1);   // 12/17 상위 N팀만(poTeams)
       if (!done(by[last])) return all;
       var top = [win(by[last])], sub = ['계단 우승'];
-      for (var k = st.length - 1; k >= 1; k--) if (by['l' + k]) { top.push(lose(by['l' + k])); sub.push(TT().stageName(by['l' + k]) + ' 패'); }
+      for (var k = n - 1; k >= 1; k--) if (by['l' + k]) { top.push(lose(by['l' + k])); sub.push(TT().stageName(by['l' + k]) + ' 패'); }
       return { state: 'po_done', top: top, sub: sub };
     }
     if (!done(by.final) || !done(by.sf1) || !done(by.sf2)) return all;
@@ -434,7 +434,7 @@ var TView = (function () {
   // 계단식·6강 플레이오프: 칸 목록(이미 만든 칸) + 방식 안내
   function poList(ctx, s, live, g, myId) {
     var h = g.handicap == null ? 3 : g.handicap, ms = (s.matches || []).filter(function (m) { return m.group === g.id && isPo(m); }).sort(function (x, y) { return (x.no || 0) - (y.no || 0); });
-    var how = g.format === 'ladder' ? '꼴찌 두 팀부터: 이긴 팀이 다음 순위 팀과 붙어 1위까지 올라가요.' : '6강 4위-5위 · 3위-6위 → 준결승(1·2위 직행) → 결승.';
+    var how = g.format === 'ladder' ? (g.poTeams ? '상위 ' + g.poTeams + '팀: ' + g.poTeams + '위 vs ' + (g.poTeams - 1) + '위부터, 이긴 팀이 다음 순위 팀과 붙어 1위까지 올라가요.' : '꼴찌 두 팀부터: 이긴 팀이 다음 순위 팀과 붙어 1위까지 올라가요.') : '6강 4위-5위 · 3위-6위 → 준결승(1·2위 직행) → 결승.';
     return '<section class="card tv-list tv-pocard" style="--g:' + gColor(s, g.id) + '"><div class="tv-h"><h2>플레이오프</h2><span class="small muted">위 순위 팀 ' + h + ':0 시작 · ' + (g.poTarget || g.target || 21) + '점</span></div>' +
       '<p class="small muted">' + how + '</p>' + (ms.length ? ms.map(function (m) { return listRow(ctx, s, m, live, myId); }).join('') : '<p class="small muted">리그가 다 끝나면 첫 경기가 나와요.</p>') + '</section>';
   }

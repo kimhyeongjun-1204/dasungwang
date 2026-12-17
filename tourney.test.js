@@ -417,6 +417,17 @@ test('5팀 리그 끝 → 4위 vs 5위(4위 +3)만 먼저, 번호는 리그 다�
   assert.strictEqual(po.length, 1);
   assert.deepStrictEqual([po[0].stage, po[0].a, po[0].b, po[0].start_a, po[0].start_b, po[0].no], ['l1', t(3), t(4), 3, 0, 11]);
 });
+test('12/17 계단식 상위 N팀만(group.poTeams, 돼장 "6팀 중 상위 5팀 계단식, 5위 vs 4위부터"): 6팀이어도 l1 = 4위(+3) vs 5위, 4칸으로 끝, 6위는 리그에서 끝', () => {
+  const s = mkSetup([{ id: '3', n: 6, format: 'ladder', handicap: 3 }]); s.groups[0].poTeams = 5; const t = i => '3t' + i;
+  const live = play(s, RANKED(t, 6));
+  let po = T.buildPlayoff(s, live, '3');
+  assert.deepStrictEqual([po[0].stage, po[0].a, po[0].b, po[0].start_a], ['l1', t(3), t(4), 3], '5위(t4)·4위(t3)부터, 6위(t5) 없음');
+  s.matches.push(...po); doneAs(live, po[0], 21, 15);
+  for (let k = 2; k <= 4; k++) { po = T.buildPlayoff(s, live, '3'); assert.strictEqual(po[0].stage, 'l' + k); s.matches.push(...po); doneAs(live, po[0], 21, 15); }
+  assert.deepStrictEqual(T.buildPlayoff(s, live, '3'), [], '4칸으로 끝(l5 없음)');
+  const s2 = mkSetup([{ id: '3', n: 6, format: 'ladder', handicap: 3 }]); const live2 = play(s2, RANKED(t, 6));
+  assert.deepStrictEqual(T.buildPlayoff(s2, live2, '3').map(m => [m.a, m.b]), [[t(4), t(5)]], 'poTeams 없으면 전원(예전 그대로)');
+});
 test('계단 한 칸씩: 이긴 팀이 다음 순위 팀과(위 순위 +3), 4칸 뒤 끝, 이미 만든 칸은 다시 안 만듦', () => {
   const s = mkSetup([{ id: '2', n: 5, format: 'ladder', handicap: 3 }]); const t = i => '2t' + i;
   const live = play(s, RANKED(t, 5));
