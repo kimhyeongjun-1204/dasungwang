@@ -311,7 +311,8 @@ var TApp = (function () {
     if (name === 't-go') { go(el.getAttribute('data-v')); return true; }
     if (name === 't-reload') { load(); return true; }
     if (name === 't-pred') { tabTo('ddb'); go('pred'); return true; }
-    if (name === 't-review') { tabTo('ddb'); go('review'); return true; }   // 12/17 앱 홈 리뷰 상자   // 12/16 앱 홈 예측 상자
+    if (name === 't-review') { tabTo('ddb'); go('review'); return true; }
+    if (name === 't-open') { tabTo('ddb'); go('home'); return true; }   // 12/17 앱 홈 뚱뚱배 바로 가기   // 12/17 앱 홈 리뷰 상자   // 12/16 앱 홈 예측 상자
     if (name === 't-pick') { st.tid = el.getAttribute('data-v'); st.live = {}; st.res = {}; st.away = {}; load(); return true; }
     // 돼장 관리 화면 버튼: 공개된 대회가 없어 하단 탭에 뚱뚱배가 없을 때도 들어가는 길
     if (name === 't-admin') { tabTo('ddb'); go('admin'); return true; }

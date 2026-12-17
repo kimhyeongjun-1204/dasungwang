@@ -639,6 +639,15 @@ var TView = (function () {
   function viewHomeCard(ctx, st) {
     var t = TApp.cur();
     if (!t || !TApp.navOn(ctx.today())) return '';
+    return goBox(ctx, st, t) + predOrReview(ctx, st, t);
+  }
+  // 12/17 15:00 김형준 "뚱뚱배 바로 가기 상자도 홈에 띄우고": 배너 그림 + 대회 이름 + (진행 중이면 경기 수, 아니면 일시·장소) → 뚱뚱배 탭 홈
+  function goBox(ctx, st, t) {
+    var live = st.live || {}, n = Object.keys(live).filter(function (k) { return live[k] && live[k].status === 'playing'; }).length;
+    var sub = n ? '지금 <b class="num">' + n + '</b>경기 진행 중' : ctx.esc(TApp.predDeadline(t)) + (t.venue ? ' · ' + ctx.esc(t.venue) : '');
+    return '<button class="ev-card tv-hgo" data-act="t-open"><span class="tv-hgo-t">' + ctx.esc(t.name) + '</span><span class="tv-hgo-l">' + sub + '</span><span class="tv-hgo-a">코트 · 내 경기 · 대진 · 순위 <b>›</b></span></button>';
+  }
+  function predOrReview(ctx, st, t) {
     // 12/17 다 끝나면 예측 상자 대신 리뷰 상자(트로피 돼지)
     if (reviewReady(ctx, st)) return '<button class="ev-card tv-hpred tv-hrev" data-act="t-review">' + TApp.YE_DECO + '<span class="tv-hpred-t">🏆 뚱뚱배 리뷰</span><span class="tv-hpred-l">우승 팀 · 오늘의 상 · 내 대회</span><span class="ev-act">리뷰 보기 <b>›</b></span></button>';
     if (!st.pred) return '';

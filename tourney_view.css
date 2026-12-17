@@ -348,3 +348,13 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 .tv-rv-vs { display: block; font-weight: 600; }
 .tv-rv-vs .tv-tn { white-space: nowrap; }
 .tv-rv-aw small { word-break: keep-all; }
+
+/* 12/17 15:00 앱 홈 '뚱뚱배 바로 가기' 상자: 에셋 배너(무대) 위에 대회 이름 — 예측·리뷰 상자 위 */
+.ev-card.tv-hgo { position: relative; overflow: hidden; display: grid; justify-items: center; gap: 2px; min-height: 132px; padding: 18px var(--sp-4) 12px; border: 0; text-align: center;
+  background: linear-gradient(rgb(34 18 11 / .15), rgb(34 18 11 / .55)), var(--ye-banner) center / cover, #3B2113; box-shadow: 0 6px 18px rgb(43 26 30 / .28); color: var(--ye-cream); }
+.tv-hgo-t { font-family: var(--font-tq); font-size: 24px; line-height: 1.2; color: var(--ye-cream); text-shadow: 0 0 14px rgb(255 205 110 / .7), 0 2px 0 rgb(90 50 20 / .8); word-break: keep-all; }
+.tv-hgo-l { font-size: 13px; color: rgb(255 240 201 / .92); text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
+.tv-hgo-l b { color: var(--ye-cream); }
+.tv-hgo-a { margin-top: 6px; padding: 6px 14px; border-radius: 999px; background: rgb(255 255 255 / .92); color: var(--navy, #20264F); font-size: 13px; font-weight: 700; }
+.tv-hgo-a b { color: var(--ye-wine); }
+.ev-card.tv-hgo + .ev-card.tv-hpred { margin-top: 10px; }

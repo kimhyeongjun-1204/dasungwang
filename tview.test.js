@@ -396,10 +396,12 @@ console.log('화면: 홈 카드');
 test('homeCard: 12/16 김형준 "뚱뚱배 링크를 빼라" — 앱 홈에 뚱뚱배 대회 카드 없음(하단 뚱뚱배 탭으로), 예측 상자만', () => {
   const PB = { closed: false, n: 0, counts: {}, list: null };   // OPEN은 아래에서 정의돼서 여기선 따로
   let { html } = draw('homeCard', { today: '2026-12-01', ui: { me: 'p01' } });
-  assert.strictEqual(html, '', '예측판 없으면 아무것도 없음');
+  // 12/17 15:00 김형준 "뚱뚱배 바로 가기 상자도 홈에 띄우고": 대회 기간엔 바로 가기 상자가 맨 앞, 예측판 없으면 그것만
+  assert.ok(/^<button class="ev-card tv-hgo" data-act="t-open">/.test(html) && !/t-pred/.test(html), '바로 가기만: ' + html.slice(0, 120));
   ({ html } = draw('homeCard', { today: '2026-12-18', live: LIVE_MID, ui: { me: 'p01' }, pred: PB }));
-  assert.ok(!/tv-hc|data-v="ddb"|아듀 2026 뚱뚱배|D-DAY/.test(html), '대회 카드 없음: ' + html.slice(0, 200));
-  assert.ok(/^<button class="ev-card tv-hpred" data-act="t-pred">/.test(html), '예측 상자만');
+  assert.ok(!/tv-hc\b|D-DAY/.test(html), '예전 대회 카드(D-day·내 팀)는 없음: ' + html.slice(0, 200));
+  assert.ok(/^<button class="ev-card tv-hgo" data-act="t-open">[\s\S]*?<\/button><button class="ev-card tv-hpred" data-act="t-pred">/.test(html), '바로 가기 → 예측 상자');
+  assert.ok(/<span class="tv-hgo-t">아듀 2026 뚱뚱배<\/span>/.test(html) && /지금 <b class="num">2<\/b>경기 진행 중/.test(html), '대회 이름 + 진행 중 경기 수');
   // 12/16 김형준 "다승왕전 디자인 왜 저래 됐니": 예측 상자가 다승왕전 카드와 같은 빨강·파랑이라 쌍둥이처럼 보임 → 뚱뚱배 포스터(밤 보라·금빛 전구)
   assert.ok(/<span class="ye-flags" aria-hidden="true"><\/span><span class="ye-sparks" aria-hidden="true">(<i><\/i>){6}<\/span>/.test(html), '12/16 연말: 깃발·반짝이');
   const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_view.css'), 'utf8');
@@ -407,6 +409,9 @@ test('homeCard: 12/16 김형준 "뚱뚱배 링크를 빼라" — 앱 홈에 뚱�
   assert.ok(/\.ev-card\.tv-hpred \{[^}]*background: var\(--ye-sky\)/.test(css) && /\.tv-hpred::before \{[^}]*right: [^}]*var\(--ye-think\)/.test(css), '16:31 에셋 팩: 예측 상자엔 고민하는 돼지(돋보기·물음표)');
   assert.ok(/\.tv-hpred \.ev-act \{[^}]*max-width: 62%/.test(css), '흰 줄은 왼쪽 62%까지');
   assert.strictEqual(draw('homeCard', { today: '2026-11-01', pred: PB }).html, '', '대회 기간 전이면 안 보임');
+  const html2 = draw('homeCard', { today: '2026-12-16', ui: { me: 'p01' }, pred: PB }).html;
+  assert.ok(/12\/18\(금\) 17:30 · 풍덕초 체육관/.test(html2), '경기 전엔 일시·장소');
+  assert.ok(/\.ev-card\.tv-hgo \{[^}]*var\(--ye-banner\)/.test(css), '배너 그림');
 });
 
 console.log('동작');
@@ -773,7 +778,7 @@ test('12/17 리뷰: 다 안 끝났는데 view=review면 홈으로, 참가 안 �
 test('12/17 앱 홈 상자: 다 끝나면 예측 상자 대신 "뚱뚱배 리뷰" 상자(트로피 돼지) → 리뷰 화면', () => {
   const f = fullDone();
   const { html } = draw('homeCard', { setup: f.s, live: f.live, today: '2026-12-18', ui: { me: 'p01' }, pred: { closed: true, n: 0, counts: {}, list: [] } });
-  assert.ok(/^<button class="ev-card tv-hpred tv-hrev" data-act="t-review">/.test(html) && /뚱뚱배 리뷰/.test(html), html.slice(0, 160));
+  assert.ok(/<\/button><button class="ev-card tv-hpred tv-hrev" data-act="t-review">/.test(html) && /뚱뚱배 리뷰/.test(html), html.slice(0, 160));
   const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_view.css'), 'utf8');
   assert.ok(/\.tv-hrev::before \{[^}]*var\(--ye-trophy\)/.test(css), '트로피 돼지');
 });
