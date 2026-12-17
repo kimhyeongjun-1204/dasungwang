@@ -389,13 +389,15 @@ test('클럽 홈 틀: 하단 탭 홈·참가·다승왕·기록(2026-11-26 참�
   assert.ok(nav, '하단 탭(bottomNav) 없음');
   // 다섯 번째 자리(fifth)는 평소 기록, 뚱뚱배 대회 기간엔 뚱뚱배 (2026-12-01)
   // 12/16 김형준 "운동 참가 메뉴는 안 쓰니 없애줘": 참가 탭 뺌 → 홈·다승왕·기록(대회 기간엔 뚱뚱배)·내 정보
-  assert.ok(/\[\['home', '홈', [^\]]*\], \['week', '다승왕', [^\]]*\], fifth(, \['my', '내 정보', [^\]]*\])?\]/.test(nav[0]) && !/'signup'/.test(nav[0]) &&
+  // 12/17 22:34 김형준 "내 정보 => 다승왕 탭에 넣어" → 하단 탭은 홈·다승왕·기록(대회 기간엔 뚱뚱배) 세 칸
+  assert.ok(/\[\['home', '홈', [^\]]*\], \['week', '다승왕', [^\]]*\], fifth\]/.test(nav[0]) && !/'signup'/.test(nav[0]) && !/\['my'/.test(nav[0]) &&
     /var fifth = TApp\.navOn\(todayKST\(\)\) \? \['ddb', TApp\.LABEL, '🏆'\] : \['records', '기록', '🏆'\];/.test(nav[0]), '하단 탭은 홈·참가·다승왕·기록(대회 기간엔 뚱뚱배)');
   assert.ok(!/\['me', '내 기록'/.test(nav[0]) && !/\['admin', '관리'/.test(nav[0]), '내 기록·관리는 하단 탭이 아니라 다승왕 안쪽 탭');
   const hd = appSrc.match(/function header\(\) \{[\s\S]*?\n  \}\n/)[0];
-  assert.ok(/\[\['week', '이번 주'\], \['rank', '순위'\], \['plan', '예측'\], \['me', '내 기록'\], \['admin', '관리'\]\]/.test(hd), '다승왕전 안쪽 탭은 이번 주·순위·예측·내 기록·관리');
+  assert.ok(/\[\['week', '이번 주'\], \['rank', '순위'\], \['plan', '예측'\], \['me', '내 기록'\], \['my', '내 정보'\], \['admin', '관리'\]\]/.test(hd), '다승왕전 안쪽 탭은 이번 주·순위·예측·내 기록·내 정보(12/17)·관리');
+  assert.ok(/var DSW_TABS = \['week', 'rank', 'plan', 'me', 'my', 'admin'\];/.test(appSrc), '내 정보도 다승왕 틀 안(하단 다승왕 칸이 켜짐)');
   assert.ok(/t\[0\] !== 'admin' \|\| ui\.admin \|\| ui\.op/.test(hd), '관리 탭은 돼장·도우미에게만 (2026-11-27, 예전엔 PIN 표시)');
-  assert.ok(/var DSW_TABS = \['week', 'rank', 'plan', 'me', 'admin'\];/.test(appSrc), '내 기록·관리도 다승왕 화면(헤더) 안');
+  assert.ok(/var DSW_TABS = \['week', 'rank', 'plan', 'me', 'my', 'admin'\];/.test(appSrc), '내 기록·내 정보(12/17)·관리도 다승왕 화면(헤더) 안');
   assert.ok(/data-act="tab" data-v="home"[^>]*>‹ 홈/.test(hd), '다승왕전 화면에서 홈으로 돌아가는 버튼 없음');
   const css = fs.readFileSync(path.join(__dirname, 'app.css'), 'utf8');
   assert.ok(/\.tabs \{[^}]*grid-template-columns: repeat\(5, 1fr\)/.test(css), '안쪽 탭 5칸');
@@ -853,7 +855,7 @@ test('참가 4가지 (2026-11-27 15:55): 끝난 주는 탭에서 빼기 · 명�
 });
 test('내 정보 탭: 하단 탭 다섯 번째, 달력(운동함·신청·대기)·다가오는 신청·다승왕전 기록 (2026-11-27 김형준)', () => {
   const nav = appSrc.match(/function bottomNav\(\) \{[\s\S]*?\n  \}\n/)[0];
-  assert.ok(/fifth, \['my', '내 정보', [^\]]*\]\]/.test(nav), '하단 탭 끝에 내 정보');
+  assert.ok(!/\['my', '내 정보'/.test(nav), '12/17 22:34 하단 탭에서 뺌 → 다승왕 안쪽 탭');
   const v = appSrc.match(/function viewMy\(\) \{[\s\S]*?\n  \}\n/);
   assert.ok(v, 'viewMy 없음');
   assert.ok(/L\.monthGrid\(/.test(v[0]) && /L\.myDays\(/.test(v[0]) && /L\.myDsw\(work, ui\.me\)/.test(v[0]), '달력·내 운동 날·다승왕전 기록');

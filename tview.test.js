@@ -297,7 +297,8 @@ test('home(참가자): 내 팀 → 실시간(코트) → 내 경기 (12/2 김형
   assert.ok(html.includes('<u class="tv-meu">박세찬</u>·최네오'), '내 팀 이름(12/16 내 이름 밑줄)');
   assert.ok(html.includes('내 경기'));
   assert.ok(!html.includes('지금 코트') && /<h2>실시간<\/h2>/.test(html), '실시간');
-  assert.ok(html.indexOf('<h2>실시간</h2>') < html.indexOf('<h2>내 경기</h2>'), '실시간이 내 경기보다 먼저');
+  // 12/17 22:34: 남은 내 경기는 '내 뚱뚱배 경기' 카드(내 정보 탭에서 옮김), 끝난 경기는 '끝난 내 경기'
+  assert.ok(html.indexOf('<h2>실시간</h2>') < html.indexOf('<h2>내 뚱뚱배 경기</h2>') && /<h2>끝난 내 경기<\/h2>/.test(html), '실시간이 내 경기보다 먼저');
   assert.ok(html.indexOf('내 팀') < html.indexOf('<h2>실시간</h2>'), '내 팀 칸은 맨 위 그대로');
   assert.ok(!html.includes('data-act="t-ref"') && !html.includes('심판 하기'), '심판 하기 없음');
   assert.ok(/class="num tv-pa">14<\/b>[\s\S]*?class="num tv-pb">11<\/b>/.test(html), '진행 중 점수(코트 카드)');
@@ -815,7 +816,10 @@ test('12/17 내 정보 탭 "내 뚱뚱배 경기" 카드(TApp.myCard): 다음 �
   const c2 = fakeCtx({ today: '2026-12-18', ui: { me: 'p99' } }); TA.init(c2); TA.st.list = [TOUR(mkSetup())]; TA.st.tid = 't1'; TA.st.live = {};
   assert.strictEqual(TA.myCard(), '', '참가자 아니면 없음');
   const app = require('fs').readFileSync(require('path').join(__dirname, 'app.js'), 'utf8');
-  assert.ok(/function viewMy\(\) \{[\s\S]{0,1200}TApp\.myCard\(\)/.test(app), 'app.js 내 정보에 붙음');
+  // 12/17 22:34 김형준 "내 정보 => 다승왕 탭에" → 하단 내 정보 탭을 빼면서 이 카드는 뚱뚱배 대회 홈으로(내 정보엔 없음)
+  assert.ok(!/TApp\.myCard\(\)/.test(app.match(/function viewMy\(\) \{[\s\S]*?\n  \}\n/)[0]), '내 정보엔 없음');
+  const c3 = fakeCtx({ today: '2026-12-18', ui: { me: 'p01' } }); TA.init(c3); TA.st.list = [TOUR(mkSetup())]; TA.st.tid = 't1'; TA.st.live = {}; TA.st.view = 'home';
+  assert.ok(/<section class="card tv-mycard"/.test(TA.page()) && !/tv-mycard-go/.test(TA.page()), '대회 홈에 (뚱뚱배 열기 버튼 없이)');
 });
 test('12/17 앱 홈 바로 가기 상자: 참가자면 "내 다음 경기 · N코트 · M경기 뒤"', () => {
   const { html } = draw('homeCard', { today: '2026-12-18', live: {}, ui: { me: 'p01' } });
@@ -839,8 +843,8 @@ test('12/17 두 팀: 내 정보 카드에 두 팀 경기를 시각 순으로 합
 test('12/17 두 팀: 대회 홈에 내 팀 카드 둘, 내 경기 목록도 두 팀 다', () => {
   const { html } = draw('home', { live: {}, ui: { me: 'p01' }, setup: twoTeams() });
   assert.strictEqual((html.match(/<section class="card tv-me"/g) || []).length, 2, '내 팀 카드 2');
-  const my = (html.match(/<section class="card tv-my">[\s\S]*?<\/section>/) || [''])[0];
-  assert.strictEqual((my.match(/class="tv-mm /g) || []).length, 5, my.slice(0, 200));
+  const my = (html.match(/<section class="card tv-mycard"[\s\S]*?<\/section>/) || [''])[0];   // 12/17 22:34 남은 경기는 '내 뚱뚱배 경기' 카드
+  assert.strictEqual((my.match(/<li class="tv-mq/g) || []).length, 5, my.slice(0, 200));
 });
 test('12/17 두 팀: 대진 탭 두 번째 팀 조에서도 내 경기·내 팀 표시, 예측 화면 내 팀 표시 둘', () => {
   let { html } = draw('bracket', { live: {}, ui: { me: 'p01' }, setup: twoTeams(), g: '3' });
@@ -878,7 +882,7 @@ test('12/17 20:10 김형준 "대진 탭 더 간단하게"(참가자가 아니어
   const four = draw('bracket', { live: {}, ui: { me: 'p09' }, g: '2' }).html;   // 2t1은 2바퀴라 4경기
   const bm = (four.match(/<section class="card tv-bmine"[\s\S]*?<\/section>/) || [''])[0];
   assert.strictEqual((bm.match(/<li class="tv-mq/g) || []).length, 3, '대진 탭 내 경기는 3개까지');
-  assert.ok(/나머지 <?[^<]*1경기는 내 정보 탭에서/.test(bm), '나머지는 내 정보에서');
+  assert.ok(/나머지 <?[^<]*1경기는 대회 홈에서/.test(bm), '나머지는 대회 홈에서(12/17 22:34 내 정보 탭 뺌)');
 });
 
 // ---- 12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게 하고 도착하면 x표로 제거" ----
