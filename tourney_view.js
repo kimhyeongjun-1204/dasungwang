@@ -805,7 +805,10 @@ var TView = (function () {
     var sub = n ? '지금 <b class="num">' + n + '</b>경기 진행 중' : ctx.esc(TApp.predDeadline(t)) + (t.venue ? ' · ' + ctx.esc(t.venue) : '');
     var ids = t.setup ? teamsOf(t.setup, TApp.me()).map(function (y) { return y.id; }) : [], x = ids.length && myQ(t, live, ids)[0];   // 12/17 참가자면 내 다음 경기
     // 12/18 김형준 "상대 그러면 간단히 형준·진호 이렇게": 성 빼고
-    var hint = x ? '<span class="tv-hgo-me">내 다음 경기 · ' + mqHead(x) + (x.kind === 'playing' ? '' : ' · ' + hhmm(x.at) + '쯤') + ' · <span class="tv-nw">vs ' + givenNames(t.setup, x.m.a === x.tid ? x.m.b : x.m.a, ctx.pm()) + ' <b>›</b></span></span>'
+    // 12/18 08:48 김형준 "다음 경기 제거, 경기 시작 전이니 몇 번째 경기로, 몇 시쯤도 빼": 아직 아무 경기도 안 했으면 그 코트 N번째 경기
+    var pre = !Object.keys(live).some(function (k) { return live[k] && (live[k].status === 'playing' || live[k].status === 'done'); });
+    var head = x && (pre && x.kind !== 'playing' ? '<b class="num">' + x.court + '</b>코트 · <b class="num">' + (x.ahead + 1) + '</b>번째 경기' : mqHead(x));
+    var hint = x ? '<span class="tv-hgo-me">' + head + ' · <span class="tv-nw">vs ' + givenNames(t.setup, x.m.a === x.tid ? x.m.b : x.m.a, ctx.pm()) + ' <b>›</b></span></span>'
       : '<span class="tv-hgo-a">코트 · 내 경기 · 대진 · 순위 <b>›</b></span>';
     return '<button class="ev-card tv-hgo" data-act="t-open"><span class="tv-hgo-t">' + ctx.esc(t.name) + '</span><span class="tv-hgo-l">' + sub + '</span>' + hint + '</button>';
   }

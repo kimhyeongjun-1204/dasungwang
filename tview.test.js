@@ -823,7 +823,14 @@ test('12/17 내 정보 탭 "내 뚱뚱배 경기" 카드(TApp.myCard): 다음 �
 });
 test('12/17 앱 홈 바로 가기 상자: 참가자면 "내 다음 경기 · N코트 · M경기 뒤"', () => {
   const { html } = draw('homeCard', { today: '2026-12-18', live: {}, ui: { me: 'p01' } });
-  assert.ok(/<span class="tv-hgo-me">내 다음 경기 · <b class="num">1<\/b>코트 · (곧 내 차례|<b class="num">\d+<\/b>경기 뒤) · \d\d:\d\d쯤/.test(html), html.slice(0, 400));
+  // 12/18 08:48 김형준 "다음 경기 제거, 경기 시작 전이니 몇 번째 경기로, 몇 시쯤도 빼"
+  assert.ok(/<span class="tv-hgo-me"><b class="num">1<\/b>코트 · <b class="num">\d+<\/b>번째 경기 · <span class="tv-nw">vs /.test(html), html.slice(0, 400));
+  assert.ok(!/내 다음 경기|쯤|경기 뒤/.test(html), '대회 시작 전: 다음 경기·N경기 뒤·시각 없음');
+  const p07 = draw('homeCard', { today: '2026-12-18', live: {}, ui: { me: 'p07' } }).html;
+  const k = +((p07.match(/<b class="num">(\d+)<\/b>번째 경기/) || [])[1]);
+  assert.ok(k >= 2, 'p07 첫 경기는 그 코트 2번째 이후여야 의미 있음: ' + p07.slice(0, 300));
+  const mid = draw('homeCard', { today: '2026-12-18', live: { '1-1': Object.assign(P(1, 21, 15), { status: 'done', finished_at: Date.now() }) }, ui: { me: 'p01' } }).html;
+  assert.ok(/tv-hgo-me"><b class="num">1<\/b>코트 · (곧 내 차례|<b class="num">\d+<\/b>경기 뒤) · <span class="tv-nw">/.test(mid) && !/쯤/.test(mid), '대회 시작 뒤엔 N경기 뒤(시각 없음) ' + mid.slice(0, 400));
   assert.ok(/<span class="tv-hgo-l">12\/18\(금\) 17:30/.test(html), '일시·장소 줄은 그대로');
   assert.ok(/tv-hgo-a/.test(draw('homeCard', { today: '2026-12-18', live: {}, ui: { me: 'p99' } }).html), '참가자 아니면 원래 안내');
 });
@@ -857,7 +864,7 @@ test('12/17 두 팀: 대진 탭 두 번째 팀 조에서도 내 경기·내 팀 
 test('12/17 두 팀: 앱 홈 상자는 두 팀 중 더 먼저 할 경기', () => {
   const live = { '3-1': P(3, 3, 2) }; live['3-1'].started_at = Date.now();   // 두 번째 팀(3t1)이 뛰는 중
   const { html } = draw('homeCard', { today: '2026-12-18', live, ui: { me: 'p01' }, setup: twoTeams() });
-  assert.ok(/tv-hgo-me">내 다음 경기 · 지금 <b class="num">3<\/b>코트에서 경기 중/.test(html), html.slice(0, 400));
+  assert.ok(/tv-hgo-me">지금 <b class="num">3<\/b>코트에서 경기 중 · <span class="tv-nw">/.test(html), html.slice(0, 400));
 });
 
 test('12/17 16:59 김형준 "대회 정보는 필요 없어": 뚱뚱배 홈에 대회 정보 카드 없음', () => {
