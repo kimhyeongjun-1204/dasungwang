@@ -389,3 +389,11 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 .tv-mq.tv-mq-clash { border-color: #F08A3C; }
 .tv-mycard-top .tv-mq-warn { font-size: 13px; }
 .tv-mq-legend { margin: 10px 0 0; line-height: 1.45; word-break: keep-all; }
+
+/* ===== 12/17 늦음(본인) — 대회 날 '늦어요' / '× 도착했어요' ===== */
+.tv-late { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line-2); display: grid; gap: 6px; }
+.tv-late p { margin: 0; word-break: keep-all; }
+.tv-late-ask, .tv-late-x { width: 100%; min-height: 44px; font-weight: 800; }
+.tv-late.on p { font-size: 15px; }
+.tv-late.on b { color: #B4480C; }
+.tv-late-x { background: #FFF1E6; border-color: #F08A3C; color: #8A3A08; }

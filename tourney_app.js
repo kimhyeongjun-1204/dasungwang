@@ -311,12 +311,26 @@ var TApp = (function () {
   }
 
   // ---- app.js가 넘겨주는 이벤트 ----
+  var LATE_ERR = { not_today: '대회 날에만 누를 수 있어요.', not_attending: '이번 대회 참가자만 누를 수 있어요.', admin_locked: "돼장이 '못 옴'으로 표시했어요. 돼장에게 말해 주세요." };
   function onAct(name, el, ev) {
     if (name === 't-go') { go(el.getAttribute('data-v')); return true; }
     if (name === 't-reload') { load(); return true; }
     if (name === 't-pred') { tabTo('ddb'); go('pred'); return true; }
     if (name === 't-review') { tabTo('ddb'); go('review'); return true; }
     if (name === 't-open') { tabTo('ddb'); go('home'); return true; }   // 12/17 앱 홈 뚱뚱배 바로 가기   // 12/17 앱 홈 리뷰 상자   // 12/16 앱 홈 예측 상자
+    // 12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게, 도착하면 ×": 본인 늦음 / 도착(here)
+    if (name === 't-late') {
+      var ta = cur(), me = ctx.ui && ctx.ui.me, v = el.getAttribute('data-v'), R2 = ctx.remote();
+      if (!ta || !me || !R2.setAvailability) { ctx.toast('로그인하면 누를 수 있어요.'); return true; }
+      R2.setAvailability(ta.date, me, v, null).then(function () {
+        return R2.availability(ta.date).then(function (rows) { st.away = awayMap(rows); });
+      }).then(function () {
+        ctx.toast(v === 'late' ? "'늦음'으로 표시했어요. 도착하면 × 를 눌러 주세요." : '도착했어요. 늦음을 지웠어요.'); ctx.render();
+      }, function (e) {
+        ctx.toast(LATE_ERR[e && e.code] || '저장하지 못했어요. 다시 해 주세요.');
+      });
+      return true;
+    }
     if (name === 't-pick') { st.tid = el.getAttribute('data-v'); st.live = {}; st.res = {}; st.away = {}; load(); return true; }
     // 돼장 관리 화면 버튼: 공개된 대회가 없어 하단 탭에 뚱뚱배가 없을 때도 들어가는 길
     if (name === 't-admin') { tabTo('ddb'); go('admin'); return true; }

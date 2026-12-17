@@ -323,12 +323,13 @@ test('경기 진행: 자리 비움 — 참가자 골라 늦음·못 옴(adminSet
   assert.ok(/data-act="t-l-av-pick" data-p="p1"/.test(html) && !/data-act="t-l-av-pick" data-p="p5"/.test(html), '이미 비운 사람은 목록에서 뺌');
   TA.onAct('t-l-av-pick', el({ 'data-p': 'p1' }), {});
   html = TL.views.progress(c, TA.st);
-  assert.ok(/data-act="t-l-av" data-p="p1" data-st="late" data-min="30"/.test(html) && /data-st="out"/.test(html));
+  // 12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게": 늦음 · 못 옴만(15분·30분 없음)
+  assert.ok(/data-act="t-l-av" data-p="p1" data-st="late">늦음</.test(html) && /data-st="out"/.test(html) && !/data-min=/.test(html) && !/늦음 15분|늦음 30분/.test(html));
   // 12/17 17:55 김형준 "레슨은 필요없음": 뚱뚱배 '지금 못 하는 사람'에 레슨 버튼 없음(늦음 15분·30분·늦음·못 옴)
   assert.ok(!/data-st="away"/.test(html) && !/레슨/.test(html), '레슨 없음');
-  TA.onAct('t-l-av', el({ 'data-p': 'p1', 'data-st': 'late', 'data-min': '30' }), {});
+  TA.onAct('t-l-av', el({ 'data-p': 'p1', 'data-st': 'late' }), {});
   await tick(); await tick();
-  assert.deepStrictEqual(c.calls.find(x => x[0] === 'adminSetAvailability').slice(1), ['op', '2026-12-18', 'p1', 'late', 30]);
+  assert.deepStrictEqual(c.calls.find(x => x[0] === 'adminSetAvailability').slice(1), ['op', '2026-12-18', 'p1', 'late', null]);
   assert.ok(c.calls.some(x => x[0] === 'availability'), '저장 뒤 다시 읽기(refreshLive)');
 });
 test('점수 고치기: 끝난 경기 고르기 → 미리 검사(규칙 안 맞으면 저장 막힘) → edit, 진행 중은 점수판으로', async () => {
