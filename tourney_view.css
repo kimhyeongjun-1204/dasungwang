@@ -419,3 +419,27 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 u.tv-meu { background: none; padding: 0; }
 .tv-hgo-me { word-break: keep-all; }
 .tv-nw { white-space: nowrap; }
+
+/* ===== 12/18 예측 집계: 시드별 · 예측 순위 · 내 팀 예측 수 ===== */
+.tv-me-pc { margin: 10px 0 0; font-size: 14px; font-weight: 700; color: var(--text-2); }
+.tv-me-pc b { color: var(--text-1, #20264F); font-size: 16px; }
+.tv-pcnt-g { margin-top: 12px; display: grid; gap: 6px; }
+.tv-pcnt-h { font-weight: 800; }
+.tv-pcnt-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; }
+.tv-pcnt-row.mine { background: color-mix(in srgb, var(--g) 10%, var(--surface, #fff)); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--g) 45%, transparent); }
+.tv-pcnt-n { font-size: 14px; font-weight: 700; word-break: keep-all; }
+.tv-pcnt-bar { height: 8px; border-radius: 999px; background: var(--surface-2, #F1F2F6); overflow: hidden; }
+.tv-pcnt-bar i { display: block; height: 100%; border-radius: inherit; background: var(--g); }
+.tv-pcnt-c { font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.tv-pcnt-c b { font-size: 15px; color: var(--text-1, #20264F); }
+.tv-plb-l { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.tv-plb-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-areas: "k nm hit" "k ps ps"; gap: 2px 8px; align-items: center; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line-2); }
+.tv-plb-row.mine { border: 2px solid var(--ye-gold, #E8B53A); background: color-mix(in srgb, var(--ye-gold, #E8B53A) 10%, var(--surface, #fff)); }
+.tv-plb-k { grid-area: k; font-size: 16px; font-weight: 900; text-align: center; }
+.tv-plb-nm { grid-area: nm; font-size: 15px; }
+.tv-plb-hit { grid-area: hit; font-weight: 900; color: #B07A1C; }
+.tv-plb-ps { grid-area: ps; display: flex; flex-wrap: wrap; gap: 4px; }
+.tv-plb-p { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--g) 10%, var(--surface, #fff)); color: var(--text-2); white-space: nowrap; }
+.tv-plb-p b { color: var(--text-1, #20264F); }
+.tv-plb-p.top { background: var(--g); color: #fff; }
+.tv-plb-p.top b { color: #fff; }

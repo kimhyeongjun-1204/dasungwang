@@ -978,4 +978,36 @@ test('12/18 앱 홈 상자: 내 다음 경기 뒤에 상대 이름(성 빼고) "
   assert.ok(/ · <span class="tv-nw">vs [가-힣]{1,3}·[가-힣]{1,3} /.test(me) && !/vs [가-힣]{3}·/.test(me), me);   // 이름이 줄 중간에서 안 끊기게
 });
 
+// ---- 12/18 08:35 김형준 "내 팀을 몇 명이 예측했나, 다승왕처럼 예측 순위 전체, 시드별" ----
+const BOARD = () => ({ closed: true, n: 3, counts: { 1: { '1t1': 2, '1t2': 1 }, 2: { '2t1': 3 }, 3: { '3t1': 1, '3t2': 2 } },
+  list: [{ p: 'p01', picks: { 1: '1t1', 2: '2t1', 3: '3t2' } }, { p: 'p03', picks: { 1: '1t2', 2: '2t1', 3: '3t1' } }, { p: 'p99', picks: { 1: '1t1', 2: '2t1', 3: '3t2' } }] });
+test('12/18 예측 화면: 시드별로 팀마다 몇 명이 골랐는지(많은 순, 내 선택 표시), 마감 전에도', () => {
+  const open = draw('pred', { live: {}, ui: { me: 'p99' }, pred: Object.assign(OPEN(3), { counts: BOARD().counts }), predMine: { 1: '1t1', 2: '2t1', 3: '3t2' } }).html;
+  const sec = (open.match(/<section class="card tv-pcnt"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(sec, '시드별 칸');
+  assert.ok(/<b class="num">2<\/b>명/.test(sec) && /<b class="num">3<\/b>명/.test(sec), sec.slice(0, 400));
+  const g3 = sec.split('class="tv-pcnt-g"')[3] || '';   // 3조: 3t1 1명 · 3t2 2명 → 3t2가 먼저
+  assert.ok(g3 && g3.indexOf('<b class="num">2</b>명') >= 0 && g3.indexOf('<b class="num">2</b>명') < g3.indexOf('<b class="num">1</b>명'), '많은 순: ' + g3.slice(0, 300));
+  assert.ok(/tv-pcnt-row mine/.test(sec), '내가 고른 팀 표시');
+});
+test('12/18 예측 화면(마감 뒤): 예측 순위 전체 — 지금 1위 맞힌 수 많은 순, 이름 · 고른 팀 순위, 내 줄 표시', () => {
+  const { html } = draw('pred', { live: LIVE_MID, ui: { me: 'p99' }, pred: BOARD(), predMine: { 1: '1t1', 2: '2t1', 3: '3t2' } });
+  const sec = (html.match(/<section class="card tv-plb"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(sec, '예측 순위 칸');
+  const rows = sec.match(/<li class="tv-plb-row[\s\S]*?<\/li>/g) || [];
+  assert.strictEqual(rows.length, 3);
+  const want = Tourney.predRanks(mkSetup(), LIVE_MID, BOARD().list).map(x => x.p);
+  assert.deepStrictEqual(rows.map(r => (r.match(/data-p="([^"]+)"/) || [])[1]), want, '순서는 predRanks');
+  assert.ok(rows.some(r => /tv-plb-row mine/.test(r) && /data-p="p99"/.test(r)), '내 줄');
+  const pre = draw('pred', { live: {}, ui: { me: 'p99' }, pred: Object.assign(BOARD(), { closed: false }), predMine: { 1: '1t1', 2: '2t1', 3: '3t2' } }).html;
+  assert.ok(!/tv-plb/.test(pre), '마감 전엔 순위 없음(누가 뭘 골랐는지 비공개)');
+});
+test('12/18 내 팀 카드: 우리 팀을 우승으로 고른 사람 수', () => {
+  const { html } = draw('home', { live: {}, ui: { me: 'p01' }, pred: Object.assign(OPEN(3), { counts: BOARD().counts }) });
+  const card = (html.match(/<section class="card tv-me"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(/🏆 <b class="num">2<\/b>명이 우리 팀 우승을 예측했어요/.test(card), card.slice(0, 600));
+  const none = draw('home', { live: {}, ui: { me: 'p05' }, pred: Object.assign(OPEN(3), { counts: BOARD().counts }) }).html;
+  assert.ok(!/우승을 예측했어요/.test((none.match(/<section class="card tv-me"[\s\S]*?<\/section>/) || [''])[0]), '0명이면 없음');
+});
+
 chain.then(() => console.log(`\n${passed} passed`));

@@ -430,9 +430,46 @@ var TView = (function () {
     return '<button class="card tv-pbox' + (st.predMine ? ' mine' : '') + '" data-act="t-go" data-v="pred"><b>🏆 우승 예측</b><span class="tv-pbox-l">' + predLine(st, s, live) + '</span><span class="tv-pbox-go" aria-hidden="true">›</span>' +
       (st.predMine ? predMineBoxes(ctx, s, live || {}, st.predMine) : '') + '</button>';
   }
+  // 12/18 08:35 김형준 "내 팀을 몇 명이 예측했나, 다승왕처럼 예측 순위 전체, 시드별"
+  // 시드별: 팀마다 몇 명이 우승으로 골랐는지(마감 전에도 공개되는 수), 많은 순
+  function predCountsBox(ctx, s, pred, mine) {
+    var TT2 = window.Tourney || Tourney, gs = TT2.predGroups(s), pm = ctx.pm(), counts = (pred && pred.counts) || {};
+    if (!pred || !pred.n) return '';
+    return '<section class="card tv-pcnt"><div class="tv-h"><h2>시드별 예측</h2><span class="small muted"><b class="num">' + pred.n + '</b>명 참여</span></div>' + gs.map(function (g) {
+      var c = counts[g] || {}, ts = (s.teams || []).filter(function (t) { return t.group === g; }).slice().sort(function (a, b) { return (c[b.id] || 0) - (c[a.id] || 0); });
+      var max = Math.max.apply(null, ts.map(function (t) { return c[t.id] || 0; }).concat([1]));
+      return '<div class="tv-pcnt-g" style="--g:' + gColor(s, g) + '"><div class="tv-pcnt-h">' + seedTag(ctx, s, g) + '</div>' + ts.map(function (t) {
+        var n = c[t.id] || 0;
+        return '<div class="tv-pcnt-row' + (mine && mine[g] === t.id ? ' mine' : '') + '"><span class="tv-pcnt-n">' + tnH(s, t.id, pm) + '</span>' +
+          '<span class="tv-pcnt-bar"><i style="width:' + Math.round(n / max * 100) + '%"></i></span><span class="tv-pcnt-c"><b class="num">' + n + '</b>명</span></div>';
+      }).join('') + '</div>';
+    }).join('') + '</section>';
+  }
+  // 예측 순위 전체(마감 뒤에만 — 누가 뭘 골랐는지는 마감 뒤 공개): 지금 1위 맞힌 수 많은 순 → 고른 팀 순위 합 적은 순
+  function predBoard(ctx, s, live, pred) {
+    if (!pred || !pred.closed || !pred.list || !pred.list.length) return '';
+    var TT2 = window.Tourney || Tourney, gs = TT2.predGroups(s), pm = ctx.pm(), me = TApp.me(), esc = ctx.esc;
+    var rows = TT2.predRanks(s, live, pred.list), started = gs.some(function (g) { return TT2.groupStarted && TT2.groupStarted(s, live, g); });
+    return '<section class="card tv-plb"><div class="tv-h"><h2>예측 순위</h2><span class="small muted">' + (started ? '지금 1위 맞힌 수 순' : '경기 시작 전') + '</span></div><ol class="tv-plb-l">' +
+      rows.map(function (r, i) {
+        var nm = (pm[r.p] && pm[r.p].name) || '?';
+        return '<li class="tv-plb-row' + (r.p === me ? ' mine' : '') + '" data-p="' + esc(r.p) + '"><span class="tv-plb-k num">' + (i + 1) + '</span><b class="tv-plb-nm">' + esc(nm) + '</b>' +
+          '<span class="tv-plb-ps">' + gs.map(function (g) {
+            var k = r.ranks[g];
+            return '<span class="tv-plb-p' + (k === 1 ? ' top' : '') + '" style="--g:' + gColor(s, g) + '">' + givenNames(s, r.picks && r.picks[g], pm) + ' <b class="num">' + (k ? k + '위' : '–') + '</b></span>';
+          }).join('') + '</span><span class="tv-plb-hit num">' + (started ? '★' + r.hit : '') + '</span></li>';
+      }).join('') + '</ol></section>';
+  }
+  // 내 팀 카드: 우리 팀을 우승으로 고른 사람 수(12/18)
+  function myPredCount(st, team) {
+    var n = st.pred && st.pred.counts && st.pred.counts[team.group] && st.pred.counts[team.group][team.id];
+    return n ? '<p class="tv-me-pc">🏆 <b class="num">' + n + '</b>명이 우리 팀 우승을 예측했어요</p>' : '';
+  }
   function viewPred(ctx, st) {
     var t = TApp.cur(); if (!t) return '';
-    return predCard(ctx, st, t.setup, st.live || {}) || '<section class="card empty"><b>예측을 불러오지 못했어요.</b></section>';
+    var live = st.live || {};
+    return (predCard(ctx, st, t.setup, live) || '<section class="card empty"><b>예측을 불러오지 못했어요.</b></section>') +
+      predCountsBox(ctx, t.setup, st.pred, st.predMine) + predBoard(ctx, t.setup, live, st.pred);
   }
   function viewHome(ctx, st) {
     var t = TApp.cur(), s = t.setup, pm = ctx.pm(), esc = ctx.esc, live = st.live || {};
@@ -447,7 +484,7 @@ var TView = (function () {
         (TT().groupStarted(s, live, mine.group) ? '<div class="tv-me-rk"><b class="num">' + sm.rank + '위</b><small>' + sm.n + '팀 중</small></div></div>' : '<div class="tv-me-rk"><b class="num">–</b><small>경기 전</small></div></div>') +
         '<div class="tv-stats"><div><b class="num">' + sm.w + '승 ' + sm.l + '패</b><small>전적</small></div>' +
         '<div><b class="num ' + (sm.diff > 0 ? 'up' : sm.diff < 0 ? 'down' : '') + '">' + fmtDiff(sm.diff) + '</b><small>득실</small></div>' +
-        '<div><b class="num">' + sm.left + '경기</b><small>남음</small></div></div>' + nextBox(ctx, s, live, mine.id) + '</section>';   // 12/17 늦어요는 아래 '내 뚱뚱배 경기' 카드에
+        '<div><b class="num">' + sm.left + '경기</b><small>남음</small></div></div>' + nextBox(ctx, s, live, mine.id) + myPredCount(st, mine) + '</section>';   // 12/17 늦어요는 아래 '내 뚱뚱배 경기' 카드에
     });
     else {
       out += '<section class="card tv-guest"><b>이번 대회 참가자가 아니에요</b><span class="small muted">경기와 순위는 함께 볼 수 있어요.</span></section>';
