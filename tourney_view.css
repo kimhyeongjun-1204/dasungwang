@@ -298,3 +298,10 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 .tv-pred .tv-pk { justify-content: center; text-align: center; padding: 6px 8px; }
 .tv-pred .tv-pbtns { position: sticky; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); z-index: 2; margin: 0 calc(var(--sp-4) * -1) calc(var(--sp-4) * -1); padding: 10px var(--sp-4) var(--sp-4);
   background: linear-gradient(rgb(255 255 255 / 0), #fff 14px); }
+
+/* 12/17 김형준 "아직 본 사람 없음" → 웃는 돼지·환호 돼지: 내 팀 카드의 '다음 경기' 칸 오른쪽(기다림 = 웃는 돼지, 경기 중 = 라켓 환호), 참가 안 한 사람 카드 */
+.tv-next { position: relative; padding-right: 76px; min-height: 76px; }
+.tv-next::after { content: ""; position: absolute; right: 6px; bottom: 0; width: 64px; height: 74px; background: var(--ye-smile) center bottom / contain no-repeat; pointer-events: none; }
+.tv-next.now::after { background-image: var(--ye-cheer); }
+.tv-guest { position: relative; padding-right: 84px; min-height: 84px; }
+.tv-guest::after { content: ""; position: absolute; right: 10px; bottom: 0; width: 66px; height: 76px; background: var(--ye-smile) center bottom / contain no-repeat; pointer-events: none; }

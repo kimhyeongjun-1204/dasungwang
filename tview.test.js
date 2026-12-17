@@ -704,4 +704,14 @@ test('12/16 마감 = 대회 날 17:30: 로그인 안 한 화면에도 "첫 경�
   assert.ok(/12\/18\(금\) 17:30까지/.test(html) && !/첫 경기/.test(html), String(html.match(/로그인하면[^<]*/)));
 });
 
+test('12/17 김형준 "아직 본 사람 없음" → 웃는 돼지·환호 돼지도 씀: 다음 경기(기다림) = 웃는 돼지, 지금 경기 중 = 라켓 환호 돼지, 참가 안 한 사람 카드 = 웃는 돼지', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_view.css'), 'utf8');
+  const q = require('fs').readFileSync(require('path').join(__dirname, 'tourney.css'), 'utf8');
+  assert.ok(/--ye-smile: url\(data:image\/webp;base64,/.test(q) && /--ye-cheer: url\(data:image\/webp;base64,/.test(q), '그림 두 장');
+  assert.ok(/\.tv-next::after \{[^}]*var\(--ye-smile\)/.test(css), '기다릴 땐 웃는 돼지');
+  assert.ok(/\.tv-next\.now::after \{[^}]*var\(--ye-cheer\)/.test(css), '경기 중엔 환호 돼지');
+  assert.ok(/\.tv-guest::after \{[^}]*var\(--ye-smile\)/.test(css), '참가 안 한 사람');
+  assert.ok(/\.tv-next \{[^}]*padding-right: 7\dpx/.test(css), '글자가 돼지 밑으로 안 들어가게 오른쪽 여백');
+});
+
 console.log(`\n${passed} passed`);
