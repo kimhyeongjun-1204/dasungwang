@@ -992,4 +992,17 @@ test('12/17 myQueue(김형준 "내가 몇 번째고 몇 경기 뒤에 하겠구�
   const first = r[0]; assert.strictEqual(first.kind, mine.includes(q[1]) ? 'playing' : 'wait');
   assert.deepStrictEqual(T.myNext(s, live, tid, now) && T.myNext(s, live, tid, now).m.id, first.m.id, 'myNext = 첫 칸');
 });
+test('12/17 groupNext(김형준 "대진 더 간단하게"): 그 조 경기 중 진행 중 + 기다리는 경기 n개 — 코트·앞에 남은 수·약 몇 분 뒤, 시각 순', () => {
+  const s = etaSetup(), q = T.courtQueue(s, 1), live = {};
+  live[q[0].id] = { status: 'done', score_a: 21, score_b: 3 };
+  live[q[1].id] = { status: 'playing', court: 1, score_a: 5, score_b: 4, started_at: T0 };
+  const r = need('groupNext')(s, live, 'a', T0, 3);
+  assert.strictEqual(r.length, 4, '진행 중 1 + 기다림 3');
+  assert.deepStrictEqual(r.map(x => x.kind), ['playing', 'wait', 'wait', 'wait']);
+  assert.deepStrictEqual(r.slice(1).map(x => x.m.id), q.slice(2, 5).map(m => m.id), '코트 순서대로');
+  assert.deepStrictEqual(r.slice(1).map(x => x.ahead), [1, 2, 3], '진행 중 경기도 앞에 셈');
+  assert.strictEqual(r[1].min, 15, '진행 중 경기는 평균 15분에서 지난 0분');
+  assert.ok(r.every(x => x.m.group === 'a'), '그 조 경기만');
+  assert.strictEqual(T.groupNext(s, live, 'b', T0, 3).filter(x => x.kind === 'wait').length, 3);
+});
 console.log('\n' + passed + ' passed');

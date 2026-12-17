@@ -859,4 +859,24 @@ test('12/17 16:59 김형준 "대회 정보는 필요 없어": 뚱뚱배 홈에 �
   assert.ok(!/tv-info/.test(html) && !/대회 정보/.test(html));
 });
 
+test('12/17 20:10 김형준 "대진 탭 더 간단하게"(참가자가 아니어도): 조마다 "다음 경기" 몇 개(코트·몇 경기 뒤·약 몇 시)를 위에, 리그 표·전체 순서는 누구에게나 접어 둠', () => {
+  const { html } = draw('bracket', { live: LIVE_MID, ui: { me: 'p99' }, g: '1' });
+  assert.ok(!/tv-bmine/.test(html), '참가자 아님 → 내 경기 칸 없음');
+  assert.ok(/<section class="card tv-gnext"/.test(html), '이 조 다음 경기');
+  const nx = (html.match(/<section class="card tv-gnext"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(/지금/.test(nx) && /경기 뒤|곧/.test(nx) && /쯤/.test(nx), nx.slice(0, 300));
+  assert.ok(/<details class="tv-fold tv-mxd"><summary>/.test(html), '리그 표 접힘(open 없음)');
+  assert.ok(/<details class="tv-fold tv-ordd"><summary>/.test(html), '전체 순서 접힘(open 없음)');
+  assert.ok(html.indexOf('tv-gnext') < html.indexOf('tv-grp'), '다음 경기가 팀 목록보다 위');
+  const mine = draw('bracket', { live: LIVE_MID, ui: { me: 'p01' }, g: '1' }).html;
+  assert.ok(mine.indexOf('tv-bmine') < mine.indexOf('tv-gnext'), '참가자는 내 경기 → 이 조 다음 경기');
+  assert.ok(!/곧 내 차례/.test((mine.match(/<section class="card tv-gnext"[\s\S]*?<\/section>/) || [''])[0]) && !/곧 내 차례/.test(nx), '이 조 다음 경기엔 "곧 내 차례" 대신 "곧 시작"');
+  const pre = draw('bracket', { live: {}, ui: { me: 'p99' }, g: '1' }).html;
+  assert.ok(/곧 시작/.test(pre) && !/곧 내 차례/.test(pre), '시작 전 첫 경기: "곧 시작"');
+  const four = draw('bracket', { live: {}, ui: { me: 'p09' }, g: '2' }).html;   // 2t1은 2바퀴라 4경기
+  const bm = (four.match(/<section class="card tv-bmine"[\s\S]*?<\/section>/) || [''])[0];
+  assert.strictEqual((bm.match(/<li class="tv-mq/g) || []).length, 3, '대진 탭 내 경기는 3개까지');
+  assert.ok(/나머지 <?[^<]*1경기는 내 정보 탭에서/.test(bm), '나머지는 내 정보에서');
+});
+
 console.log(`\n${passed} passed`);

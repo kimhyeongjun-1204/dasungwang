@@ -369,7 +369,7 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 .tv-mq-b small { font-size: 13px; color: var(--text-2); word-break: keep-all; }
 .tv-mq-note { margin: 8px 0 0; }
 .tv-bmine .tv-h h2 { font-size: 18px; }
-.tv-fold > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; font-weight: 800; color: var(--text-1, #20264F); list-style: none; }
+.tv-fold > summary { cursor: pointer; display: block; padding: 10px 0; line-height: 1.5; font-weight: 800; color: var(--text-1, #20264F); list-style: none; }
 .tv-fold > summary .small { margin-left: 4px; }
 .tv-fold > summary::-webkit-details-marker { display: none; }
 .tv-fold > summary::before { content: '▸'; color: var(--text-2); margin-right: 4px; }
