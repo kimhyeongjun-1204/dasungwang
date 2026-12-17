@@ -300,12 +300,18 @@ var TView = (function () {
   function groupNextBox(ctx, t, live, gid, myId) {
     var s = t.setup, pm = ctx.pm(), xs = TT().groupNext(s, live, gid, qBase(t, Date.now()), 3);
     if (!xs.length) return '';
-    return '<section class="card tv-gnext" style="--g:' + gColor(s, gid) + '"><div class="tv-h"><h2>이 조 다음 경기</h2><span class="small muted">코트 순서대로</span></div><ol class="tv-mq-l">' +
+    // 12/18 08:15 김형준 "2코트 반복 제거, 이 조 다음 경기 옆에 붙여": 코트 하나인 조는 제목 옆에만(옮긴 경기가 없을 때)
+    var cs = TT().gCourts(groupById(s, gid)), one = cs.length === 1 && xs.every(function (x) { return +x.court === +cs[0]; });
+    var head = function (x) {
+      if (!one) return mqHead(x).replace('에서 경기 중', '').replace('곧 내 차례', '곧 시작');
+      return x.kind === 'playing' ? '지금 경기 중' : x.ahead === 0 ? '곧 시작' : '<b class="num">' + x.ahead + '</b>경기 뒤';
+    };
+    return '<section class="card tv-gnext" style="--g:' + gColor(s, gid) + '"><div class="tv-h"><h2>이 조 다음 경기' + (one ? ' <span class="tv-gn-ct"><b class="num">' + cs[0] + '</b>코트</span>' : '') + '</h2><span class="small muted">코트 순서대로</span></div><ol class="tv-mq-l">' +
       xs.map(function (x) {
         var L = live[x.m.id], mine = myId && (x.m.a === myId || x.m.b === myId);
         var sc = x.kind === 'playing' && L ? ' <b class="num">' + L.score_a + ':' + L.score_b + '</b>' : '';
         return '<li class="tv-mq ' + x.kind + (mine ? ' first' : '') + '"><span class="tv-mq-at">' + (x.kind === 'playing' ? '지금' : '<b class="num">' + hhmm(x.at) + '</b>쯤') + '</span>' +
-          '<span class="tv-mq-b"><b>' + mqHead(x).replace('에서 경기 중', '').replace('곧 내 차례', '곧 시작') + sc + '</b><small>' + tnH(s, x.m.a, pm) + ' vs ' + tnH(s, x.m.b, pm) + ' · ' + ctx.esc(noLabel(x.m)) + '</small></span></li>';
+          '<span class="tv-mq-b"><b>' + head(x) + sc + '</b><small>' + tnH(s, x.m.a, pm) + ' vs ' + tnH(s, x.m.b, pm) + ' · ' + ctx.esc(noLabel(x.m)) + '</small></span></li>';
       }).join('') + '</ol></section>';
   }
   // 12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게 하고 도착하면 ×로 제거": 대회 날 본인 '늦어요' / '도착했어요 ×'

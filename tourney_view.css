@@ -409,3 +409,4 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 .tv-pbx.top { border-color: var(--g); background: color-mix(in srgb, var(--g) 18%, var(--surface, #fff)); }
 .tv-pbx.top .tv-pbx-k b { color: var(--g); }
 .tv-pbx-live { font-size: 11px; font-weight: 800; color: #D23A3A; white-space: nowrap; }
+.tv-gn-ct { margin-left: 6px; padding: 2px 10px; border-radius: 999px; font-size: 14px; font-weight: 800; vertical-align: 2px; background: color-mix(in srgb, var(--g) 16%, var(--surface, #fff)); color: var(--g); }
