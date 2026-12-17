@@ -906,4 +906,74 @@ test('groupColor: 다승왕과 같은 급수 색(캐비어·랍스터 빨강 g1,
   assert.strictEqual(T.groupColor({ groups: [{ id: 'x', name: 'A' }, { id: 'y', name: 'B' }] }, 'y'), 'var(--tq-g2)', '급수 없으면 두 번째 조 g2');
 });
 
+// ---- 12/17 대회 리뷰(김형준 "경기 다 끝나면 바로 볼 수 있게, 청백전 아이디어 참조 + 보다 개선") ----
+console.log('review / myReview');
+function revSetup() {
+  const s = mkSetup([{ id: '1', n: 3 }, { id: '2', n: 2 }, { id: '9', n: 2, format: 'special' }]);
+  s.matches = T.groupMatches(s);
+  return s;
+}
+const RT0 = Date.parse('2026-12-18T08:30:00Z');   // 17:30 KST
+const doneAt = (s, live, a, b, sa, sb, startMin, durMin, court) => {
+  const m = s.matches.find(x => x.stage === 'league' && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
+  live[m.id] = { status: 'done', score_a: m.a === a ? sa : sb, score_b: m.a === a ? sb : sa, played_court: court || 1,
+    started_at: new Date(RT0 + startMin * 60000).toISOString(), finished_at: new Date(RT0 + (startMin + durMin) * 60000).toISOString() };
+  return m.id;
+};
+test('review: 스페셜 빼고 모든 경기가 끝나야 allDone, 끝난 경기만 셈', () => {
+  const s = revSetup(), live = {};
+  doneAt(s, live, '1t0', '1t1', 21, 5, 0, 10);
+  let r = need('review')(s, live);
+  assert.strictEqual(r.allDone, false); assert.strictEqual(r.total, 4); assert.strictEqual(r.played, 1);
+  doneAt(s, live, '1t0', '1t2', 21, 19, 12, 25); doneAt(s, live, '1t1', '1t2', 21, 20, 40, 18); doneAt(s, live, '2t0', '2t1', 21, 10, 5, 4, 2);
+  r = T.review(s, live);
+  assert.strictEqual(r.allDone, true, '스페셜(9조) 경기는 안 끝나도 됨'); assert.strictEqual(r.played, 4);
+});
+test('review: 숫자(득점 합·2점 차 이내 접전·첫 시작~마지막 끝·평균 경기 시간·코트별 경기 수)', () => {
+  const s = revSetup(), live = {};
+  doneAt(s, live, '1t0', '1t1', 21, 5, 0, 10); doneAt(s, live, '1t0', '1t2', 21, 19, 12, 25); doneAt(s, live, '1t1', '1t2', 21, 20, 40, 18); doneAt(s, live, '2t0', '2t1', 21, 10, 5, 4, 2);
+  const r = T.review(s, live);
+  assert.strictEqual(r.points, 138); assert.strictEqual(r.close, 2);
+  assert.strictEqual(r.spanMin, 58, '17:30 시작 ~ 18:28 끝'); assert.strictEqual(r.avgMin, 14, '(10+25+18+4)/4 = 14.25 → 14');
+  assert.deepStrictEqual(r.courts, { 1: 3, 2: 1 });
+});
+test('review 어워드: 전승(2승 이상·무패) · 압도(2경기 이상, 득점÷(득점+실점) 최고) · 대승(점수 차 최대) · 명승부(점수 차 최소, 같으면 총점 큰 쪽) · 최장·최단 경기(5분 미만은 결과만 넣은 경기로 보고 뺌)', () => {
+  const s = revSetup(), live = {};
+  const ab = doneAt(s, live, '1t0', '1t1', 21, 5, 0, 10), ac = doneAt(s, live, '1t0', '1t2', 21, 19, 12, 25), bc = doneAt(s, live, '1t1', '1t2', 21, 20, 40, 18);
+  doneAt(s, live, '2t0', '2t1', 21, 10, 5, 4, 2);
+  const a = T.review(s, live).awards;
+  assert.deepStrictEqual(a.perfect.teams, ['1t0'], '2t0은 1승뿐이라 전승 아님');
+  assert.deepStrictEqual(a.dominant.teams, ['1t0'], '2t0(21/31)은 1경기라 뺌, 1t0 42/66');
+  assert.strictEqual(a.bigwin.match, ab); assert.strictEqual(a.bigwin.value, 16);
+  assert.strictEqual(a.thriller.match, bc); assert.strictEqual(a.thriller.value, 1);
+  assert.strictEqual(a.longest.match, ac); assert.strictEqual(a.longest.value, 25);
+  assert.strictEqual(a.fastest.match, ab, '4분짜리 2조 경기는 뺌'); assert.strictEqual(a.fastest.value, 10);
+  assert.strictEqual(a.streak, null, '3연승 이상만');
+});
+test('review 연승왕: 끝난 시각 순서로 가장 긴 연승(3연승 이상), 같으면 둘 다', () => {
+  const s = mkSetup([{ id: '1', n: 4 }]); s.matches = T.groupMatches(s); const live = {};
+  doneAt(s, live, '1t0', '1t1', 21, 3, 0, 10); doneAt(s, live, '1t0', '1t2', 21, 3, 20, 10); doneAt(s, live, '1t0', '1t3', 21, 3, 40, 10);
+  doneAt(s, live, '1t1', '1t2', 21, 3, 5, 10); doneAt(s, live, '1t1', '1t3', 21, 3, 25, 10); doneAt(s, live, '1t2', '1t3', 21, 3, 45, 10);
+  const r = T.review(s, live).awards.streak;
+  assert.deepStrictEqual(r && r.teams, ['1t0']); assert.strictEqual(r.value, 3);
+});
+test('myReview: 내 팀 전적·득실·경기 시간 합·조 순위, 베스트(가장 크게 이긴 경기)·아쉬운 경기(가장 적게 진 경기)', () => {
+  const s = revSetup(), live = {};
+  const ab = doneAt(s, live, '1t0', '1t1', 21, 5, 0, 10), ac = doneAt(s, live, '1t0', '1t2', 21, 19, 12, 25), bc = doneAt(s, live, '1t1', '1t2', 21, 20, 40, 18);
+  let m = need('myReview')(s, live, '1t2');
+  assert.deepStrictEqual([m.w, m.l, m.pf, m.pa, m.mins, m.rank, m.of], [0, 2, 39, 42, 43, 3, 3]);
+  assert.strictEqual(m.best, null); assert.strictEqual(m.worst.match, bc); assert.strictEqual(m.worst.value, 1);
+  m = T.myReview(s, live, '1t0');
+  assert.deepStrictEqual([m.w, m.l, m.rank], [2, 0, 1]); assert.strictEqual(m.best.match, ab); assert.strictEqual(m.best.value, 16); assert.strictEqual(m.worst, null);
+  assert.strictEqual(T.myReview(s, live, 'nope'), null);
+});
+test('review: 앱이 들고 있는 시간은 숫자(ms, tourney_app이 Date.parse 해 둠) — 문자열과 같은 결과', () => {
+  const s = revSetup(), live = {};
+  doneAt(s, live, '1t0', '1t1', 21, 5, 0, 10); doneAt(s, live, '1t0', '1t2', 21, 19, 12, 25);
+  const iso = T.review(s, live);
+  Object.values(live).forEach(L => { L.started_at = Date.parse(L.started_at); L.finished_at = Date.parse(L.finished_at); });
+  const num = T.review(s, live);
+  assert.strictEqual(num.spanMin, iso.spanMin); assert.strictEqual(num.avgMin, 17); assert.strictEqual(num.awards.longest.value, 25);
+  assert.strictEqual(T.myReview(s, live, '1t0').mins, 35);
+});
 console.log('\n' + passed + ' passed');

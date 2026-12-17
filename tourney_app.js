@@ -227,6 +227,8 @@ var TApp = (function () {
   function addDays(d, n) { var x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
   function tabs() {
     var out = [['home', '홈'], ['bracket', '대진'], ['standings', '순위']];
+    // 12/17 김형준 "대회 리뷰는 경기 다 끝나면 바로": 리그·플레이오프가 다 끝나면 '리뷰' 탭(판단은 화면 파일의 reviewReady)
+    try { if (cur() && views.reviewReady && views.reviewReady(ctx, st)) out.push(['review', '리뷰']); } catch (e) { }
     if (isStaff()) out.push(['progress', '경기 진행']);
     return out;   // 12/16 김형준 "관리탭은 없어도 됨": 관리는 다승왕 관리 화면의 '🏆 뚱뚱배 대회 관리'(t-admin)로만
   }
@@ -308,7 +310,8 @@ var TApp = (function () {
   function onAct(name, el, ev) {
     if (name === 't-go') { go(el.getAttribute('data-v')); return true; }
     if (name === 't-reload') { load(); return true; }
-    if (name === 't-pred') { tabTo('ddb'); go('pred'); return true; }   // 12/16 앱 홈 예측 상자
+    if (name === 't-pred') { tabTo('ddb'); go('pred'); return true; }
+    if (name === 't-review') { tabTo('ddb'); go('review'); return true; }   // 12/17 앱 홈 리뷰 상자   // 12/16 앱 홈 예측 상자
     if (name === 't-pick') { st.tid = el.getAttribute('data-v'); st.live = {}; st.res = {}; st.away = {}; load(); return true; }
     // 돼장 관리 화면 버튼: 공개된 대회가 없어 하단 탭에 뚱뚱배가 없을 때도 들어가는 길
     if (name === 't-admin') { tabTo('ddb'); go('admin'); return true; }

@@ -725,4 +725,65 @@ test('12/17 계단식 상위 5팀(poTeams): 시상대는 마지막 칸(l4) 끝�
   assert.strictEqual(pd.state, 'po_done'); assert.deepStrictEqual(pd.top, ['3t1', '3t2', '3t3', '3t4', '3t5'], '위 순위 팀이 다 이기면 리그 순서, 6위 없음');
 });
 
+// ---- 12/17 대회 리뷰 화면 ----
+function fullDone() {
+  const { s, live } = poDone();
+  const T0 = Date.parse('2026-12-18T08:30:00Z');
+  const sc = { '2-1': [21, 15], '2-2': [21, 19], '2-3': [12, 21], '2-4': [21, 20], '2-5': [21, 9], '2-6': [21, 18], '3-1': [21, 5], '3-2': [21, 17], '3-3': [16, 21] };
+  Object.keys(sc).forEach((id, i) => { live[id] = { status: 'done', court: null, played_court: id[0] === '2' ? 2 : 3, score_a: sc[id][0], score_b: sc[id][1], version: 9,
+    started_at: new Date(T0 + i * 15 * 60000).toISOString(), finished_at: new Date(T0 + (i * 15 + 12 + i) * 60000).toISOString() }; });
+  return { s, live };
+}
+test('12/17 김형준 "대회 리뷰는 경기 다 끝나면 바로": 끝나기 전엔 리뷰 탭·배너 없음, 다 끝나면(플레이오프 포함) 탭줄에 "리뷰" + 홈 맨 위 배너', () => {
+  let { html } = draw('home', { live: LIVE_MID, ui: { me: 'p01' } });
+  assert.ok(!/data-v="review"/.test(html) && !/tv-rvban/.test(html), '진행 중엔 없음');
+  const { s, live } = poSetup();   // 1시드 리그만 끝, 플레이오프 전 + 다른 조 안 함
+  ({ html } = draw('home', { setup: s, live, ui: { me: 'p01' } }));
+  assert.ok(!/data-v="review"/.test(html), '플레이오프 남으면 없음');
+  // 모든 리그는 끝났지만 1시드 플레이오프는 아직 안 만든 때(경기 목록엔 플레이오프가 없음) → 아직 아님
+  const f0 = fullDone(), s0 = mkSetup(), l0 = Object.assign({}, LEAGUE1);
+  Object.keys(f0.live).filter(k => /^[23]-/.test(k)).forEach(k => { l0[k] = f0.live[k]; });
+  ({ html } = draw('home', { setup: s0, live: l0, ui: { me: 'p01' } }));
+  assert.ok(!/data-v="review"/.test(html), '플레이오프 만들기 전이면 없음');
+  const f = fullDone();
+  ({ html } = draw('home', { setup: f.s, live: f.live, ui: { me: 'p01' } }));
+  assert.ok(/<button role="tab" data-act="t-go" data-v="review" aria-selected="false">리뷰<\/button>/.test(html), '리뷰 탭');
+  assert.ok(/<button class="card tv-rvban" data-act="t-go" data-v="review">/.test(html), '홈 맨 위 배너');
+  assert.ok(html.indexOf('tv-rvban') < html.indexOf('tv-me'), '배너가 내 팀 카드보다 위');
+});
+test('12/17 리뷰 화면: 머리(금빛 밤·트로피 돼지·숫자) → 내 대회 → 조별 시상대(금·은·동) → 오늘의 상 → 숫자 → 결과 글 복사', () => {
+  const f = fullDone();
+  const { html } = draw('review', { setup: f.s, live: f.live, ui: { me: 'p01' } });
+  assert.ok(/<section class="card tv-rv-hero">/.test(html) && /대회 리뷰/.test(html), '머리');
+  assert.ok(/<b class="num">\d+<\/b>경기/.test(html) && /<b class="num">[\d,]+<\/b>점/.test(html), '경기 수·점수 합');
+  const order = ['tv-rv-hero', 'tv-rv-me', 'tv-rv-pods', 'tv-rv-awards', 'tv-rv-nums', 'data-act="t-v-rvcopy"'].map(k => html.indexOf(k));
+  assert.ok(order.every(x => x >= 0) && order.every((x, i) => !i || x > order[i - 1]), '순서: ' + order);
+  assert.strictEqual((html.match(/class="tv-rv-pod"/g) || []).length, 3, '조 3개 시상대');
+  assert.ok(/class="tv-rk r1"/.test(html) && /class="tv-rk r2"/.test(html) && /class="tv-rk r3"/.test(html), '금·은·동');
+  assert.ok(/<section class="card tv-rv-me"[^>]*>[\s\S]*?<b class="num">1위<\/b>/.test(html), '내 대회: 1시드 우승(플레이오프 결승 이김)');
+  assert.ok(/대승/.test(html) && /명승부/.test(html) && /최장 경기/.test(html), '상');
+});
+test('12/17 리뷰: 다 안 끝났는데 view=review면 홈으로, 참가 안 한 사람은 "내 대회" 없이', () => {
+  let { html } = draw('review', { live: LIVE_MID, ui: { me: 'p01' } });
+  assert.ok(!/tv-rv-hero/.test(html) && /tv-me/.test(html), '홈으로');
+  const f = fullDone();
+  ({ html } = draw('review', { setup: f.s, live: f.live, ui: { me: 'p99' } }));
+  assert.ok(/tv-rv-hero/.test(html) && !/tv-rv-me/.test(html));
+});
+test('12/17 앱 홈 상자: 다 끝나면 예측 상자 대신 "뚱뚱배 리뷰" 상자(트로피 돼지) → 리뷰 화면', () => {
+  const f = fullDone();
+  const { html } = draw('homeCard', { setup: f.s, live: f.live, today: '2026-12-18', ui: { me: 'p01' }, pred: { closed: true, n: 0, counts: {}, list: [] } });
+  assert.ok(/^<button class="ev-card tv-hpred tv-hrev" data-act="t-review">/.test(html) && /뚱뚱배 리뷰/.test(html), html.slice(0, 160));
+  const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_view.css'), 'utf8');
+  assert.ok(/\.tv-hrev::before \{[^}]*var\(--ye-trophy\)/.test(css), '트로피 돼지');
+});
+test('12/17 결과 글(밴드 붙여넣기): 대회 이름 · 조마다 🥇🥈🥉 팀(전적·득실) · 상 · 숫자', () => {
+  const f = fullDone();
+  const txt = need('reviewText')(f.s, f.live, PM, '아듀 2026 뚱뚱배');
+  assert.ok(/^🏆 아듀 2026 뚱뚱배 결과/.test(txt), txt.slice(0, 40));
+  assert.ok(/\[랍스터\]\n🥇 김하나·이두리/.test(txt), '1시드 우승 = 결승 승자 1t1: ' + txt.slice(0, 200));
+  assert.ok(/🥈 /.test(txt) && /🥉 /.test(txt) && /\[소갈비\]/.test(txt) && /\[닭갈비\]/.test(txt));
+  assert.ok(/경기 · [\d,]+점/.test(txt), '숫자 줄');
+});
+
 console.log(`\n${passed} passed`);

@@ -246,6 +246,20 @@ function create(ctx) {
     preds.set(t.id, pm);
     // MOCK_SCENE=pre → 대회 전(공개만, 경기 없음 — 예측 고르기 화면), half → 리그 절반 넘게 끝(빔 '예측 성공 유력' 보기)
     if (process.env.MOCK_SCENE === 'pre') { t.status = 'published'; preds.get(t.id).delete(process.env.MOCK_ME || ''); return; }
+    // MOCK_SCENE=done → 모든 경기 끝(12/17 대회 리뷰 화면 보기). 점수·시간은 고정 규칙으로 만든 가짜. 예측 마감도 같이 보려면 MOCK_PRED_CLOSED=1
+    if (process.env.MOCK_SCENE === 'done') {
+      const T0 = Date.parse(t.date + 'T08:30:00Z');
+      [1, 2, 3, 4].forEach(court => {
+        let clock = T0 + court * 60000;
+        T.courtQueue(t.setup, court).forEach((m, i) => {
+          const k = (i * 7 + court * 3) % 11, lose = [5, 9, 12, 14, 15, 17, 18, 19, 19, 20, 16][k], dur = 9 + ((i * 5 + court) % 9), aWin = (i + court) % 3 !== 0;
+          S.live.push({ tournament_id: t.id, match_id: m.id, status: 'done', court: null, played_court: court, score_a: aWin ? m.target : Math.max(lose, m.start_a), score_b: aWin ? Math.max(lose, m.start_b) : m.target, referee: null, version: 30,
+            started_at: new Date(clock).toISOString(), finished_at: new Date(clock + dur * 60000).toISOString(), updated_at: new Date(clock + dur * 60000).toISOString() });
+          clock += (dur + 2) * 60000;
+        });
+      });
+      return;
+    }
     (process.env.MOCK_SCENE === 'half' ? [[1, 9], [2, 12], [3, 9], [4, 9]] : [[1, 2], [2, 3], [3, 3], [4, 2]]).forEach(([court, nDone]) => {
       const q = T.courtQueue(t.setup, court);
       q.slice(0, nDone).forEach((m, i) => S.live.push({ tournament_id: t.id, match_id: m.id, status: 'done', court: null, played_court: court, score_a: i % 2 ? 17 : m.target, score_b: i % 2 ? m.target : 15, referee: null, version: 30, started_at: at(60 - i * 15), finished_at: at(46 - i * 15), updated_at: at(46 - i * 15) }));
