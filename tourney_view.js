@@ -292,7 +292,7 @@ var TView = (function () {
     var cy = TT().cycleMin(s, live, xs[0] && xs[0].m.target);
     var gid = xs[0] ? xs[0].m.group : null;
     return '<section class="card tv-bmine"' + (gid ? ' style="--g:' + gColor(s, gid) + '"' : '') + '><div class="tv-h"><h2>내 경기</h2><span class="small muted">' + (xs.length ? '남은 <b class="num">' + xs.length + '</b>경기' : '다 끝났어요') + (done ? ' · 끝난 <b class="num">' + done + '</b>' : '') + '</span></div>' +
-      (xs.length ? mqRows(ctx, s, xs.slice(0, 3), tid) + (xs.length > 3 ? '<p class="small muted tv-mq-note">나머지 ' + (xs.length - 3) + '경기는 내 정보 탭에서 다 볼 수 있어요</p>' : '') + '<p class="small muted tv-mq-note">시각은 한 경기 ' + cy.min + '분 ' + (cy.measured ? '(오늘 기록)' : '예상') + '으로 셈 · 앞 경기가 빨리 끝나면 당겨져요</p>' : '') + '</section>';
+      (xs.length ? mqRows(ctx, s, xs.slice(0, 3), tid) + (xs.length > 3 ? '<p class="small muted tv-mq-note">나머지 ' + (xs.length - 3) + '경기는 대회 홈에서 다 볼 수 있어요</p>' : '') + '<p class="small muted tv-mq-note">시각은 한 경기 ' + cy.min + '분 ' + (cy.measured ? '(오늘 기록)' : '예상') + '으로 셈 · 앞 경기가 빨리 끝나면 당겨져요</p>' : '') + '</section>';
   }
   // 대진 탭: 이 조의 지금 경기 + 다음 경기 3개(누구에게나). 내 팀 경기는 테두리
   function groupNextBox(ctx, t, live, gid, myId) {
@@ -315,7 +315,7 @@ var TView = (function () {
     return '<div class="tv-late"><button class="btn tv-late-ask" data-act="t-late" data-v="late">🕖 늦어요</button><p class="small muted">누르면 도우미 화면에 \'늦음\'으로 떠요. 도착하면 × 로 지워요</p></div>';
   }
   // 앱 내 정보 탭 카드: 다음 경기 크게 + 남은 경기
-  function viewMyCard(ctx, st) {
+  function viewMyCard(ctx, st, inHome) {
     var t = TApp.cur();
     if (!t || !t.setup || !TApp.navOn(ctx.today())) return '';
     var ms = teamsOf(t.setup, TApp.me()), mt = ms[0], tid = mt && mt.id, ids = ms.map(function (x) { return x.id; });
@@ -329,7 +329,7 @@ var TView = (function () {
       '<div class="tv-mycard-top">' + top + '</div>' +
       (Object.keys(cl).length ? '<p class="tv-mq-warn tv-mq-legend">⚠ 주황 테두리는 내 다른 경기와 예상 시각이 붙어 있는 경기예요. 한쪽이 끝나야 시작해서 조금 늦어질 수 있어요.</p>' : '') +
       (xs.length ? mqRows(ctx, s, xs, tid, cl) : '') +
-      lateBox(ctx, st, t) + '<button class="btn tv-mycard-go" data-act="t-open">뚱뚱배 화면 열기 ›</button></section>';
+      lateBox(ctx, st, t) + (inHome ? '' : '<button class="btn tv-mycard-go" data-act="t-open">뚱뚱배 화면 열기 ›</button>') + '</section>';
   }
 
   // ===== 12/16 우승 예측 카드: 조마다 우승 팀 하나(돼장 "그 조 우승 침"). (16:20부터 마감은 대회 날 17:30) 원래 첫 경기 시작에 마감 =====
@@ -439,7 +439,7 @@ var TView = (function () {
         (TT().groupStarted(s, live, mine.group) ? '<div class="tv-me-rk"><b class="num">' + sm.rank + '위</b><small>' + sm.n + '팀 중</small></div></div>' : '<div class="tv-me-rk"><b class="num">–</b><small>경기 전</small></div></div>') +
         '<div class="tv-stats"><div><b class="num">' + sm.w + '승 ' + sm.l + '패</b><small>전적</small></div>' +
         '<div><b class="num ' + (sm.diff > 0 ? 'up' : sm.diff < 0 ? 'down' : '') + '">' + fmtDiff(sm.diff) + '</b><small>득실</small></div>' +
-        '<div><b class="num">' + sm.left + '경기</b><small>남음</small></div></div>' + nextBox(ctx, s, live, mine.id) + (mi === 0 ? lateBox(ctx, st, t) : '') + '</section>';   // 12/17 늦어요는 첫 카드에만
+        '<div><b class="num">' + sm.left + '경기</b><small>남음</small></div></div>' + nextBox(ctx, s, live, mine.id) + '</section>';   // 12/17 늦어요는 아래 '내 뚱뚱배 경기' 카드에
     });
     else {
       out += '<section class="card tv-guest"><b>이번 대회 참가자가 아니에요</b><span class="small muted">경기와 순위는 함께 볼 수 있어요.</span></section>';
@@ -457,8 +457,10 @@ var TView = (function () {
           '<span class="tv-ct-r"><span class="tv-ct-n">' + tnH(s, m.b, pm) + '</span><b class="num tv-pb">' + L.score_b + '</b></span></div>';
       }).join('') + '</div>') + '</section>';
     if (mine) {
-      var xs = myMatches(s, live, me);
-      out += '<section class="card tv-my"><div class="tv-h"><h2>내 경기</h2><span class="small muted">번호 = 몇 번째 경기</span></div>' +
+      // 12/17 22:34 김형준 "내 정보 => 다승왕 탭에" → 하단 내 정보 탭을 빼서, 남은 내 경기(코트·몇 경기 뒤·약 몇 시·늦어요)는 여기 대회 홈에. 아래 '내 경기'는 끝난 경기 결과만
+      out += viewMyCard(ctx, st, true);
+      var xs = myMatches(s, live, me).filter(function (x) { return myLine(x).kind === 'done'; });
+      if (xs.length) out += '<section class="card tv-my"><div class="tv-h"><h2>끝난 내 경기</h2><span class="small muted">번호 = 몇 번째 경기</span></div>' +
         (xs.length ? xs.map(function (x) {
           var ln = myLine(x), opp = tnH(s, x.opp, pm), meta = seedTag(ctx, s, x.m.group) + '<span class="num">' + esc(noLabel(x.m)) + '</span>';
           if (ln.kind === 'playing') return '<div class="tv-mm now"><div class="tv-mm-top"><span class="tv-live">' + esc(ln.tag) + '</span><span class="tv-mm-meta">' + meta + '</span><b class="num tv-sc">' + ln.score + '</b></div>' +
