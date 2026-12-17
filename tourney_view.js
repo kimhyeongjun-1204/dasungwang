@@ -294,7 +294,7 @@ var TView = (function () {
     var cy = TT().cycleMin(s, live, xs[0] && xs[0].m.target);
     var gid = xs[0] ? xs[0].m.group : null;
     return '<section class="card tv-bmine"' + (gid ? ' style="--g:' + gColor(s, gid) + '"' : '') + '><div class="tv-h"><h2>내 경기</h2><span class="small muted">' + (xs.length ? '남은 <b class="num">' + xs.length + '</b>경기' : '다 끝났어요') + (done ? ' · 끝난 <b class="num">' + done + '</b>' : '') + '</span></div>' +
-      (xs.length ? mqRows(ctx, s, xs.slice(0, 3), tid) + (xs.length > 3 ? '<p class="small muted tv-mq-note">나머지 ' + (xs.length - 3) + '경기는 대회 홈에서 다 볼 수 있어요</p>' : '') + '<p class="small muted tv-mq-note">시각은 한 경기 ' + cy.min + '분 ' + (cy.measured ? '(오늘 기록)' : '예상') + '으로 셈 · 앞 경기가 빨리 끝나면 당겨져요</p>' : '') + '</section>';
+      (xs.length ? mqRows(ctx, s, xs.slice(0, 3), tid) + (xs.length > 3 ? '<p class="small muted tv-mq-note">나머지 ' + (xs.length - 3) + '경기는 대회 홈에서 다 볼 수 있어요</p>' : '') + '<p class="small muted tv-mq-note">앞 경기가 빨리 끝나면 당겨져요</p>' : '') + '</section>';
   }
   // 대진 탭: 이 조의 지금 경기 + 다음 경기 3개(누구에게나). 내 팀 경기는 테두리
   function groupNextBox(ctx, t, live, gid, myId) {
@@ -306,7 +306,7 @@ var TView = (function () {
       if (!one) return mqHead(x).replace('에서 경기 중', '').replace('곧 내 차례', '곧 시작');
       return x.kind === 'playing' ? '지금 경기 중' : x.ahead === 0 ? '곧 시작' : '<b class="num">' + x.ahead + '</b>경기 뒤';
     };
-    return '<section class="card tv-gnext" style="--g:' + gColor(s, gid) + '"><div class="tv-h"><h2>이 조 다음 경기' + (one ? ' <span class="tv-gn-ct"><b class="num">' + cs[0] + '</b>코트</span>' : '') + '</h2><span class="small muted">코트 순서대로</span></div><ol class="tv-mq-l">' +
+    return '<section class="card tv-gnext" style="--g:' + gColor(s, gid) + '"><div class="tv-h"><h2>이 조 다음 경기' + (one ? ' <span class="tv-gn-ct"><b class="num">' + cs[0] + '</b>코트</span>' : '') + '</h2></div><ol class="tv-mq-l">' +
       xs.map(function (x) {
         var L = live[x.m.id], mine = myId && (x.m.a === myId || x.m.b === myId);
         var sc = x.kind === 'playing' && L ? ' <b class="num">' + L.score_a + ':' + L.score_b + '</b>' : '';
@@ -320,7 +320,7 @@ var TView = (function () {
     var a = (st.away || {})[TApp.me()];
     if (a && a.status === 'out') return '<div class="tv-late"><p>돼장이 \'못 옴\'으로 표시했어요</p></div>';
     if (a && a.status === 'late') return '<div class="tv-late on"><p>🕖 <b>늦음</b>으로 표시했어요 · 도착하면 눌러 주세요</p><button class="btn tv-late-x" data-act="t-late" data-v="here">× 도착했어요</button></div>';
-    return '<div class="tv-late"><button class="btn tv-late-ask" data-act="t-late" data-v="late">🕖 늦어요</button><p class="small muted">누르면 도우미 화면에 \'늦음\'으로 떠요. 도착하면 × 로 지워요</p></div>';
+    return '<div class="tv-late"><button class="btn tv-late-ask" data-act="t-late" data-v="late">🕖 늦어요</button><p class="small muted">도착하면 × 로 지워요</p></div>';
   }
   // 앱 내 정보 탭 카드: 다음 경기 크게 + 남은 경기
   function viewMyCard(ctx, st, inHome) {

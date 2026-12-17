@@ -342,3 +342,8 @@ button.tl-row:hover { background: var(--surface-2); }
 
 /* 12/18 김형준 "몇 번째 필요없고 이름만 표시하고 글자 좀 크게": 코트 순서 줄 */
 .tl-q .tl-row .tl-t { font-size: 16px; font-weight: 700; line-height: 1.35; }
+/* 12/18 김형준: 빈 코트 '준비 중' 빨간색(심판이 태블릿에서 아직 시작 안 함), 전체 코트 칩은 윗줄 */
+.tl-ready { margin-left: 8px; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 800; color: #fff; background: #D23A3A; }
+.tl-focus-all { display: flex; }
+.tl-focus-all button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); font: inherit; font-weight: 700; color: var(--text); }
+.tl-focus-all button[aria-pressed="true"] { background: var(--tq-plum); border-color: var(--tq-plum); color: #fff; }
