@@ -348,7 +348,7 @@ var TView = (function () {
       var me1 = TT.predRanks(s, live, [{ p: 'me', picks: mine }])[0], played = gs.filter(function (g) { return me1.ranks[g] != null; }).length;
       var rows = gs.map(function (g) {
         var k = me1.ranks[g];
-        return '<div class="tv-pr" style="--g:' + gColor(s, g) + '"><span class="tv-pr-g">' + faceHtml(ctx, gFace(ctx, groupById(s, g))) + gName(g) + '</span><b class="tv-pr-t">' + tnH(s, mine[g], pm, true) + tag(mine[g]) + '</b><span class="tv-pr-rk' + (k === 1 ? ' top' : '') + '">' + (k ? k + '위' : '–') + '</span></div>';
+        return '<div class="tv-pr" style="--g:' + gColor(s, g) + '"><span class="tv-pr-g">' + faceHtml(ctx, gFace(ctx, groupById(s, g))) + gName(g) + '</span><b class="tv-pr-t">' + tnH(s, mine[g], pm, true) + tag(mine[g]) + '</b><span class="tv-pr-rk' + (k === 1 ? ' top' : '') + '">' + (k ? k + '위' : '–') + '</span>' + predLive(s, live, mine[g]) + '</div>';
       }).join('');
       return '<section class="card tv-pred done">' + head + '<p class="tv-pr-all">지금 순위로 <b class="num">' + gs.length + '</b>개 중 <b class="num">' + me1.hit + '</b>개 맞는 중' + (played < gs.length ? '<small class="muted"> · 아직 시작 안 한 조 ' + (gs.length - played) + '개</small>' : '') + '</p>' + rows +
         '<p class="small muted">상자 = 내가 고른 팀의 지금 조 순위. 리그가 끝났을 때 모두 1위면 성공</p></section>';
@@ -395,9 +395,32 @@ var TView = (function () {
     }
     return mine ? '냈어요 ✓ · 바꾸기' : '조마다 우승 팀 고르기';
   }
+  // 12/17 22:21 김형준 "내 예측 각 몇 등인지(빔프처럼 상자로 작게 1등처럼 3개), 내 예측 경기가 어디서 진행 중인지"
+  function givenNames(setup, tid, pm) {
+    var t = teamById(setup, tid); if (!t) return '?';
+    if (t.name) return hesc(t.name);
+    return (t.e || []).map(function (eid) { var n = entName(setup, eid, pm) || ''; return hesc(n.length >= 3 ? n.slice(1) : n); }).join('·');
+  }
+  // 그 팀이 지금 뛰는 코트 (12/17 "내 예측 경기가 어디서 진행 중인지")
+  function predLive(s, live, tid) {
+    var pl = (s.matches || []).filter(function (m) { return (m.a === tid || m.b === tid) && live && live[m.id] && live[m.id].status === 'playing'; })[0];
+    return pl ? '<span class="tv-pbx-live">● ' + live[pl.id].court + '코트 경기 중</span>' : '';
+  }
+  function predMineBoxes(ctx, s, live, mine) {
+    var TT = window.Tourney || Tourney, gs = TT.predGroups(s), pm = ctx.pm();
+    var rk = TT.predRanks(s, live, [{ p: 'me', picks: mine }])[0].ranks;
+    return '<span class="tv-pbxs">' + gs.map(function (g) {
+      var tid = mine[g], k = rk[g];
+      var lv = predLive(s, live, tid);
+      return '<span class="tv-pbx' + (k === 1 ? ' top' : '') + (lv ? ' on' : '') + '" style="--g:' + gColor(s, g) + '">' + faceHtml(ctx, gFace(ctx, groupById(s, g))) +
+        '<b class="tv-pbx-n">' + givenNames(s, tid, pm) + '</b><span class="tv-pbx-k">' + (k ? '<b class="num">' + k + '위</b>' : '경기 전') + '</span>' +
+        lv + '</span>';
+    }).join('') + '</span>';
+  }
   function predBox(ctx, st, s, live) {
     if (!st.pred) return '';
-    return '<button class="card tv-pbox" data-act="t-go" data-v="pred"><b>🏆 우승 예측</b><span class="tv-pbox-l">' + predLine(st, s, live) + '</span><span class="tv-pbox-go" aria-hidden="true">›</span></button>';
+    return '<button class="card tv-pbox' + (st.predMine ? ' mine' : '') + '" data-act="t-go" data-v="pred"><b>🏆 우승 예측</b><span class="tv-pbox-l">' + predLine(st, s, live) + '</span><span class="tv-pbox-go" aria-hidden="true">›</span>' +
+      (st.predMine ? predMineBoxes(ctx, s, live || {}, st.predMine) : '') + '</button>';
   }
   function viewPred(ctx, st) {
     var t = TApp.cur(); if (!t) return '';
