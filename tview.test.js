@@ -293,7 +293,7 @@ test('pickGroup: 고른 시드 → 내 시드 → 첫 시드', () => {
 console.log('화면: 대회 홈');
 test('home(참가자): 내 팀 → 실시간(코트) → 내 경기 (12/2 김형준: \'지금 코트\' → \'실시간\', 내 경기 위로). 회원 폰 심판 하기는 없앰(태블릿)', () => {
   const { html } = draw('home', { live: LIVE_MID, ui: { me: 'p03' } });   // p03 = 1t2
-  assert.ok(html.includes('내 팀'), '내 팀 칸');
+  assert.ok(/<section class="card tv-me"/.test(html), '내 팀 칸(12/18 "내 팀 · 조" 글자는 뺌)');
   assert.ok(html.includes('<u class="tv-meu">박세찬</u>·최네오'), '내 팀 이름(12/16 내 이름 밑줄)');
   assert.ok(html.includes('내 경기'));
   assert.ok(!html.includes('지금 코트') && /<h2>실시간<\/h2>/.test(html), '실시간');
@@ -476,7 +476,7 @@ test('home 12/8: 내 팀 칸에 다음 경기 — 몇 코트 · 몇 경기 뒤 �
   let { html } = draw('home', { live: LIVE_MID, ui: { me: 'p03' } });   // 1t2: 1코트 순서 1-1 끝 · 1-2 진행 · 1-3 대기 · 1-4 내 경기
   const box = ((html.match(/<div class="tv-next[\s\S]*?<\/div><\/div>/) || [''])[0]).replace(/<[^>]+>/g, '');
   assert.ok(/1코트/.test(box) && /2경기 뒤/.test(box) && /약 30분/.test(box), box);
-  assert.ok(/평균 15분 기준 예상/.test(box), '기록 없을 땐 추정이라고 밝힘');
+  assert.ok(!/평균/.test(box), '12/18 김형준 "한 경기 15분 예상도 지우고" → 평균 문구 없음');
   html = draw('home', { live: LIVE_MID, ui: { me: 'p05' } }).html;   // 1t3는 1-2(1코트) 뛰는 중
   assert.ok(/class="tv-next now"/.test(html) && /지금 1코트에서 경기 중/.test(html));
   html = draw('home', { live: {}, ui: { me: 'p01' } }).html;   // 1t1은 1코트 맨 앞
@@ -959,6 +959,23 @@ test('12/18 08:15 김형준 "2코트 반복 제거, 이 조 다음 경기 옆에
   const two = draw('bracket', { live: {}, ui: { me: 'p99' }, g: '2', setup: s2 }).html;
   const nx2 = (two.match(/<section class="card tv-gnext"[\s\S]*?<\/section>/) || [''])[0];
   assert.ok(!/tv-gn-ct/.test(nx2) && /<b class="num">[23]<\/b>코트 ·/.test(nx2), '두 코트 조는 줄마다 코트: ' + nx2.slice(0, 400));
+});
+
+// ---- 12/18 08:35 김형준 "상대 간단히 형준·진호 / 내 팀 랍스터 문구 필요없, 색 줄이고 형광펜 없어도 됨, 한 경기 15분 예상 지우고" ----
+test('12/18 내 팀 카드: "내 팀 · 조" 글자 없음, 한 경기 평균 문구 없음, 시작 전이면 17:30부터 셈', () => {
+  const realNow = Date.now; Date.now = () => Date.parse('2026-12-18T08:35:00+09:00');
+  try {
+    const { html } = draw('home', { today: '2026-12-18', live: {}, ui: { me: 'p07' } });   // 1t4: 첫 경기가 뒤쪽
+    const card = (html.match(/<section class="card tv-me"[\s\S]*?<\/section>/) || [''])[0];
+    assert.ok(card && !/내 팀 · /.test(card) && !/한 경기 평균/.test(card), card.slice(0, 400));
+    const hm = card.match(/\((\d\d):(\d\d)쯤\)/);
+    assert.ok(hm && +hm[1] >= 17, '시작 전엔 17:30부터: ' + (hm ? hm[0] : card.replace(/<[^>]+>/g, ' ').slice(0, 300)));
+  } finally { Date.now = realNow; }
+});
+test('12/18 앱 홈 상자: 내 다음 경기 뒤에 상대 이름(성 빼고) "vs 하나·두리"', () => {
+  const { html } = draw('homeCard', { today: '2026-12-18', live: {}, ui: { me: 'p03' } });
+  const me = (html.match(/<span class="tv-hgo-me">[\s\S]*?<\/span><\/span>/) || [''])[0];
+  assert.ok(/ · <span class="tv-nw">vs [가-힣]{1,3}·[가-힣]{1,3} /.test(me) && !/vs [가-힣]{3}·/.test(me), me);   // 이름이 줄 중간에서 안 끊기게
 });
 
 chain.then(() => console.log(`\n${passed} passed`));

@@ -339,3 +339,6 @@ button.tl-row:hover { background: var(--surface-2); }
 .tl-mvbar p { margin: 0; }
 .tl-mvbar .row { display: flex; flex-wrap: wrap; gap: 6px; }
 .tl-mvbar .row .btn { flex: 1; min-height: 44px; }
+
+/* 12/18 김형준 "몇 번째 필요없고 이름만 표시하고 글자 좀 크게": 코트 순서 줄 */
+.tl-q .tl-row .tl-t { font-size: 16px; font-weight: 700; line-height: 1.35; }

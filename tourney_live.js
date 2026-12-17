@@ -255,9 +255,9 @@ var TLive = (function () {
         (q.length ? q.map(function (m, i) {
           var blk = i === 0 && nn && nn.m.id === m.id && nn.why;
           var why = blk ? '<span class="tl-why"><b class="tl-blk">지금 못 함</b> ' + esc(whyLines(nn, s, pm).join(' · ')) + '</span>' : '';
-          // 12/16 디자인 검토: 조 표시는 왼쪽 얼굴 하나(없으면 점), 글줄엔 몇 번째만
+          // 12/16 디자인 검토: 조 표시는 왼쪽 얼굴 하나(없으면 점). 12/18 몇 번째도 뺌
           return '<div class="tl-row' + (i === 0 ? ' nx' : '') + (blk ? ' blocked' : '') + '" style="' + gVar(s, m.group) + '">' + (gFace(ctx, s, m.group) || dot(s, m.group)) +
-            '<span class="tl-no num">' + (i === 0 ? '다음' : (i + 1) + '') + '</span><span class="tl-t"><small class="muted">' + stageLabel(m) + '</small> ' + vs(ctx, s, m) + why + '</span>' +
+            '<span class="tl-no num">' + (i === 0 ? '다음' : (i + 1) + '') + '</span><span class="tl-t">' + vs(ctx, s, m) + why + '</span>' +   // 12/18 김형준 "몇 번째 필요없고 이름만, 글자 크게"
             '<button class="tl-mvbtn" data-act="t-l-mvopen" data-m="' + esc(m.id) + '" aria-expanded="' + (A.mv === m.id) + '">옮기기</button></div>' +
             (A.mv === m.id ? mvBar(ctx, t, m, no, i, q.length) : '');
         }).join('') : '<p class="small muted">이 코트에 남은 경기가 없어요.' + (s.groups.some(function (g) { return TT().gCourts(g).indexOf(+no) >= 0 && TT().PO_FORMATS[g.format]; }) ? ' 리그가 끝났으면 관리에서 플레이오프를 추가해 주세요.' : '') + '</p>') + '</section>';

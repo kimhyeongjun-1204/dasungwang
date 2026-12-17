@@ -987,4 +987,10 @@ test('12/17 경기 진행: 남은 경기 "옮기기" → 위·아래 / 다른 �
   assert.ok(/먼저 바꿨/.test(c.toasts.join(' ')), c.toasts.join(' / '));
 });
 
+test('12/18 경기 진행 코트 순서: 작은 "N번째" 없이 이름만', async () => {
+  const c = open({ ui: { op: true, me: 'p99' }, token: 'op' });
+  const html = TL.views.progress(c, TA.st), q = (html.match(/<section class="tl-sec tl-q">[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(q && !/<small class="muted">\d+번째<\/small>/.test(q), q.slice(0, 400));
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });
