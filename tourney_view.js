@@ -268,7 +268,9 @@ var TView = (function () {
     xs.forEach(function (x, i) {
       xs.slice(i + 1).forEach(function (y) {
         var cy = TT().cycleMin(t.setup, live || {}, x.m.target).min;
-        if (x.kind === 'playing' || y.kind === 'playing' || Math.abs(x.at - y.at) < cy * 60000) { bad[x.m.id] = 1; bad[y.m.id] = 1; }
+        // 12/17 고침: 같은 팀이면 지금 경기 → 다음 경기는 순서대로라 겹침이 아님(예전엔 경기 중이면 무조건 겹침으로 봄)
+        if (x.tid === y.tid && (x.kind === 'playing' || y.kind === 'playing')) return;
+        if (Math.abs(x.at - y.at) < cy * 60000) { bad[x.m.id] = 1; bad[y.m.id] = 1; }
       });
     });
     return bad;
