@@ -311,12 +311,29 @@ var TApp = (function () {
   }
 
   // ---- app.js가 넘겨주는 이벤트 ----
+  var ARR_ERR = { unauthorized: '다시 로그인해 주세요.', not_entrant: '이번 대회 참가자만 알릴 수 있어요.', past: '지난 대회예요.', not_open: '아직 공개 전 대회예요.',
+    admin_locked: "돼장이 '못 옴'으로 표시했어요. 돼장에게 말해 주세요.", bad_time: '17:30~23:00 사이로 골라 주세요.' };
   function onAct(name, el, ev) {
     if (name === 't-go') { go(el.getAttribute('data-v')); return true; }
     if (name === 't-reload') { load(); return true; }
     if (name === 't-pred') { tabTo('ddb'); go('pred'); return true; }
     if (name === 't-review') { tabTo('ddb'); go('review'); return true; }
     if (name === 't-open') { tabTo('ddb'); go('home'); return true; }   // 12/17 앱 홈 뚱뚱배 바로 가기   // 12/17 앱 홈 리뷰 상자   // 12/16 앱 홈 예측 상자
+    // 12/17 22:14 김형준 "몇 시 도착 예정인지 개인이 선택": 내 도착 예정 시각 알리기(본인 회원 로그인)
+    if (name === 't-arr-open') { st.arrOpen = !st.arrOpen; ctx.render(); return true; }
+    if (name === 't-arr') {
+      var ta = cur(), mt2 = ctx.member && ctx.member(), v = el.getAttribute('data-v') || null, R2 = ctx.remote();
+      if (!ta || !mt2 || !mt2.ok || !mt2.token || !R2.tArrive) { ctx.toast('로그인하면 알릴 수 있어요.'); return true; }
+      R2.tArrive(mt2.token, ta.id, v).then(function () {
+        st.arrOpen = false;
+        return R2.availability(ta.date).then(function (rows) { st.away = awayMap(rows); });
+      }).then(function () {
+        ctx.toast(v ? v + ' 도착 예정으로 알렸어요.' : '제때 온다고 바꿨어요.'); ctx.render();
+      }, function (e) {
+        ctx.toast(ARR_ERR[e && e.code] || '알리지 못했어요. 다시 해 주세요.');
+      });
+      return true;
+    }
     if (name === 't-pick') { st.tid = el.getAttribute('data-v'); st.live = {}; st.res = {}; st.away = {}; load(); return true; }
     // 돼장 관리 화면 버튼: 공개된 대회가 없어 하단 탭에 뚱뚱배가 없을 때도 들어가는 길
     if (name === 't-admin') { tabTo('ddb'); go('admin'); return true; }

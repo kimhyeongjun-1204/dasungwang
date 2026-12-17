@@ -389,3 +389,14 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 .tv-mq.tv-mq-clash { border-color: #F08A3C; }
 .tv-mycard-top .tv-mq-warn { font-size: 13px; }
 .tv-mq-legend { margin: 10px 0 0; line-height: 1.45; word-break: keep-all; }
+
+/* ===== 12/17 도착 예정 시각(본인) ===== */
+.tv-arr { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line-2); display: grid; gap: 8px; }
+.tv-arr p { margin: 0; }
+.tv-arr-ask { width: 100%; min-height: 44px; }
+.tv-arr-now { font-size: 15px; font-weight: 700; }
+.tv-arr-now b { font-size: 18px; color: var(--ye-wine, #8B2335); }
+.tv-arr .row { display: flex; gap: 8px; }
+.tv-arr .row .btn { flex: 1; min-height: 44px; }
+.tv-arr-pick .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+.tv-arr-pick .chips .btn { min-height: 44px; font-weight: 800; }

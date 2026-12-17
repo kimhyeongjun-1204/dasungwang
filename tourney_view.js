@@ -306,6 +306,17 @@ var TView = (function () {
           '<span class="tv-mq-b"><b>' + mqHead(x).replace('에서 경기 중', '').replace('곧 내 차례', '곧 시작') + sc + '</b><small>' + tnH(s, x.m.a, pm) + ' vs ' + tnH(s, x.m.b, pm) + ' · ' + ctx.esc(noLabel(x.m)) + '</small></span></li>';
       }).join('') + '</ol></section>';
   }
+  // 12/17 22:14 김형준 "늦음 몇 시 도착 예정인지 개인이 선택": 본인이 도착 예정 시각 알리기
+  function arrBox(ctx, st, t) {
+    var me = TApp.me(), a = (st.away || {})[me];
+    if (a && a.status === 'out') return '<div class="tv-arr"><p>돼장이 \'못 옴\'으로 표시했어요</p></div>';
+    var head = a && a.status === 'late' && a.until
+      ? '<p class="tv-arr-now">🕖 <b class="num">' + hhmm(a.until) + '</b> 도착 예정으로 알렸어요</p><div class="row"><button class="btn sm" data-act="t-arr-open">바꾸기</button><button class="btn sm" data-act="t-arr" data-v="">제때 와요</button></div>'
+      : '<button class="btn tv-arr-ask" data-act="t-arr-open">늦게 오나요? 도착 예정 시각 알리기</button>';
+    var slots = st.arrOpen ? '<div class="tv-arr-pick"><p class="small muted">몇 시쯤 도착해요? 그 시각까지 도우미 화면에 \'지금 못 함\'으로 떠요</p><div class="chips">' +
+      (TT().arriveSlots(t.date, Date.now()).map(function (v) { return '<button class="btn sm" data-act="t-arr" data-v="' + v + '">' + v + '</button>'; }).join('') || '<p class="small muted">고를 수 있는 시각이 지났어요. 도우미에게 말해 주세요.</p>') + '</div></div>' : '';
+    return '<div class="tv-arr">' + head + slots + '</div>';
+  }
   // 앱 내 정보 탭 카드: 다음 경기 크게 + 남은 경기
   function viewMyCard(ctx, st) {
     var t = TApp.cur();
@@ -321,7 +332,7 @@ var TView = (function () {
       '<div class="tv-mycard-top">' + top + '</div>' +
       (Object.keys(cl).length ? '<p class="tv-mq-warn tv-mq-legend">⚠ 주황 테두리는 내 다른 경기와 예상 시각이 붙어 있는 경기예요. 한쪽이 끝나야 시작해서 조금 늦어질 수 있어요.</p>' : '') +
       (xs.length ? mqRows(ctx, s, xs, tid, cl) : '') +
-      '<button class="btn tv-mycard-go" data-act="t-open">뚱뚱배 화면 열기 ›</button></section>';
+      arrBox(ctx, st, t) + '<button class="btn tv-mycard-go" data-act="t-open">뚱뚱배 화면 열기 ›</button></section>';
   }
 
   // ===== 12/16 우승 예측 카드: 조마다 우승 팀 하나(돼장 "그 조 우승 침"). (16:20부터 마감은 대회 날 17:30) 원래 첫 경기 시작에 마감 =====

@@ -417,7 +417,7 @@ const RPC = {
 
 // ---- 뚱뚱배 대회 (tools/mock_tourney.js). MOCK_TOURNEY=1 가짜 대회 공개, MOCK_TOURNEY=live 진행 중 경기까지 ----
 const TQ = require('./mock_tourney.js').create({
-  players: () => db.state.players || [], now, send, fail, memberOf,
+  players: () => db.state.players || [], now, send, fail, memberOf, avail: () => P.availability,
   roleOf: t => db.sessions.has(t) ? 'admin' : db.ops.has(t) ? 'operator' : null,
   staffPid: t => { for (const [k, v] of ROLE_TOK) if (v === t) return k.split(':')[0]; return null; },
 });
