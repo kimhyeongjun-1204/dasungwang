@@ -941,4 +941,13 @@ test('12/17 예측 상자: 낸 사람은 조마다 작은 상자(조 얼굴 · �
   assert.ok(/<div class="tv-pr"[^>]*>[\s\S]*?코트 경기 중<\/span><\/div>/.test(closed), '마감 뒤 예측 화면 줄에도 경기 중 코트');
 });
 
+test('12/17 겹침 표시 고침: 한 팀이 지금 경기 중이면 그 팀 다음 경기는 겹침 아님(순서대로 함), 두 팀이면 다른 팀 경기가 곧이면 겹침', () => {
+  const c = fakeCtx({ today: '2026-12-18', ui: { me: 'p01' } }); TA.init(c);
+  TA.st.list = [TOUR(mkSetup())]; TA.st.tid = 't1'; TA.st.live = { '1-1': P(1, 3, 2) }; TA.st.live['1-1'].started_at = Date.now(); TA.st.view = 'home';
+  assert.ok(!/tv-mq-clash|겹칠 수/.test(TA.myCard()), '한 팀: 겹침 없음');
+  const two = mkSetup(); two.entrants.find(e => e.player_id === 'p15').player_id = 'p01';   // p01 = 1t1 + 3t1
+  TA.st.list = [TOUR(two)];
+  assert.ok(/tv-mq-clash/.test(TA.myCard()), '두 팀: 1t1 경기 중 + 3t1 첫 경기 곧 → 겹침');
+});
+
 chain.then(() => console.log(`\n${passed} passed`));
