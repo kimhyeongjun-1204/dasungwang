@@ -456,4 +456,20 @@ test('12/16 t-pred·t-admin: 앱이 준 tabTo로 탭을 바꿈(뒤로 가기 기
   assert.ok(/tabTo: function \(v\) \{ if \(v !== 'home' && ui\.tab === 'home'\) navPush\('tab'\); ui\.tab = v; LS\.set\(KEY\.tab, v\); \}/.test(src), 'app.js ctx.tabTo = 탭 버튼과 같은 기록');
 });
 
+test('12/17 t-review(앱 홈 리뷰 상자): 뚱뚱배 탭으로 바꾸고 리뷰 화면', async () => {
+  const T = need(); reset(T);
+  const c = fakeCtx({ list: [TOUR('a', '2026-12-18')], ui: { tab: 'home' } }); const got = []; c.tabTo = v => { got.push(v); c.ui.tab = v; };
+  T.init(c); await T.load(); global.window.scrollTo = () => { };
+  T.onAct('t-review', { getAttribute: () => null }, {});
+  assert.deepStrictEqual(got, ['ddb']); assert.strictEqual(T.st.view, 'review');
+});
+
+test('12/17 t-open(앱 홈 뚱뚱배 바로 가기): 뚱뚱배 탭 홈으로', async () => {
+  const T = need(); reset(T);
+  const c = fakeCtx({ list: [TOUR('a', '2026-12-18')], ui: { tab: 'home' } }); const got = []; c.tabTo = v => { got.push(v); c.ui.tab = v; };
+  T.init(c); await T.load(); global.window.scrollTo = () => { }; T.st.view = 'pred';
+  T.onAct('t-open', { getAttribute: () => null }, {});
+  assert.deepStrictEqual(got, ['ddb']); assert.strictEqual(T.st.view, 'home');
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed`); process.exit(); });

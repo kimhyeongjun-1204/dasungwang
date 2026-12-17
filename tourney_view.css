@@ -305,3 +305,56 @@ u.tv-meu { background: color-mix(in srgb, #E8B53A 22%, transparent); border-radi
 .tv-next.now::after { background-image: var(--ye-cheer); }
 .tv-guest { position: relative; padding-right: 84px; min-height: 84px; }
 .tv-guest::after { content: ""; position: absolute; right: 10px; bottom: 0; width: 66px; height: 76px; background: var(--ye-smile) center bottom / contain no-repeat; pointer-events: none; }
+
+/* ================= 12/17 대회 리뷰 (경기 다 끝나면) — 머리만 금빛 밤, 나머지는 다승왕 흰 카드 ================= */
+.tv-hrev::before { background-image: var(--ye-trophy); }
+.tv-rvban { position: relative; overflow: hidden; display: grid; gap: 4px; justify-items: start; width: 100%; padding: 30px 104px 16px var(--sp-4); border: 0; text-align: left; cursor: pointer; font: inherit;
+  background: var(--ye-sky); color: var(--ye-cream); box-shadow: 0 6px 18px rgb(43 26 30 / .28); }
+.tv-rvban::after { content: ""; position: absolute; right: 10px; bottom: 0; width: 84px; height: 96px; background: var(--ye-trophy) center bottom / contain no-repeat; pointer-events: none; }
+.tv-rvban-t { font-family: var(--font-tq); font-size: 22px; color: var(--ye-cream); text-shadow: 0 0 12px rgb(255 214 130 / .55); }
+.tv-rvban-l { font-size: 14px; color: rgb(255 240 201 / .9); }
+.tv-rvban-l b { color: var(--ye-gold); }
+.tv-rv { display: grid; gap: var(--sp-3, 12px); }
+.tv-rv-hero { position: relative; overflow: clip; display: grid; justify-items: center; gap: 6px; padding: 34px 100px 18px; text-align: center; background: var(--ye-sky); color: var(--ye-cream); border: 0; }
+.tv-rv-hero::after { content: ""; position: absolute; right: 8px; bottom: 0; width: 84px; height: 100px; background: var(--ye-trophy) center bottom / contain no-repeat; filter: drop-shadow(0 3px 6px rgb(0 0 0 / .35)); pointer-events: none; }
+.tv-rv-hero h2 { margin: 0; font-family: var(--font-tq); font-weight: 400; font-size: 28px; color: var(--ye-cream); text-shadow: 0 0 12px rgb(255 214 130 / .55); }
+.tv-rv-sub { margin: 0; font-size: 13px; color: rgb(255 240 201 / .8); }
+.tv-rv-big { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 13px; color: rgb(255 240 201 / .85); }
+.tv-rv-big b { font-size: 22px; font-weight: 900; color: var(--ye-cream); margin-right: 2px; }
+.tv-rv-me { border-top: 4px solid var(--g, var(--tq-gold)); }
+.tv-rv-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; }
+.tv-rv-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line, #E6DDE2); font-size: 14px; }
+.tv-rv-list li > span { color: var(--text-2); flex: none; }
+.tv-rv-list li > b { text-align: right; word-break: keep-all; }
+.tv-rv-pods { display: grid; gap: var(--sp-3, 12px); }
+.tv-rv-pod { padding: 12px var(--sp-4); background: var(--surface, #fff); border: 1px solid var(--line, #E6DDE2); border-top: 4px solid var(--g, var(--line)); border-radius: var(--r-card, 16px); }
+.tv-rv-ph { display: flex; align-items: center; gap: 8px; font-size: 16px; color: var(--g); }
+.tv-rv-ph .face { width: 28px; height: 28px; }
+.tv-rv-pod ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.tv-rv-pod li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 40px; }
+.tv-rv-pod li .tv-tn { font-weight: 800; word-break: keep-all; }
+.tv-rv-pod li small { color: var(--text-2); font-size: 12px; white-space: nowrap; }
+.tv-rv-pod li.me .tv-tn { color: var(--g); }
+.tv-rv-awards ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tv-rv-aw { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; padding: 10px; border-radius: 12px; background: var(--surface-2, #F8FAFD); }
+.tv-rv-aw > i { font-style: normal; font-size: 22px; line-height: 1; }
+.tv-rv-aw div { display: grid; gap: 2px; min-width: 0; }
+.tv-rv-aw b { font-size: 14px; }
+.tv-rv-who { font-size: 13px; font-weight: 700; word-break: keep-all; }
+.tv-rv-aw small { font-size: 12px; color: var(--text-2); }
+.tv-rv-copy { min-height: 48px; }
+@media (max-width: 359px) { .tv-rv-awards ul { grid-template-columns: 1fr; } }
+.tv-rv-sc { display: block; font-size: 16px; }
+.tv-rv-vs { display: block; font-weight: 600; }
+.tv-rv-vs .tv-tn { white-space: nowrap; }
+.tv-rv-aw small { word-break: keep-all; }
+
+/* 12/17 15:00 앱 홈 '뚱뚱배 바로 가기' 상자: 에셋 배너(무대) 위에 대회 이름 — 예측·리뷰 상자 위 */
+.ev-card.tv-hgo { position: relative; overflow: hidden; display: grid; justify-items: center; gap: 2px; min-height: 132px; padding: 18px var(--sp-4) 12px; border: 0; text-align: center;
+  background: linear-gradient(rgb(34 18 11 / .15), rgb(34 18 11 / .55)), var(--ye-banner) center / cover, #3B2113; box-shadow: 0 6px 18px rgb(43 26 30 / .28); color: var(--ye-cream); }
+.tv-hgo-t { font-family: var(--font-tq); font-size: 24px; line-height: 1.2; color: var(--ye-cream); text-shadow: 0 0 14px rgb(255 205 110 / .7), 0 2px 0 rgb(90 50 20 / .8); word-break: keep-all; }
+.tv-hgo-l { font-size: 13px; color: rgb(255 240 201 / .92); text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
+.tv-hgo-l b { color: var(--ye-cream); }
+.tv-hgo-a { margin-top: 6px; padding: 6px 14px; border-radius: 999px; background: rgb(255 255 255 / .92); color: var(--navy, #20264F); font-size: 13px; font-weight: 700; }
+.tv-hgo-a b { color: var(--ye-wine); }
+.ev-card.tv-hgo + .ev-card.tv-hpred { margin-top: 10px; }
