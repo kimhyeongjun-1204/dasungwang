@@ -247,13 +247,16 @@ var TLive = (function () {
           '<div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b>' + (gFace(ctx, s, rm.group) || dot(s, rm.group)) + '<span class="tl-stage">' + stageLabel(rm) + '</span><span class="tl-ready">준비 중</span></div>' +
           '<div class="tl-tms big"><span class="tl-t">' + vs(ctx, s, rm) + '</span></div>' +   // 12/18 10:42 준비 중이면 두 팀 이름 크게
           '<p class="tl-cref small muted">' + (refHint(ctx, s, st.live, rm, c.no) || '심판 아직 없음') + '</p>' +
+          '<div class="tl-links"><button class="tl-lnk" data-act="t-l-paper" data-m="' + esc(rm.id) + '" data-c="' + c.no + '">수기 결과 넣기</button></div>' +   // 12/18 14:10 수기 점수판
           nextBox(ctx, s, { live: live2, away: st.away }, { no: c.no, next: after }, false) + '</div>';   // 심판 추천도 준비 중 경기를 뛰는 셈 치고
       }
       // 12/18 늦은 사람 때문에 다음 경기를 못 하면: 같은 코트 순서에서 지금 할 수 있는 첫 경기를 한 번에 맨 위로(⤒ 먼저 하기)
       var skip = !c.m && c.next && c.next.why ? TT().sameCourtNext(s, st.live, st.away, c.no, { courts: t.courts || [1, 2, 3], now: now, startMs: startOf(t) }) : null;
       var skipBox = skip ? '<div class="tl-skip"><p class="small muted">이 코트에서 먼저 할 수 있는 경기</p><div class="tl-skip-r">' + (gFace(ctx, s, skip.m.group) || dot(s, skip.m.group)) +
         '<span class="tl-skip-t">' + stageLabel(skip.m) + '<br>' + vs(ctx, s, skip.m) + '</span><button class="btn sm tl-gold" data-act="t-l-mv" data-m="' + esc(skip.m.id) + '" data-c="' + c.no + '" data-d="top">⤒ 먼저 하기</button></div></div>' : '';
-      if (!c.m) return '<div class="tl-court free"><div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b>' + (c.next ? '' : '<span class="small muted">비어 있음</span>') + '</div>' + nextBox(ctx, s, st, c, true) + skipBox +
+      // 12/18 14:10 김형준 "태블릿·인터넷 안 되면 수기 점수판 → 도우미가 결과 입력": 빈 코트 다음 경기에 '수기 결과 넣기'
+      var resLnk = c.next ? '<div class="tl-links"><button class="tl-lnk" data-act="t-l-paper" data-m="' + esc(c.next.m.id) + '" data-c="' + c.no + '">수기 결과 넣기</button></div>' : '';
+      if (!c.m) return '<div class="tl-court free"><div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b>' + (c.next ? '' : '<span class="small muted">비어 있음</span>') + '</div>' + nextBox(ctx, s, st, c, true) + resLnk + skipBox +
         (!c.next || (c.next.why && !skip) ? pullBox(ctx, s, st, c.no, 't-l-start') : '') + '</div>';
       var m = c.m, L = c.L, ask = A.ask && A.ask.m === m.id ? A.ask.kind : null;
       var win = L.score_a > L.score_b ? m.a : m.b;
@@ -266,6 +269,7 @@ var TLive = (function () {
           : ask === 'fin' && c.canFinish ? '<div class="tl-confirm" role="alert"><span><b>' + esc(teamName(s, pm, win)) + '</b> 승리 <b class="num">' + L.score_a + ':' + L.score_b + '</b>로 끝낼까요?</span><span class="row"><button class="btn sm" data-act="t-l-ask-no">취소</button><button class="btn sm tl-gold" data-act="t-l-fin" data-m="' + esc(m.id) + '">끝내기</button></span></div>'
           : '<div class="tl-links"><button class="tl-lnk" data-act="t-l-ref" data-m="' + esc(m.id) + '">점수판 열기</button>' +
             (c.canFinish ? '<button class="tl-lnk" data-act="t-l-fin-ask" data-m="' + esc(m.id) + '">끝내기</button>' : '') +
+            '<button class="tl-lnk" data-act="t-l-paper" data-m="' + esc(m.id) + '" data-c="' + c.no + '">결과 넣기</button>' +
             '<button class="tl-lnk muted" data-act="t-l-cancel-ask" data-m="' + esc(m.id) + '">코트에서 빼기</button></div>') +
         nextBox(ctx, s, st, c, false) + '</div>';
     }).join('') + '</section>';
@@ -475,8 +479,9 @@ var TLive = (function () {
     if (!TApp.isStaff()) return staffOnly();
     var t = cur(), s = t.setup, pm = ctx.pm(), esc = ctx.esc;
     var m = A.editMatch && findM(s, A.editMatch), L = m && st.live[m.id];
-    var head = '<div class="tl-sh"><h2>점수 고치기</h2><button class="btn sm" data-act="t-go" data-v="progress">‹ 경기 진행</button></div>';
-    if (!m || !L || L.status !== 'done') {
+    var isNew = !!(A.editNew && m && (!L || L.status !== 'done'));   // 12/18 수기 결과 넣기(아직 안 끝난 경기)
+    var head = '<div class="tl-sh"><h2>' + (isNew ? '결과 넣기' : '점수 고치기') + '</h2><button class="btn sm" data-act="t-go" data-v="progress">‹ 경기 진행</button></div>';
+    if (!isNew && (!m || !L || L.status !== 'done')) {
       A.editMatch = null;
       var ms = s.matches || [];
       var playing = ms.filter(function (x) { return st.live[x.id] && st.live[x.id].status === 'playing'; });
@@ -505,6 +510,7 @@ var TLive = (function () {
     };
     return '<section class="card tl-edit" style="' + gVar(s, m.group) + '">' + head +
       '<div class="tl-eh">' + (gFace(ctx, s, m.group) || dot(s, m.group)) + '<b>' + esc(gLabel(s, m.group)) + ' ' + stageLabel(m) + '</b><span class="small muted">' + tg + '점 · 듀스 없음' + (m.start_a || m.start_b ? ' · ' + (m.start_a || 0) + ':' + (m.start_b || 0) + ' 시작' : '') + '</span></div>' +
+      (isNew ? '<p class="small muted">수기 점수판 결과를 넣으면 바로 끝난 경기가 돼요' + (A.editCourt ? ' (' + A.editCourt + '코트)' : '') + '.</p>' : '') +
       '<p class="small muted">이긴 팀을 누르면 ' + tg + '점이 채워져요. 진 팀 점수만 맞춰 주세요.</p>' +
       '<div class="tl-sides">' + side('a') + side('b') + '</div>' +
       '<p id="tl-ed-msg" class="tl-ed-msg ' + (err ? 'bad' : 'ok') + '" role="status">' + esc(edMsg(m)) + '</p>' +
@@ -512,10 +518,16 @@ var TLive = (function () {
   });
   TApp.act('t-l-edit', function (el, ev, ctx, st) {
     var id = el.getAttribute('data-m'), L = st.live[id];
-    A.editMatch = id; A.ea = L ? L.score_a : 0; A.eb = L ? L.score_b : 0;
+    A.editMatch = id; A.editNew = false; A.editCourt = null; A.ea = L ? L.score_a : 0; A.eb = L ? L.score_b : 0;
     if (st.view !== 'score') TApp.go('score'); else ctx.render();
   });
-  TApp.act('t-l-ed-cancel', function (el, ev, ctx) { A.editMatch = null; ctx.render(); });
+  TApp.act('t-l-paper', function (el, ev, ctx, st) {
+    var id = el.getAttribute('data-m'), L = st.live[id], t = cur(), m = t && findM(t.setup, id); if (!m || !TApp.isStaff()) return;
+    A.editMatch = id; A.editNew = true; A.editCourt = +el.getAttribute('data-c') || null;
+    A.ea = L && L.status === 'playing' ? L.score_a : (m.start_a || 0); A.eb = L && L.status === 'playing' ? L.score_b : (m.start_b || 0);
+    if (st.view !== 'score') TApp.go('score'); else ctx.render();
+  });
+  TApp.act('t-l-ed-cancel', function (el, ev, ctx) { A.editMatch = null; A.editNew = false; ctx.render(); });
   TApp.act('t-l-ed-step', function (el, ev, ctx) {
     var k = el.getAttribute('data-side') === 'b' ? 'eb' : 'ea', d = +el.getAttribute('data-d');
     A[k] = Math.max(0, Math.min(99, (A[k] || 0) + d)); ctx.render();
@@ -531,6 +543,17 @@ var TLive = (function () {
     var t = cur(), m = t && findM(t.setup, A.editMatch); if (!m) return;
     var e = edErr(m);
     if (e) { ctx.toast(scoreErrText(e, m, A.ea, A.eb)); return; }
+    var L = TApp.st.live[m.id];
+    if (A.editNew && (!L || L.status !== 'done')) {
+      ctx.remote().tStaffResult(ctx.token(), t.id, m.id, A.ea, A.eb, A.editCourt).then(function () {
+        A.editMatch = null; A.editNew = false; ctx.toast('결과를 넣었어요.'); TApp.go('progress'); return TApp.load();
+      }, function (e) {
+        if (e && e.code === 'unauthorized') ctx.adminExpired();
+        ctx.toast(e && e.code === 'already_done' ? '이미 끝난 경기예요. 완료 목록에서 점수 고치기로 바꿔 주세요.' : e && e.code === 'bad_score' ? scoreErrText('bad_score', m, A.ea, A.eb) : '저장하지 못했어요. 인터넷 연결을 확인해 주세요.');
+        TApp.load(); ctx.render();
+      });
+      return;
+    }
     TApp.action('edit', m.id, { a: A.ea, b: A.eb }).then(function () { A.editMatch = null; ctx.toast('점수를 고쳤어요.'); ctx.render(); }, noop);
   });
   // 입력칸: 상태에만 담고, 다시 그리지 않고 안내 문구·저장 버튼만 바꿈
