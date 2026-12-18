@@ -81,7 +81,7 @@ function fakeCtx(o) {
 function draw(view, o) {
   o = o || {};
   const c = fakeCtx(o); TA.init(c); if (o.noMember) c.member = () => ({ ok: false, token: null });
-  TA.st.list = [TOUR(o.setup || mkSetup(), o.date)]; TA.st.tid = 't1'; TA.st.live = o.live || {}; TA.st.away = {}; TA.st.err = ''; TA.st.ref = null;
+  TA.st.list = [TOUR(o.setup || mkSetup(), o.date)]; TA.st.tid = 't1'; TA.st.live = o.live || {}; TA.st.away = o.away || {}; TA.st.err = ''; TA.st.ref = null;
   TA.st.view = view; TA.st.loading = false; TA.st.at = Date.parse('2026-12-18T09:21:00Z');
   TA.st.pred = o.pred === undefined ? null : o.pred; TA.st.predMine = o.predMine || null; TA.st.busy = {};
   if (V._state) { V._state.pk = o.pk || null; V._state.pedit = !!o.pedit; }
@@ -298,7 +298,7 @@ test('home(참가자): 내 팀 → 실시간(코트) → 내 경기 (12/2 김형
   assert.ok(html.includes('내 경기'));
   assert.ok(!html.includes('지금 코트') && /<h2>실시간<\/h2>/.test(html), '실시간');
   // 12/17 22:34: 남은 내 경기는 '내 뚱뚱배 경기' 카드(내 정보 탭에서 옮김), 끝난 경기는 '끝난 내 경기'
-  assert.ok(html.indexOf('<h2>실시간</h2>') < html.indexOf('<h2>내 뚱뚱배 경기</h2>') && /<h2>끝난 내 경기<\/h2>/.test(html), '실시간이 내 경기보다 먼저');
+  assert.ok(html.indexOf('<h2>실시간</h2>') < html.indexOf('<h2>남은 내 경기</h2>') && /<h2>끝난 내 경기<\/h2>/.test(html), '실시간이 내 경기보다 먼저');
   assert.ok(html.indexOf('내 팀') < html.indexOf('<h2>실시간</h2>'), '내 팀 칸은 맨 위 그대로');
   assert.ok(!html.includes('data-act="t-ref"') && !html.includes('심판 하기'), '심판 하기 없음');
   assert.ok(/class="num tv-pa">14<\/b>[\s\S]*?class="num tv-pb">11<\/b>/.test(html), '진행 중 점수(코트 카드)');
@@ -402,7 +402,7 @@ test('homeCard: 12/16 김형준 "뚱뚱배 링크를 빼라" — 앱 홈에 뚱�
   assert.ok(/^<button class="ev-card tv-hgo" data-act="t-open">/.test(html) && !/t-pred/.test(html), '바로 가기만: ' + html.slice(0, 120));
   ({ html } = draw('homeCard', { today: '2026-12-18', live: LIVE_MID, ui: { me: 'p01' }, pred: PB }));
   assert.ok(!/tv-hc\b|D-DAY/.test(html), '예전 대회 카드(D-day·내 팀)는 없음: ' + html.slice(0, 200));
-  assert.ok(/^<button class="ev-card tv-hgo" data-act="t-open">[\s\S]*?<\/button><button class="ev-card tv-hpred" data-act="t-pred">/.test(html), '바로 가기 → 예측 상자');
+  assert.ok(/^<button class="ev-card tv-hgo" data-act="t-open">[\s\S]*?<\/button>(<div class="(card )?tv-late[\s\S]*?<\/div>)?<button class="ev-card tv-hpred" data-act="t-pred">/.test(html), '바로 가기 → 예측 상자');
   assert.ok(/<span class="tv-hgo-t">아듀 2026 뚱뚱배<\/span>/.test(html) && /지금 <b class="num">2<\/b>경기 진행 중/.test(html), '대회 이름 + 진행 중 경기 수');
   // 12/16 김형준 "다승왕전 디자인 왜 저래 됐니": 예측 상자가 다승왕전 카드와 같은 빨강·파랑이라 쌍둥이처럼 보임 → 뚱뚱배 포스터(밤 보라·금빛 전구)
   assert.ok(/<span class="ye-flags" aria-hidden="true"><\/span><span class="ye-sparks" aria-hidden="true">(<i><\/i>){6}<\/span>/.test(html), '12/16 연말: 깃발·반짝이');
@@ -475,13 +475,16 @@ test('화면: 계단식 대진은 플레이오프 칸 목록, 스페셜 대진�
 test('home 12/8: 내 팀 칸에 다음 경기 — 몇 코트 · 몇 경기 뒤 · 약 몇 분 뒤(평균 기준 예상), 뛰는 중이면 지금 N코트', () => {
   let { html } = draw('home', { live: LIVE_MID, ui: { me: 'p03' } });   // 1t2: 1코트 순서 1-1 끝 · 1-2 진행 · 1-3 대기 · 1-4 내 경기
   const box = ((html.match(/<div class="tv-next[\s\S]*?<\/div><\/div>/) || [''])[0]).replace(/<[^>]+>/g, '');
-  assert.ok(/1코트/.test(box) && /2경기 뒤/.test(box) && /약 30분/.test(box), box);
+  assert.ok(/1코트/.test(box) && /2경기 뒤/.test(box) && !/약|분|쯤/.test(box), '12/18 외부 검토 "예상 시각은 전부 빼고 N경기 뒤만": ' + box);
   assert.ok(!/평균/.test(box), '12/18 김형준 "한 경기 15분 예상도 지우고" → 평균 문구 없음');
   html = draw('home', { live: LIVE_MID, ui: { me: 'p05' } }).html;   // 1t3는 1-2(1코트) 뛰는 중
   assert.ok(/class="tv-next now"/.test(html) && /지금 1코트에서 경기 중/.test(html));
-  html = draw('home', { live: {}, ui: { me: 'p01' } }).html;   // 1t1은 1코트 맨 앞
-  const t = html.replace(/<[^>]+>/g, '');
-  assert.ok(/곧 내 차례/.test(t) && /1코트로/.test(t));
+  html = draw('home', { live: {}, ui: { me: 'p01' } }).html;   // 1t1은 1코트 맨 앞, 대회 시작 전
+  const t = ((html.match(/<div class="tv-next[\s\S]*?<\/div><\/div>/) || [''])[0]).replace(/<[^>]+>/g, '');
+  assert.ok(/1코트 · 1번째 경기/.test(t), '시작 전엔 몇 번째 경기: ' + t);
+  html = draw('home', { live: { '1-1': D(21, 17) }, ui: { me: 'p03' } }).html;   // 1t2: 1-1 끝, 다음 1-2(1t1·1t3) 뒤 → 1코트 1경기 뒤
+  html = draw('home', { live: { '1-1': D(21, 17) }, ui: { me: 'p05' } }).html;   // 1t3: 1-2가 바로 다음
+  assert.ok(/곧 내 차례/.test(html.replace(/<[^>]+>/g, '')) && /1코트로/.test(html.replace(/<[^>]+>/g, '')), '시작 뒤 바로 다음이면 곧 내 차례');
 });
 
 console.log('12/16 우승 예측 카드');
@@ -783,7 +786,7 @@ test('12/17 리뷰: 다 안 끝났는데 view=review면 홈으로, 참가 안 �
 test('12/17 앱 홈 상자: 다 끝나면 예측 상자 대신 "뚱뚱배 리뷰" 상자(트로피 돼지) → 리뷰 화면', () => {
   const f = fullDone();
   const { html } = draw('homeCard', { setup: f.s, live: f.live, today: '2026-12-18', ui: { me: 'p01' }, pred: { closed: true, n: 0, counts: {}, list: [] } });
-  assert.ok(/<\/button><button class="ev-card tv-hpred tv-hrev" data-act="t-review">/.test(html) && /뚱뚱배 리뷰/.test(html), html.slice(0, 160));
+  assert.ok(/<\/button>(<div class="(card )?tv-late[\s\S]*?<\/div>)?<button class="ev-card tv-hpred tv-hrev" data-act="t-review">/.test(html) && /뚱뚱배 리뷰/.test(html), html.slice(0, 160));
   const css = require('fs').readFileSync(require('path').join(__dirname, 'tourney_view.css'), 'utf8');
   assert.ok(/\.tv-hrev::before \{[^}]*var\(--ye-trophy\)/.test(css), '트로피 돼지');
 });
@@ -801,7 +804,7 @@ test('12/17 대진 탭: 내 조면 맨 위 "내 경기"(코트·몇 경기 뒤·
   const { html } = draw('bracket', { live: {}, ui: { me: 'p01' } });
   assert.ok(/<section class="card tv-bmine"/.test(html), '내 경기 칸');
   const mine = (html.match(/<section class="card tv-bmine"[\s\S]*?<\/section>/) || [''])[0];
-  assert.ok(/<b class="num">1<\/b>코트/.test(mine) && /경기 뒤|곧 내 차례/.test(mine) && /쯤/.test(mine), mine.slice(0, 400));
+  assert.ok(/<b class="num">1<\/b>코트/.test(mine) && /번째/.test(mine) && !/쯤|당겨져요/.test(mine), mine.slice(0, 400));
   assert.ok(/<details class="tv-fold tv-mxd"><summary>리그 표 보기/.test(html), '리그 표 접힘');
   assert.ok(/<details class="tv-fold tv-ordd"><summary>전체 경기 순서 <span class="num">\d+<\/span>경기/.test(html), '전체 순서 접힘');
   assert.ok(html.indexOf('tv-bmine') < html.indexOf('tv-mxd'), '내 경기가 위');
@@ -815,7 +818,7 @@ test('12/17 내 정보 탭 "내 뚱뚱배 경기" 카드(TApp.myCard): 다음 �
   assert.ok(/^<section class="card tv-mycard"/.test(html), html.slice(0, 120));
   assert.ok(/다음 경기/.test(html) && /<button class="btn tv-mycard-go" data-act="t-open">/.test(html));
   const rows = html.match(/<li class="tv-mq/g) || []; assert.strictEqual(rows.length, 3, '1t1 남은 경기 3개');
-  assert.ok(/번째/.test(html) && /코트/.test(html) && /쯤/.test(html));
+  assert.ok(/번째/.test(html) && /코트/.test(html) && !/쯤|예상/.test(html), '12/18 시각 없음');
   const c2 = fakeCtx({ today: '2026-12-18', ui: { me: 'p99' } }); TA.init(c2); TA.st.list = [TOUR(mkSetup())]; TA.st.tid = 't1'; TA.st.live = {};
   assert.strictEqual(TA.myCard(), '', '참가자 아니면 없음');
   const app = require('fs').readFileSync(require('path').join(__dirname, 'app.js'), 'utf8');
@@ -880,7 +883,7 @@ test('12/17 20:10 김형준 "대진 탭 더 간단하게"(참가자가 아니어
   assert.ok(!/tv-bmine/.test(html), '참가자 아님 → 내 경기 칸 없음');
   assert.ok(/<section class="card tv-gnext"/.test(html), '이 조 다음 경기');
   const nx = (html.match(/<section class="card tv-gnext"[\s\S]*?<\/section>/) || [''])[0];
-  assert.ok(/지금/.test(nx) && /경기 뒤|곧/.test(nx) && /쯤/.test(nx), nx.slice(0, 300));
+  assert.ok(/지금/.test(nx) && /경기 뒤|다음/.test(nx) && !/쯤/.test(nx), nx.slice(0, 300));
   assert.ok(/<details class="tv-fold tv-mxd"><summary>/.test(html), '리그 표 접힘(open 없음)');
   assert.ok(/<details class="tv-fold tv-ordd"><summary>/.test(html), '전체 순서 접힘(open 없음)');
   assert.ok(html.indexOf('tv-gnext') < html.indexOf('tv-grp'), '다음 경기가 팀 목록보다 위');
@@ -888,11 +891,11 @@ test('12/17 20:10 김형준 "대진 탭 더 간단하게"(참가자가 아니어
   assert.ok(mine.indexOf('tv-bmine') < mine.indexOf('tv-gnext'), '참가자는 내 경기 → 이 조 다음 경기');
   assert.ok(!/곧 내 차례/.test((mine.match(/<section class="card tv-gnext"[\s\S]*?<\/section>/) || [''])[0]) && !/곧 내 차례/.test(nx), '이 조 다음 경기엔 "곧 내 차례" 대신 "곧 시작"');
   const pre = draw('bracket', { live: {}, ui: { me: 'p99' }, g: '1' }).html;
-  assert.ok(/곧 시작/.test(pre) && !/곧 내 차례/.test(pre), '시작 전 첫 경기: "곧 시작"');
+  assert.ok(/<b class="num">1<\/b>번째/.test(pre) && !/곧 내 차례/.test(pre), '시작 전 첫 경기: 1번째(12/18)');
   const four = draw('bracket', { live: {}, ui: { me: 'p09' }, g: '2' }).html;   // 2t1은 2바퀴라 4경기
   const bm = (four.match(/<section class="card tv-bmine"[\s\S]*?<\/section>/) || [''])[0];
   assert.strictEqual((bm.match(/<li class="tv-mq/g) || []).length, 3, '대진 탭 내 경기는 3개까지');
-  assert.ok(/나머지 <?[^<]*1경기는 대회 홈에서/.test(bm), '나머지는 대회 홈에서(12/17 22:34 내 정보 탭 뺌)');
+  assert.ok(/나머지 <?[^<]*1경기는 대회 홈에/.test(bm), '나머지는 대회 홈에서(12/17 22:34 내 정보 탭 뺌)');
 });
 
 // ---- 12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게 하고 도착하면 x표로 제거" ----
@@ -901,20 +904,23 @@ function lateCtx(today, away) {
   TA.st.list = [TOUR(mkSetup())]; TA.st.tid = 't1'; TA.st.live = {}; TA.st.away = away || {}; TA.st.view = 'home';
   return c;
 }
-test('12/17 늦음(본인): 대회 날 내 정보 카드에 "늦어요", 누른 뒤엔 "× 도착했어요", 못 옴이면 못 바꿈, 전날엔 없음', () => {
+test('12/17 늦음(본인): 대회 날 내 정보 카드에 "늦어요", 누른 뒤엔 "× 도착했어요", 전날엔 없음', () => {
+  const realNow = Date.now; Date.now = () => Date.parse('2026-12-18T17:00:00+09:00');
+  try {
   lateCtx('2026-12-18');
   let html = TA.myCard();
   assert.ok(/data-act="t-late" data-v="late">🕖 늦어요</.test(html), html.slice(-500));
   lateCtx('2026-12-18', { p01: { status: 'late', until: null } });
   html = TA.myCard();
   assert.ok(/<b>늦음<\/b>으로 표시했어요/.test(html) && /data-act="t-late" data-v="here">× 도착했어요</.test(html) && !/data-v="late"/.test(html));
-  lateCtx('2026-12-18', { p01: { status: 'out', until: null } });
+  lateCtx('2026-12-18', { p01: { status: 'out', until: null } });   // 12/18 '못 옴'은 없앰 — 예전 값이 있어도 늦음처럼
   html = TA.myCard();
-  assert.ok(/돼장이 '못 옴'으로 표시했어요/.test(html) && !/data-act="t-late"/.test(html));
+  assert.ok(!/못 옴/.test(html) && /data-act="t-late" data-v="here">× 도착했어요</.test(html));
   lateCtx('2026-12-17');
   assert.ok(!/data-act="t-late"/.test(TA.myCard()), '전날엔 없음(서버가 당일만 받음)');
   const home = draw('home', { today: '2026-12-18', live: {}, ui: { me: 'p01' }, setup: (() => { const x = mkSetup(); x.entrants.find(e => e.player_id === 'p15').player_id = 'p01'; return x; })() }).html;
-  assert.strictEqual((home.match(/data-act="t-late"/g) || []).length, 1, '대회 홈 내 팀 카드에도(두 팀이어도 한 번)');
+  assert.strictEqual((home.match(/data-act="t-late"/g) || []).length, 1, '대회 홈에도(두 팀이어도 한 번)');
+  } finally { Date.now = realNow; }
 });
 test('12/17 늦음(본인): 누르면 setAvailability(대회 날, 나, late) → 다시 읽기, ×는 here', async () => {
   const c = lateCtx('2026-12-18'), calls = [];
@@ -964,11 +970,52 @@ test('12/18 08:15 김형준 "2코트 반복 제거, 이 조 다음 경기 옆에
   const one = draw('bracket', { live: {}, ui: { me: 'p99' }, g: '1' }).html;
   const nx = (one.match(/<section class="card tv-gnext"[\s\S]*?<\/section>/) || [''])[0];
   assert.ok(/<h2>이 조 다음 경기 <span class="tv-gn-ct"><b class="num">1<\/b>코트<\/span><\/h2>/.test(nx), nx.slice(0, 300));
-  assert.ok(!/<b class="num">1<\/b>코트 ·/.test(nx) && /곧 시작/.test(nx) && /<b class="num">1<\/b>경기 뒤/.test(nx), '줄엔 코트 없이 곧 시작 · N경기 뒤');
+  assert.ok(!/<b class="num">1<\/b>코트(?!<\/span><\/h2>)/.test(nx.replace(/<h2>[\s\S]*?<\/h2>/, '')) && /<b class="num">1<\/b>번째/.test(nx) && /<b class="num">2<\/b>번째/.test(nx), '줄엔 코트 없이 시작 전엔 몇 번째(12/18)');
+  const mid1 = (draw('bracket', { live: { '1-1': D(21, 17) }, ui: { me: 'p99' }, g: '1' }).html.match(/<section class="card tv-gnext"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(/<b>다음<\/b>/.test(mid1) && /<b class="num">1<\/b>경기 뒤/.test(mid1), '시작 뒤엔 다음 · N경기 뒤 ' + mid1.slice(0, 300));
   const s2 = mkSetup(); s2.groups.find(g => g.id === '2').courts = [2, 3]; s2.matches.filter(m => m.group === '2').forEach((m, i) => { m.court = i % 2 ? 3 : 2; });
   const two = draw('bracket', { live: {}, ui: { me: 'p99' }, g: '2', setup: s2 }).html;
   const nx2 = (two.match(/<section class="card tv-gnext"[\s\S]*?<\/section>/) || [''])[0];
-  assert.ok(!/tv-gn-ct/.test(nx2) && /<b class="num">[23]<\/b>코트 ·/.test(nx2), '두 코트 조는 줄마다 코트: ' + nx2.slice(0, 400));
+  assert.ok(!/tv-gn-ct/.test(nx2) && /<span class="tv-mq-b"><b><b class="num">[23]<\/b>코트<\/b>/.test(nx2), '두 코트 조는 줄마다 코트: ' + nx2.slice(0, 400));
+});
+
+// ---- 12/18 09:38 김형준 "늦음은 17:40 전에는 이용자도 쉽게" + 외부 검토(예상 시각 전부 빼기, 홈은 내 다음 경기 → 내 팀 → 예측, 다음 경기 중복 빼기) ----
+test('12/18 늦어요: 17:40 전엔 대회 홈 맨 위·앱 홈 상자 밑에 "늦어요", 17:40 뒤엔 안 보임(늦음으로 표시된 사람의 × 도착했어요는 계속)', () => {
+  const realNow = Date.now;
+  try {
+    Date.now = () => Date.parse('2026-12-18T17:30:00+09:00');
+    let home = draw('home', { today: '2026-12-18', live: {}, ui: { me: 'p01' } }).html;
+    assert.ok(/data-act="t-late" data-v="late"/.test(home) && home.indexOf('data-v="late"') < home.indexOf('class="card tv-me"'), '17:40 전: 대회 홈 맨 위');
+    let app = draw('homeCard', { today: '2026-12-18', live: {}, ui: { me: 'p01' } }).html;
+    assert.ok(/data-act="t-late" data-v="late"/.test(app) && app.indexOf('data-v="late"') > app.indexOf('tv-hgo'), '17:40 전: 앱 홈 상자 밑');
+    assert.ok(!/data-act="t-late"/.test(draw('homeCard', { today: '2026-12-18', live: {}, ui: { me: 'p99' } }).html), '참가자 아니면 없음');
+    Date.now = () => Date.parse('2026-12-18T17:45:00+09:00');
+    home = draw('home', { today: '2026-12-18', live: {}, ui: { me: 'p01' } }).html;
+    app = draw('homeCard', { today: '2026-12-18', live: {}, ui: { me: 'p01' } }).html;
+    assert.ok(!/data-act="t-late"/.test(home) && !/data-act="t-late"/.test(app), '17:40 뒤: 늦어요 없음');
+    home = draw('home', { today: '2026-12-18', live: {}, ui: { me: 'p01' }, away: { p01: { status: 'late' } } }).html;
+    assert.ok(/data-act="t-late" data-v="here">× 도착했어요</.test(home), '늦음으로 표시돼 있으면 17:40 뒤에도 × 도착했어요');
+  } finally { Date.now = realNow; }
+});
+test('12/18 예상 시각 전부 없음: 대회 홈·대진·내 경기 카드·조 다음 경기에 "쯤"·"약 N분"·"예상" 없음', () => {
+  const views = [draw('home', { live: {}, ui: { me: 'p01' } }).html, draw('home', { live: LIVE_MID, ui: { me: 'p03' } }).html,
+    draw('bracket', { live: {}, ui: { me: 'p01' } }).html, draw('bracket', { live: LIVE_MID, ui: { me: 'p99' }, g: '1' }).html];
+  views.forEach((h, i) => assert.ok(!/쯤|약 <span class="num">|약 \d+분|예상/.test(h), i + ': ' + (h.match(/.{0,80}(쯤|약 |예상).{0,40}/) || [''])[0]));
+  const pre = draw('bracket', { live: {}, ui: { me: 'p01' } }).html;
+  const at = [...pre.matchAll(/<span class="tv-mq-at">([\s\S]*?)<\/span>/g)].map(x => x[1].replace(/<[^>]+>/g, ''));
+  assert.ok(at.length >= 2 && at.every(x => /^\d+번째$/.test(x)) && at[0] === '1번째', '시작 전 왼쪽 칸은 그 코트 몇 번째 ' + JSON.stringify(at));
+  const mid = draw('bracket', { live: LIVE_MID, ui: { me: 'p03' } }).html;
+  const at2 = [...mid.matchAll(/<section class="card tv-bmine"[\s\S]*?<\/section>/g)].map(x => x[0])[0] || '';
+  assert.ok(/<span class="tv-mq-at"><b class="num">\d+<\/b>경기 뒤<\/span>/.test(at2) && !/번째<\/span>/.test(at2.replace(/<small>[\s\S]*?<\/small>/g, '')), '시작 뒤엔 몇 경기 뒤 ' + at2.slice(0, 400));
+});
+test('12/18 대회 홈 순서: 내 팀(다음 경기 먼저) → 예측 → 실시간 → 남은 내 경기(다음 경기 큰 글씨 중복 없음)', () => {
+  const html = draw('home', { live: LIVE_MID, ui: { me: 'p03' }, pred: OPEN(3) }).html;
+  const i = k => html.indexOf(k);
+  assert.ok(i('class="card tv-me"') < i('tv-pbox') && i('tv-pbox') < i('class="card tv-courts"') && i('class="card tv-courts"') < i('class="card tv-mycard"'), [i('class="card tv-me"'), i('tv-pbox'), i('class="card tv-courts"'), i('class="card tv-mycard"')].join(','));   // 실시간은 내 경기 위(12/2 김형준)
+  const me = (html.match(/<section class="card tv-me"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(me.indexOf('class="tv-next') > 0 && me.indexOf('class="tv-next') < me.indexOf('class="tv-stats"'), '내 팀 카드 안에서 다음 경기가 전적보다 위');
+  const my = (html.match(/<section class="card tv-mycard"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(!/tv-mycard-top/.test(my) && /남은 내 경기/.test(my), '홈에선 다음 경기 큰 글씨 중복 없음 ' + my.slice(0, 200));
 });
 
 // ---- 12/18 08:35 김형준 "상대 간단히 형준·진호 / 내 팀 랍스터 문구 필요없, 색 줄이고 형광펜 없어도 됨, 한 경기 15분 예상 지우고" ----
@@ -978,8 +1025,8 @@ test('12/18 내 팀 카드: "내 팀 · 조" 글자 없음, 한 경기 평균 �
     const { html } = draw('home', { today: '2026-12-18', live: {}, ui: { me: 'p07' } });   // 1t4: 첫 경기가 뒤쪽
     const card = (html.match(/<section class="card tv-me"[\s\S]*?<\/section>/) || [''])[0];
     assert.ok(card && !/내 팀 · /.test(card) && !/한 경기 평균/.test(card), card.slice(0, 400));
-    const hm = card.match(/\((\d\d):(\d\d)쯤\)/);
-    assert.ok(hm && +hm[1] >= 17, '시작 전엔 17:30부터: ' + (hm ? hm[0] : card.replace(/<[^>]+>/g, ' ').slice(0, 300)));
+    const tx = card.replace(/<[^>]+>/g, '');
+    assert.ok(/\d코트 · \d+번째 경기/.test(tx) && !/쯤/.test(tx), '12/18 시작 전엔 몇 번째 경기(시각 없음): ' + tx.slice(0, 300));
   } finally { Date.now = realNow; }
 });
 test('12/18 앱 홈 상자: 내 다음 경기 뒤에 상대 이름(성 빼고) "vs 하나·두리"', () => {

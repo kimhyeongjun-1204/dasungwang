@@ -242,9 +242,10 @@ var TView = (function () {
     if (!n) return '';
     var opp = tnH(s, n.m.a === tid ? n.m.b : n.m.a, pm);
     if (n.kind === 'playing') return '<div class="tv-next now"><b>지금 ' + n.court + '코트에서 경기 중</b><div class="small">vs ' + opp + '</div></div>';
-    var hm = hhmm(n.at);
-    var main = n.ahead === 0 ? '곧 내 차례 · <span class="num">' + n.court + '</span>코트로 와 주세요'
-      : '<span class="num">' + n.court + '</span>코트 · <span class="num">' + n.ahead + '</span>경기 뒤 · 약 <span class="num">' + n.min + '</span>분' + (hm ? ' <small>(' + hm + '쯤)</small>' : '');
+    // 12/18 09:38 외부 검토 "예상 시각(약 N분·N시쯤)은 전부 빼고 확실한 것만": 시작 전 = 그 코트 몇 번째, 시작 뒤 = 몇 경기 뒤
+    var main = notStarted(live) ? '<span class="num">' + n.court + '</span>코트 · <span class="num">' + (n.ahead + 1) + '</span>번째 경기'
+      : n.ahead === 0 ? '곧 내 차례 · <span class="num">' + n.court + '</span>코트로 와 주세요'
+      : '<span class="num">' + n.court + '</span>코트 · <span class="num">' + n.ahead + '</span>경기 뒤';
     // 12/18 김형준 "한 경기 15분 예상도 지우고"
     return '<div class="tv-next"><span class="tv-next-t">다음 경기</span><b>' + main + '</b><div class="small">vs ' + opp + ' · ' + esc(noLabel(n.m)) + '</div></div>';
   }
@@ -275,17 +276,28 @@ var TView = (function () {
     });
     return bad;
   }
-  function mqHead(x) {
+  // 대회에서 아직 아무 경기도 시작·끝나지 않았나(그 전엔 '몇 경기 뒤' 대신 그 코트 '몇 번째')
+  function notStarted(live) {
+    return !Object.keys(live || {}).some(function (k) { return live[k] && (live[k].status === 'playing' || live[k].status === 'done'); });
+  }
+  function mqHead(x, pre) {
     if (x.kind === 'playing') return '지금 <b class="num">' + x.court + '</b>코트에서 경기 중';
+    if (pre) return '<b class="num">' + x.court + '</b>코트 · <b class="num">' + (x.ahead + 1) + '</b>번째 경기';
     return '<b class="num">' + x.court + '</b>코트 · ' + (x.ahead === 0 ? '곧 내 차례' : '<b class="num">' + x.ahead + '</b>경기 뒤');
   }
-  function mqRows(ctx, s, xs, tid, clash) {
+  // 줄 왼쪽 칸(예전 'N시쯤' 자리): 지금 / 시작 전엔 몇 번째 / 시작 뒤엔 다음·몇 경기 뒤
+  function mqWhen(x, pre) {
+    if (x.kind === 'playing') return '지금';
+    if (pre) return '<b class="num">' + (x.ahead + 1) + '</b>번째';
+    return x.ahead === 0 ? '<b>다음</b>' : '<b class="num">' + x.ahead + '</b>경기 뒤';
+  }
+  function mqRows(ctx, s, xs, tid, clash, pre) {
     var pm = ctx.pm(), multi = xs.some(function (x) { return x.tid && x.tid !== xs[0].tid; });
     clash = clash || {};
     return '<ol class="tv-mq-l">' + xs.map(function (x, i) {
       var me = x.tid || tid, opp = tnH(s, x.m.a === me ? x.m.b : x.m.a, pm);
-      return '<li class="tv-mq ' + x.kind + (i === 0 ? ' first' : '') + (clash[x.m.id] ? ' tv-mq-clash' : '') + '"' + (multi ? ' style="--g:' + gColor(s, x.m.group) + '"' : '') + '><span class="tv-mq-at">' + (x.kind === 'playing' ? '지금' : '<b class="num">' + hhmm(x.at) + '</b>쯤') + '</span>' +
-        '<span class="tv-mq-b"><b>' + mqHead(x) + '</b><small>' + (multi ? seedTag(ctx, s, x.m.group) + ' ' : '') + 'vs ' + opp + ' · ' + ctx.esc(noLabel(x.m)) + '</small></span></li>';
+      return '<li class="tv-mq ' + x.kind + (i === 0 ? ' first' : '') + (clash[x.m.id] ? ' tv-mq-clash' : '') + '"' + (multi ? ' style="--g:' + gColor(s, x.m.group) + '"' : '') + '><span class="tv-mq-at">' + mqWhen(x, pre) + '</span>' +
+        '<span class="tv-mq-b"><b>' + (x.kind === 'playing' ? mqHead(x) : '<b class="num">' + x.court + '</b>코트') + '</b><small>' + (multi ? seedTag(ctx, s, x.m.group) + ' ' : '') + 'vs ' + opp + ' · ' + ctx.esc(noLabel(x.m)) + '</small></span></li>';
     }).join('') + '</ol>';
   }
   // 대진 탭 맨 위: 이 조에서 내 경기만
@@ -294,7 +306,7 @@ var TView = (function () {
     var cy = TT().cycleMin(s, live, xs[0] && xs[0].m.target);
     var gid = xs[0] ? xs[0].m.group : null;
     return '<section class="card tv-bmine"' + (gid ? ' style="--g:' + gColor(s, gid) + '"' : '') + '><div class="tv-h"><h2>내 경기</h2><span class="small muted">' + (xs.length ? '남은 <b class="num">' + xs.length + '</b>경기' : '다 끝났어요') + (done ? ' · 끝난 <b class="num">' + done + '</b>' : '') + '</span></div>' +
-      (xs.length ? mqRows(ctx, s, xs.slice(0, 3), tid) + (xs.length > 3 ? '<p class="small muted tv-mq-note">나머지 ' + (xs.length - 3) + '경기는 대회 홈에서 다 볼 수 있어요</p>' : '') + '<p class="small muted tv-mq-note">앞 경기가 빨리 끝나면 당겨져요</p>' : '') + '</section>';
+      (xs.length ? mqRows(ctx, s, xs.slice(0, 3), tid, null, notStarted(live)) + (xs.length > 3 ? '<p class="small muted tv-mq-note">나머지 ' + (xs.length - 3) + '경기는 대회 홈에</p>' : '') : '') + '</section>';
   }
   // 대진 탭: 이 조의 지금 경기 + 다음 경기 3개(누구에게나). 내 팀 경기는 테두리
   function groupNextBox(ctx, t, live, gid, myId) {
@@ -302,25 +314,27 @@ var TView = (function () {
     if (!xs.length) return '';
     // 12/18 08:15 김형준 "2코트 반복 제거, 이 조 다음 경기 옆에 붙여": 코트 하나인 조는 제목 옆에만(옮긴 경기가 없을 때)
     var cs = TT().gCourts(groupById(s, gid)), one = cs.length === 1 && xs.every(function (x) { return +x.court === +cs[0]; });
-    var head = function (x) {
-      if (!one) return mqHead(x).replace('에서 경기 중', '').replace('곧 내 차례', '곧 시작');
-      return x.kind === 'playing' ? '지금 경기 중' : x.ahead === 0 ? '곧 시작' : '<b class="num">' + x.ahead + '</b>경기 뒤';
-    };
+    // 12/18 왼쪽 칸에 지금·몇 번째·몇 경기 뒤 → 굵은 줄엔 코트만(한 코트 조는 제목에 있으니 없음)
+    var pre = notStarted(live);
+    var head = function (x) { return one ? '' : '<b class="num">' + x.court + '</b>코트'; };
     return '<section class="card tv-gnext" style="--g:' + gColor(s, gid) + '"><div class="tv-h"><h2>이 조 다음 경기' + (one ? ' <span class="tv-gn-ct"><b class="num">' + cs[0] + '</b>코트</span>' : '') + '</h2></div><ol class="tv-mq-l">' +
       xs.map(function (x) {
         var L = live[x.m.id], mine = myId && (x.m.a === myId || x.m.b === myId);
         var sc = x.kind === 'playing' && L ? ' <b class="num">' + L.score_a + ':' + L.score_b + '</b>' : '';
-        return '<li class="tv-mq ' + x.kind + (mine ? ' first' : '') + '"><span class="tv-mq-at">' + (x.kind === 'playing' ? '지금' : '<b class="num">' + hhmm(x.at) + '</b>쯤') + '</span>' +
-          '<span class="tv-mq-b"><b>' + head(x) + sc + '</b><small>' + tnH(s, x.m.a, pm) + ' vs ' + tnH(s, x.m.b, pm) + ' · ' + ctx.esc(noLabel(x.m)) + '</small></span></li>';
+        var hd = head(x) + sc;
+        return '<li class="tv-mq ' + x.kind + (mine ? ' first' : '') + '"><span class="tv-mq-at">' + mqWhen(x, pre) + '</span>' +
+          '<span class="tv-mq-b">' + (hd ? '<b>' + hd + '</b>' : '') + '<small>' + tnH(s, x.m.a, pm) + ' vs ' + tnH(s, x.m.b, pm) + ' · ' + ctx.esc(noLabel(x.m)) + '</small></span></li>';
       }).join('') + '</ol></section>';
   }
   // 12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게 하고 도착하면 ×로 제거": 대회 날 본인 '늦어요' / '도착했어요 ×'
-  function lateBox(ctx, st, t) {
-    if (ctx.today() !== t.date) return '';   // 서버(set_availability)가 당일만 받음
+  // 12/18 09:38 김형준 "못 옴은 필요 없고 늦음만, 늦음은 17:40 전에는 이용자도 쉽게": 17:40 전에만 '늦어요'(늦음으로 표시돼 있으면 × 도착했어요는 계속)
+  function lateBox(ctx, st, t, solo) {
+    if (ctx.today() !== t.date) return '';
+    var cls = solo ? 'card tv-late solo' : 'tv-late';   // solo: 홈 맨 위·앱 홈 상자 밑에 혼자 있는 칸   // 서버(set_availability)가 당일만 받음
     var a = (st.away || {})[TApp.me()];
-    if (a && a.status === 'out') return '<div class="tv-late"><p>돼장이 \'못 옴\'으로 표시했어요</p></div>';
-    if (a && a.status === 'late') return '<div class="tv-late on"><p>🕖 <b>늦음</b>으로 표시했어요 · 도착하면 눌러 주세요</p><button class="btn tv-late-x" data-act="t-late" data-v="here">× 도착했어요</button></div>';
-    return '<div class="tv-late"><button class="btn tv-late-ask" data-act="t-late" data-v="late">🕖 늦어요</button><p class="small muted">도착하면 × 로 지워요</p></div>';
+    if (a && (a.status === 'late' || a.status === 'out')) return '<div class="' + cls + ' on"><p>🕖 <b>늦음</b>으로 표시했어요 · 도착하면 눌러 주세요</p><button class="btn tv-late-x" data-act="t-late" data-v="here">× 도착했어요</button></div>';
+    if (Date.now() >= Date.parse(t.date + 'T17:40:00+09:00')) return '';
+    return '<div class="' + cls + '"><button class="btn tv-late-ask" data-act="t-late" data-v="late">🕖 늦어요</button></div>';   // 12/18 설명 문구 뺌
   }
   // 앱 내 정보 탭 카드: 다음 경기 크게 + 남은 경기
   function viewMyCard(ctx, st, inHome) {
@@ -328,15 +342,18 @@ var TView = (function () {
     if (!t || !t.setup || !TApp.navOn(ctx.today())) return '';
     var ms = teamsOf(t.setup, TApp.me()), mt = ms[0], tid = mt && mt.id, ids = ms.map(function (x) { return x.id; });
     if (!tid) return '';
-    var s = t.setup, live = st.live || {}, xs = myQ(t, live, ids), cl = clashes(t, live, xs);
+    var s = t.setup, live = st.live || {}, xs = myQ(t, live, ids), cl = clashes(t, live, xs), pre = notStarted(live);
     var mine = (s.matches || []).filter(function (m) { return ids.indexOf(m.a) >= 0 || ids.indexOf(m.b) >= 0; }).length;
-    var top = !xs.length ? '<b>내 경기는 다 끝났어요</b>' : '<span class="tv-mycard-k">다음 경기</span><b class="tv-mycard-big">' + mqHead(xs[0]) + '</b>' +
-      '<span class="tv-mycard-at">' + (xs[0].kind === 'playing' ? '' : '<b class="num">' + hhmm(xs[0].at) + '</b>쯤 예상 · ') + (ms.length > 1 ? seedTag(ctx, s, xs[0].m.group) + ' ' : '') + 'vs ' + tnH(s, xs[0].m.a === xs[0].tid ? xs[0].m.b : xs[0].m.a, ctx.pm()) + ' · ' + ctx.esc(noLabel(xs[0].m)) + '</span>' +
+    var top = !xs.length ? '<b>내 경기는 다 끝났어요</b>' : '<span class="tv-mycard-k">다음 경기</span><b class="tv-mycard-big">' + mqHead(xs[0], pre) + '</b>' +
+      '<span class="tv-mycard-at">' + (ms.length > 1 ? seedTag(ctx, s, xs[0].m.group) + ' ' : '') + 'vs ' + tnH(s, xs[0].m.a === xs[0].tid ? xs[0].m.b : xs[0].m.a, ctx.pm()) + ' · ' + ctx.esc(noLabel(xs[0].m)) + '</span>' +
       (cl[xs[0].m.id] ? '<span class="tv-mq-warn">⚠ 내 다른 경기와 겹칠 수 있어요</span>' : '');
+    // 12/18 외부 검토 "다음 경기가 내 팀 카드와 반복": 대회 홈에선 큰 다음 경기·늦어요(맨 위로 감) 빼고 '남은 내 경기' 목록만
+    if (inHome) return xs.length ? '<section class="card tv-mycard" style="--g:' + gColor(s, mt.group) + '"><div class="tv-h"><h2>남은 내 경기</h2><span class="small muted">' + (mine - xs.length) + '/' + mine + '경기 끝</span></div>' +
+      (Object.keys(cl).length ? '<p class="tv-mq-warn tv-mq-legend">⚠ 주황 테두리: 내 다른 경기와 겹칠 수 있어요</p>' : '') + mqRows(ctx, s, xs, tid, cl, pre) + '</section>' : '';
     return '<section class="card tv-mycard" style="--g:' + gColor(s, mt.group) + '"><div class="tv-h"><h2>내 뚱뚱배 경기</h2><span class="small muted">' + ms.map(function (x) { return tnH(s, x.id, ctx.pm()); }).join(' / ') + ' · ' + (mine - xs.length) + '/' + mine + '경기 끝</span></div>' +
       '<div class="tv-mycard-top">' + top + '</div>' +
-      (Object.keys(cl).length ? '<p class="tv-mq-warn tv-mq-legend">⚠ 주황 테두리는 내 다른 경기와 예상 시각이 붙어 있는 경기예요. 한쪽이 끝나야 시작해서 조금 늦어질 수 있어요.</p>' : '') +
-      (xs.length ? mqRows(ctx, s, xs, tid, cl) : '') +
+      (Object.keys(cl).length ? '<p class="tv-mq-warn tv-mq-legend">⚠ 주황 테두리: 내 다른 경기와 겹칠 수 있어요</p>' : '') +
+      (xs.length ? mqRows(ctx, s, xs, tid, cl, pre) : '') +
       lateBox(ctx, st, t) + (inHome ? '' : '<button class="btn tv-mycard-go" data-act="t-open">뚱뚱배 화면 열기 ›</button>') + '</section>';
   }
 
@@ -474,7 +491,7 @@ var TView = (function () {
   function viewHome(ctx, st) {
     var t = TApp.cur(), s = t.setup, pm = ctx.pm(), esc = ctx.esc, live = st.live || {};
     var me = TApp.me(), mines = teamsOf(s, me), mine = mines[0] || null;
-    var out = '';
+    var out = mine ? lateBox(ctx, st, t, true) : '';   // 12/18 09:38 김형준 "늦음은 17:40 전에는 이용자도 쉽게" → 대회 홈 맨 위
     // 12/17 다 끝나면 맨 위에 리뷰 배너
     if (reviewReady(ctx, st)) out += '<button class="card tv-rvban" data-act="t-go" data-v="review"><span class="tv-rvban-t">🏆 대회가 끝났어요</span><span class="tv-rvban-l">우승 팀 · 오늘의 상 · 내 대회 리뷰 보기 <b>›</b></span></button>';
     if (mine) mines.forEach(function (mine, mi) {   // 12/17 두 팀에 든 사람은 팀마다 카드
@@ -482,9 +499,10 @@ var TView = (function () {
       out += '<section class="card tv-me" style="--g:' + gColor(s, mine.group) + '"><div class="tv-me-h">' + faceHtml(ctx, pm[me] && ctx.gradeCh[pm[me].grade]) +
         '<div class="tv-me-n"><b>' + tnH(s, mine.id, pm) + '</b></div>' +   // 12/18 김형준 "내 팀 랍스터 문구 필요없" (조는 얼굴·색으로)
         (TT().groupStarted(s, live, mine.group) ? '<div class="tv-me-rk"><b class="num">' + sm.rank + '위</b><small>' + sm.n + '팀 중</small></div></div>' : '<div class="tv-me-rk"><b class="num">–</b><small>경기 전</small></div></div>') +
+        nextBox(ctx, s, live, mine.id) +   // 12/18 외부 검토 "홈은 내 다음 경기가 먼저"
         '<div class="tv-stats"><div><b class="num">' + sm.w + '승 ' + sm.l + '패</b><small>전적</small></div>' +
         '<div><b class="num ' + (sm.diff > 0 ? 'up' : sm.diff < 0 ? 'down' : '') + '">' + fmtDiff(sm.diff) + '</b><small>득실</small></div>' +
-        '<div><b class="num">' + sm.left + '경기</b><small>남음</small></div></div>' + nextBox(ctx, s, live, mine.id) + myPredCount(st, mine) + '</section>';   // 12/17 늦어요는 아래 '내 뚱뚱배 경기' 카드에
+        '<div><b class="num">' + sm.left + '경기</b><small>남음</small></div></div>' + myPredCount(st, mine) + '</section>';   // 12/17 늦어요는 아래 '내 뚱뚱배 경기' 카드에
     });
     else {
       out += '<section class="card tv-guest"><b>이번 대회 참가자가 아니에요</b><span class="small muted">경기와 순위는 함께 볼 수 있어요.</span></section>';
@@ -806,11 +824,12 @@ var TView = (function () {
     var ids = t.setup ? teamsOf(t.setup, TApp.me()).map(function (y) { return y.id; }) : [], x = ids.length && myQ(t, live, ids)[0];   // 12/17 참가자면 내 다음 경기
     // 12/18 김형준 "상대 그러면 간단히 형준·진호 이렇게": 성 빼고
     // 12/18 08:48 김형준 "다음 경기 제거, 경기 시작 전이니 몇 번째 경기로, 몇 시쯤도 빼": 아직 아무 경기도 안 했으면 그 코트 N번째 경기
-    var pre = !Object.keys(live).some(function (k) { return live[k] && (live[k].status === 'playing' || live[k].status === 'done'); });
-    var head = x && (pre && x.kind !== 'playing' ? '<b class="num">' + x.court + '</b>코트 · <b class="num">' + (x.ahead + 1) + '</b>번째 경기' : mqHead(x));
+    var head = x && mqHead(x, notStarted(live));
     var hint = x ? '<span class="tv-hgo-me">' + head + ' · <span class="tv-nw">vs ' + givenNames(t.setup, x.m.a === x.tid ? x.m.b : x.m.a, ctx.pm()) + ' <b>›</b></span></span>'
       : '<span class="tv-hgo-a">코트 · 내 경기 · 대진 · 순위 <b>›</b></span>';
-    return '<button class="ev-card tv-hgo" data-act="t-open"><span class="tv-hgo-t">' + ctx.esc(t.name) + '</span><span class="tv-hgo-l">' + sub + '</span>' + hint + '</button>';
+    // 12/18 09:38 김형준 "늦음은 17:40 전에는 이용자도 쉽게" → 참가자면 앱 홈 상자 바로 밑에도(17:40 뒤엔 늦음으로 표시된 사람만 × 도착했어요)
+    return '<button class="ev-card tv-hgo" data-act="t-open"><span class="tv-hgo-t">' + ctx.esc(t.name) + '</span><span class="tv-hgo-l">' + sub + '</span>' + hint + '</button>' +
+      (ids.length ? lateBox(ctx, st, t, true) : '');
   }
   function predOrReview(ctx, st, t) {
     // 12/17 다 끝나면 예측 상자 대신 리뷰 상자(트로피 돼지)

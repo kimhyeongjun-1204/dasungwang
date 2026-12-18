@@ -265,7 +265,10 @@ var TLive = (function () {
             '<button class="tl-lnk muted" data-act="t-l-cancel-ask" data-m="' + esc(m.id) + '">코트에서 빼기</button></div>') +
         nextBox(ctx, s, st, c, false) + '</div>';
     }).join('') + '</section>';
-    out += awayBox(ctx, st, t);
+    // 12/18 09:38 김형준 "18:00 이후엔 늦은 사람이 다 없으면 최하단": 그 전이거나 늦은 사람이 있으면 코트 칸 바로 아래
+    var awayHtml = awayBox(ctx, st, t, fc), awayN = +((awayHtml.match(/data-n="(\d+)"/) || [])[1] || 0);
+    var awayLow = !awayN && now >= Date.parse(t.date + 'T18:00:00+09:00');
+    if (!awayLow) out += awayHtml;
     // 코트별 순서(12/8 돼장: 순서 고정) — 남은 경기를 그 코트 순서대로. 맨 위가 다음 경기
     var done = b.done;
     out += (t.courts || []).filter(inF).map(function (no) {
@@ -290,7 +293,7 @@ var TLive = (function () {
         return '<div class="tl-row done">' + dot(s, m.group) + '<span class="tl-no num">' + stageLabel(m) + '</span><span class="tl-t">' + vs(ctx, s, m) + '</span><b class="num tl-dsc">' + L.score_a + ':' + L.score_b + '</b>' +
           '<button class="btn sm" data-act="t-l-edit" data-m="' + esc(m.id) + '">점수 고치기</button></div>';
       }).join('') || '<p class="small muted">아직 끝난 경기가 없어요.</p>' : '') + '</section>';
-    return out + '</div>';
+    return out + (awayLow ? awayHtml : '') + '</div>';
   }
   // 담당 조: A.focus(누른 칩) → 없으면 도우미가 뛰는 조 → 참가자 아니면 전체
   function groupById(s, gid) { return (s.groups || []).filter(function (g) { return g.id === gid; })[0] || null; }
@@ -310,6 +313,7 @@ var TLive = (function () {
     var esc = ctx.esc, id = esc(m.id), dis = A.mvBusy ? ' disabled' : '';
     var others = (t.courts || []).filter(function (c) { return +c !== +no; });
     return '<div class="tl-mvbar"><div class="row">' +
+      '<button class="btn sm" data-act="t-l-mv" data-m="' + id + '" data-c="' + no + '" data-d="top"' + (i === 0 ? ' disabled' : dis) + '>⤒ 맨 위로</button>' +   // 12/18 외부 검토: 여러 칸 한 번에
       '<button class="btn sm" data-act="t-l-mv" data-m="' + id + '" data-c="' + no + '" data-d="-1"' + (i === 0 ? ' disabled' : dis) + '>▲ 위로</button>' +
       '<button class="btn sm" data-act="t-l-mv" data-m="' + id + '" data-c="' + no + '" data-d="1"' + (i === n - 1 ? ' disabled' : dis) + '>▼ 아래로</button></div>' +
       (others.length ? '<p class="small muted">다른 코트 다음 경기로</p><div class="row">' + others.map(function (c) {
@@ -336,7 +340,7 @@ var TLive = (function () {
   TApp.act('t-l-mvopen', function (el, ev, ctx) { var m = el.getAttribute('data-m'); A.mv = A.mv === m ? null : m; ctx.render(); });
   TApp.act('t-l-mv', function (el, ev, ctx, st) {
     var t = cur(); if (!t) return;
-    var r = TT().moveInQueue(t.setup, st.live, +el.getAttribute('data-c'), el.getAttribute('data-m'), +el.getAttribute('data-d'));
+    var d = el.getAttribute('data-d'), r = TT().moveInQueue(t.setup, st.live, +el.getAttribute('data-c'), el.getAttribute('data-m'), d === 'top' ? 'top' : +d);
     if (r.err) { ctx.toast(r.err === 'in_play' ? '이미 시작한 경기는 못 옮겨요.' : '더 옮길 수 없어요.'); return; }
     sendQueue(ctx, el.getAttribute('data-c'), r.order, null);
   });
@@ -370,31 +374,27 @@ var TLive = (function () {
       '</span></div>';
   }
   // 자리 비움: 대회 참가자 중 늦음·못 옴 (12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게, 도착하면 ×" → 15분·30분 뺌. 12/17 "레슨은 필요없음" → 레슨 버튼 뺌. 예전에 저장된 'away'는 표시만 '레슨'으로)
-  function awayBox(ctx, st, t) {
+  // 12/18 09:38 김형준 "못 옴은 필요 없고 늦음만" → 이름을 한 번 누르면 늦음(고르기 단계 없앰). 외부 검토 반영: 담당 조를 고르면 그 조 사람만
+  function awayBox(ctx, st, t, fc) {
     var s = t.setup, pm = ctx.pm(), esc = ctx.esc;
-    var ents = (s.entrants || []).filter(function (e) { return e.player_id; });
     var gOfE = {}; (s.teams || []).forEach(function (tm) { (tm.e || []).forEach(function (eid) { gOfE[eid] = tm.group; }); });
+    var seen = {}, ents = (s.entrants || []).filter(function (e) {
+      if (!e.player_id || (fc && fc !== 'all' && gOfE[e.id] !== fc) || seen[e.player_id]) return false;
+      seen[e.player_id] = 1; return true;
+    });
     var awayIds = ents.map(function (e) { return e.player_id; }).filter(function (pid) { return st.away[pid]; });
-    var out = '<section class="card tl-away"><div class="tl-ab-head"><h3>지금 못 하는 사람 <span class="num muted">' + awayIds.length + '</span></h3><button class="btn sm" data-act="t-l-av-add">' + (A.avAdd ? '닫기' : '+ 추가') + '</button></div>' +
+    var out = '<section class="card tl-away" data-n="' + awayIds.length + '"><div class="tl-ab-head"><h3>늦은 사람 <span class="num muted">' + awayIds.length + '</span></h3><button class="btn sm" data-act="t-l-av-add">' + (A.avAdd ? '닫기' : '+ 추가') + '</button></div>' +
       (awayIds.length ? '<div class="tl-ab-list">' + awayIds.map(function (pid) {
-        var a = st.away[pid];
-        return '<span class="tl-ab-chip ' + esc(a.status) + '"><b>' + esc(playerName(pm, pid)) + '</b> ' + esc(awayText(a.status, a.until)) +
-          '<button data-act="t-l-av" data-p="' + esc(pid) + '" data-st="here" aria-label="' + esc(playerName(pm, pid)) + ' 다시 가능">×</button></span>';
+        return '<span class="tl-ab-chip late"><b>' + esc(playerName(pm, pid)) + '</b> 늦음' +
+          '<button data-act="t-l-av" data-p="' + esc(pid) + '" data-st="here" aria-label="' + esc(playerName(pm, pid)) + ' 도착">×</button></span>';
       }).join('') + '</div>' : A.avAdd ? '' : '<p class="small muted">모두 있어요</p>');
     if (A.avAdd) {
-      if (A.avPick) {
-        var p = esc(A.avPick), b = function (st2, min, label) { return '<button class="btn sm" data-act="t-l-av" data-p="' + p + '" data-st="' + st2 + '"' + (min ? ' data-min="' + min + '"' : '') + '>' + label + '</button>'; };
-        out += '<div class="tl-ab-pick"><p><b>' + esc(playerName(pm, A.avPick)) + '</b>을(를) 어떻게 표시할까요?</p><div class="row">' +
-          b('late', 0, '늦음') + b('out', 0, '못 옴') +
-          '<button class="btn sm" data-act="t-l-av-pick" data-p="">취소</button></div></div>';
-      } else {
-        var here = ents.filter(function (e) { return !st.away[e.player_id]; }).sort(function (x, y) {
-          return gIdx(s, gOfE[x.id]) - gIdx(s, gOfE[y.id]) || playerName(pm, x.player_id).localeCompare(playerName(pm, y.player_id), 'ko');
-        });
-        out += '<div class="chips tl-ab-att">' + here.map(function (e) {
-          return '<button data-act="t-l-av-pick" data-p="' + esc(e.player_id) + '">' + dot(s, gOfE[e.id]) + esc(playerName(pm, e.player_id)) + '</button>';
-        }).join('') + '</div>';
-      }
+      var here = ents.filter(function (e) { return !st.away[e.player_id]; }).sort(function (x, y) {
+        return gIdx(s, gOfE[x.id]) - gIdx(s, gOfE[y.id]) || playerName(pm, x.player_id).localeCompare(playerName(pm, y.player_id), 'ko');
+      });
+      out += '<p class="small muted">누르면 늦음으로 표시돼요</p><div class="chips tl-ab-att">' + here.map(function (e) {
+        return '<button data-act="t-l-av" data-p="' + esc(e.player_id) + '" data-st="late">' + dot(s, gOfE[e.id]) + esc(playerName(pm, e.player_id)) + '</button>';
+      }).join('') + '</div>';
     }
     return out + '</section>';
   }
@@ -421,12 +421,11 @@ var TLive = (function () {
   });
   TApp.act('t-l-done', function (el, ev, ctx) { A.doneOpen = !A.doneOpen; ctx.render(); });
   TApp.act('t-l-av-add', function (el, ev, ctx) { A.avAdd = !A.avAdd; A.avPick = ''; ctx.render(); });
-  TApp.act('t-l-av-pick', function (el, ev, ctx) { A.avPick = el.getAttribute('data-p') || ''; ctx.render(); });
   TApp.act('t-l-av', function (el, ev, ctx) {
     var t = cur(); if (!t) return;
     var pid = el.getAttribute('data-p'), s = el.getAttribute('data-st'), min = +el.getAttribute('data-min') || null;
     ctx.remote().adminSetAvailability(ctx.token(), t.date, pid, s, min).then(function () {
-      A.avPick = ''; A.avAdd = false; return TApp.refreshLive();
+      A.avPick = ''; return TApp.refreshLive();   // 12/18 추가 목록은 열어 둠(여러 명 연달아 표시)
     }, function (e) {
       if (e && e.code === 'unauthorized') ctx.adminExpired();
       ctx.toast(AV_ERR[e && e.code] || '저장하지 못했어요.');

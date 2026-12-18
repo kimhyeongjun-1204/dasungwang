@@ -482,6 +482,12 @@ var Tourney = (function () {
     var q = courtQueue(setup, court).map(function (m) { return m.id; }), i = q.indexOf(mid);
     if (i < 0) return { err: 'not_here' };
     if (live[mid]) return { err: 'in_play' };
+    if (dir === 'top') {   // 12/18 맨 위로: 시작·끝난 경기 바로 다음
+      var k = 0; while (k < q.length && live[q[k]]) k++;
+      if (k >= i) return { err: 'top' };
+      q.splice(i, 1); q.splice(k, 0, mid);
+      return { order: q };
+    }
     var j = i + (dir < 0 ? -1 : 1);
     if (j < 0 || live[q[j]]) return { err: 'top' };
     if (j >= q.length) return { err: 'bottom' };

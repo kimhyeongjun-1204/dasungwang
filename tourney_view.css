@@ -443,3 +443,7 @@ u.tv-meu { background: none; padding: 0; }
 .tv-plb-p b { color: var(--text-1, #20264F); }
 .tv-plb-p.top { background: var(--g); color: #fff; }
 .tv-plb-p.top b { color: #fff; }
+
+/* 12/18 늦어요가 홈 맨 위·앱 홈 상자 밑에 혼자 있을 때: 카드처럼 */
+.tv-late.solo { margin: 0 0 12px; padding: 12px; border-top: 0; }
+.tv-hgo + .tv-late.solo { margin-top: 12px; }
