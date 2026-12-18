@@ -235,6 +235,8 @@ var TLive = (function () {
     var out = '<div class="tl-prog">' + poNeed(ctx, s, st.live) + focusBar(ctx, s, fc, fCourts);
     var cards = P.cards.filter(function (c) { return inF(c.no); });   // 12/18 김형준 "담당 눌렀을 때 자기 코트만"
     // 코트 칸
+    // 12/18 14:21 김형준 "버튼은 일단 숨기고, 문제 생기면": 맨 아래 '태블릿이 안 될 때 ›'로 그 기기에서만 켬(ddw-paper)
+    var paperOn = paperIsOn(ctx);
     out += '<section class="tl-courts" aria-label="코트">' + cards.map(function (c) {
       // 12/18 김형준 "바로 시작 없애고, 심판이 태블릿에서 시작 안 했으면 준비 중 빨간색"
       // 12/18 08:56 김형준 "바로 경기해야 되는데 난타 등으로 안 하고 있으면 '다음'으로 말고 경기 중일 때와 똑같이, 점수만 빼고"
@@ -247,7 +249,7 @@ var TLive = (function () {
           '<div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b>' + (gFace(ctx, s, rm.group) || dot(s, rm.group)) + '<span class="tl-stage">' + stageLabel(rm) + '</span><span class="tl-ready">준비 중</span></div>' +
           '<div class="tl-tms big"><span class="tl-t">' + vs(ctx, s, rm) + '</span></div>' +   // 12/18 10:42 준비 중이면 두 팀 이름 크게
           '<p class="tl-cref small muted">' + (refHint(ctx, s, st.live, rm, c.no) || '심판 아직 없음') + '</p>' +
-          '<div class="tl-links"><button class="tl-lnk" data-act="t-l-paper" data-m="' + esc(rm.id) + '" data-c="' + c.no + '">수기 결과 넣기</button></div>' +   // 12/18 14:10 수기 점수판
+          (paperOn ? '<div class="tl-links"><button class="tl-lnk" data-act="t-l-paper" data-m="' + esc(rm.id) + '" data-c="' + c.no + '">수기 결과 넣기</button></div>' : '') +   // 12/18 14:10 수기 점수판
           nextBox(ctx, s, { live: live2, away: st.away }, { no: c.no, next: after }, false) + '</div>';   // 심판 추천도 준비 중 경기를 뛰는 셈 치고
       }
       // 12/18 늦은 사람 때문에 다음 경기를 못 하면: 같은 코트 순서에서 지금 할 수 있는 첫 경기를 한 번에 맨 위로(⤒ 먼저 하기)
@@ -255,7 +257,7 @@ var TLive = (function () {
       var skipBox = skip ? '<div class="tl-skip"><p class="small muted">이 코트에서 먼저 할 수 있는 경기</p><div class="tl-skip-r">' + (gFace(ctx, s, skip.m.group) || dot(s, skip.m.group)) +
         '<span class="tl-skip-t">' + stageLabel(skip.m) + '<br>' + vs(ctx, s, skip.m) + '</span><button class="btn sm tl-gold" data-act="t-l-mv" data-m="' + esc(skip.m.id) + '" data-c="' + c.no + '" data-d="top">⤒ 먼저 하기</button></div></div>' : '';
       // 12/18 14:10 김형준 "태블릿·인터넷 안 되면 수기 점수판 → 도우미가 결과 입력": 빈 코트 다음 경기에 '수기 결과 넣기'
-      var resLnk = c.next ? '<div class="tl-links"><button class="tl-lnk" data-act="t-l-paper" data-m="' + esc(c.next.m.id) + '" data-c="' + c.no + '">수기 결과 넣기</button></div>' : '';
+      var resLnk = paperOn && c.next ? '<div class="tl-links"><button class="tl-lnk" data-act="t-l-paper" data-m="' + esc(c.next.m.id) + '" data-c="' + c.no + '">수기 결과 넣기</button></div>' : '';
       if (!c.m) return '<div class="tl-court free"><div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b>' + (c.next ? '' : '<span class="small muted">비어 있음</span>') + '</div>' + nextBox(ctx, s, st, c, true) + resLnk + skipBox +
         (!c.next || (c.next.why && !skip) ? pullBox(ctx, s, st, c.no, 't-l-start') : '') + '</div>';
       var m = c.m, L = c.L, ask = A.ask && A.ask.m === m.id ? A.ask.kind : null;
@@ -269,7 +271,7 @@ var TLive = (function () {
           : ask === 'fin' && c.canFinish ? '<div class="tl-confirm" role="alert"><span><b>' + esc(teamName(s, pm, win)) + '</b> 승리 <b class="num">' + L.score_a + ':' + L.score_b + '</b>로 끝낼까요?</span><span class="row"><button class="btn sm" data-act="t-l-ask-no">취소</button><button class="btn sm tl-gold" data-act="t-l-fin" data-m="' + esc(m.id) + '">끝내기</button></span></div>'
           : '<div class="tl-links"><button class="tl-lnk" data-act="t-l-ref" data-m="' + esc(m.id) + '">점수판 열기</button>' +
             (c.canFinish ? '<button class="tl-lnk" data-act="t-l-fin-ask" data-m="' + esc(m.id) + '">끝내기</button>' : '') +
-            '<button class="tl-lnk" data-act="t-l-paper" data-m="' + esc(m.id) + '" data-c="' + c.no + '">결과 넣기</button>' +
+            (paperOn ? '<button class="tl-lnk" data-act="t-l-paper" data-m="' + esc(m.id) + '" data-c="' + c.no + '">결과 넣기</button>' : '') +
             '<button class="tl-lnk muted" data-act="t-l-cancel-ask" data-m="' + esc(m.id) + '">코트에서 빼기</button></div>') +
         nextBox(ctx, s, st, c, false) + '</div>';
     }).join('') + '</section>';
@@ -301,7 +303,10 @@ var TLive = (function () {
         return '<div class="tl-row done">' + dot(s, m.group) + '<span class="tl-no num">' + stageLabel(m) + '</span><span class="tl-t">' + vs(ctx, s, m) + '</span><b class="num tl-dsc">' + L.score_a + ':' + L.score_b + '</b>' +
           '<button class="btn sm" data-act="t-l-edit" data-m="' + esc(m.id) + '">점수 고치기</button></div>';
       }).join('') || '<p class="small muted">아직 끝난 경기가 없어요.</p>' : '') + '</section>';
-    return out + (awayLow ? awayHtml : '') + '</div>';
+    out += awayLow ? awayHtml : '';
+    out += paperOn ? '<p class="tl-paper small muted">수기 결과 넣기 켜짐 · 코트 칸에서 결과를 넣어요 <button class="tl-paper-tg" data-act="t-l-paper-tg">끄기</button></p>'
+      : '<p class="tl-paper"><button class="tl-paper-tg" data-act="t-l-paper-tg">태블릿이 안 될 때 ›</button></p>';
+    return out + '</div>';
   }
   // 12/18 리허설: 계단식·4강은 앞 경기가 끝날 때마다 돼장이 대회 관리에서 다음 경기를 추가해야 함 → 추가할 게 있으면 맨 위에 알림
   function poNeed(ctx, s, live) {
@@ -520,6 +525,13 @@ var TLive = (function () {
     var id = el.getAttribute('data-m'), L = st.live[id];
     A.editMatch = id; A.editNew = false; A.editCourt = null; A.ea = L ? L.score_a : 0; A.eb = L ? L.score_b : 0;
     if (st.view !== 'score') TApp.go('score'); else ctx.render();
+  });
+  function paperIsOn(ctx) { try { return !!(ctx.ls && ctx.ls.get('ddw-paper') === '1'); } catch (e) { return false; } }
+  TApp.act('t-l-paper-tg', function (el, ev, ctx) {
+    var on = !paperIsOn(ctx);
+    try { if (ctx.ls.set) ctx.ls.set('ddw-paper', on ? '1' : '0'); } catch (e) { }
+    if (on) ctx.toast('코트 칸에 \'수기 결과 넣기\'가 생겼어요.');
+    ctx.render();
   });
   TApp.act('t-l-paper', function (el, ev, ctx, st) {
     var id = el.getAttribute('data-m'), L = st.live[id], t = cur(), m = t && findM(t.setup, id); if (!m || !TApp.isStaff()) return;
