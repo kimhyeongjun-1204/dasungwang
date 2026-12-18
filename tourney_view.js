@@ -592,17 +592,18 @@ var TView = (function () {
     // 경기 순서
     var ms = leagueList(s, live, gid);
     var left = ms.filter(function (m) { return !live[m.id] || live[m.id].status !== 'done'; }).length;
+    var gcs = TT().gCourts(g);   // 12/18 13:12 단톡 대진표: 코트 둘인 조(소갈비 3·4)는 대기 줄에 몇 코트인지
     out += '<section class="card tv-list"><details class="tv-fold tv-ordd"><summary>전체 경기 순서 <span class="num">' + ms.length + '</span>경기' +
       '<span class="small muted"> · 남은 ' + left + (g.court ? ' · ' + TT().gCourts(g).join('·') + '코트' : '') + '</span></summary>' +
-      (ms.length ? ms.map(function (m) { return listRow(ctx, s, m, live, myId); }).join('') : '<p class="small muted">아직 경기가 없어요.</p>') + '</details></section>';
+      (ms.length ? ms.map(function (m) { return listRow(ctx, s, m, live, myId, gcs.length > 1 ? (m.court != null ? +m.court : gcs[0]) : null); }).join('') : '<p class="small muted">아직 경기가 없어요.</p>') + '</details></section>';
     if (g.format === 'league_po') out += poCard(ctx, s, live, g, myId);
     else if (g.format === 'ladder' || g.format === 'q6') out += poList(ctx, s, live, g, myId);
     return out;
   }
-  function listRow(ctx, s, m, live, myId) {
+  function listRow(ctx, s, m, live, myId, court) {
     var esc = ctx.esc, pm = ctx.pm(), x = mState(m, live);
     var nm = function (k) { var w = x.win === k; return '<span class="tv-ln' + (m[k] === myId ? ' mine' : '') + (w ? ' w' : '') + '">' + tnH(s, m[k], pm) + '</span>'; };
-    var stTxt = x.kind === 'wait' ? '<span class="tv-ls wait">대기</span>' : x.kind === 'playing' ? '<span class="tv-ls now">지금 ' + x.court + '코트 <b class="num">' + x.sa + ':' + x.sb + '</b></span>'
+    var stTxt = x.kind === 'wait' ? '<span class="tv-ls wait">' + (court ? court + '코트 ' : '') + '대기</span>' : x.kind === 'playing' ? '<span class="tv-ls now">지금 ' + x.court + '코트 <b class="num">' + x.sa + ':' + x.sb + '</b></span>'
       : '<span class="tv-ls done">끝 <b class="num">' + x.sa + ':' + x.sb + '</b></span>';
     return '<div class="tv-lrow ' + x.kind + '"><span class="tv-no num">' + esc(noLabel(m)) + '</span><span class="tv-lvs">' + nm('a') + ' <i>vs</i> ' + nm('b') + '</span>' + stTxt + '</div>';
   }
