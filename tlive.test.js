@@ -1291,7 +1291,7 @@ test('12/18 결과 넣기: 21점 아니어도 13:15 저장(tStaffResult), 비기
 });
 
 // 12/18 21:05 김형준 "완료된 경기 시드별 정렬 및 최신순(최근에 끝난 경기를 맨 위로)" — finished_at은 서버에서 글자(ISO)로 옴
-test('12/18 완료 목록: 시드(조) 순서 → 그 안에서 최근에 끝난 경기 먼저, 조마다 머리 줄 · 점수 고치기 목록도 같은 순서', () => {
+test('12/18 완료 목록: 조 탭(개수) → 고른 조만 최근에 끝난 경기 먼저 · 점수 고치기 목록도 같은 탭', () => {
   const iso = m => new Date(NOW - m * 60e3).toISOString();
   const live = {
     '1-1': { status: 'done', played_court: 1, score_a: 21, score_b: 15, version: 3, started_at: iso(90), finished_at: iso(80) },
@@ -1304,11 +1304,16 @@ test('12/18 완료 목록: 시드(조) 순서 → 그 안에서 최근에 끝난
   const html = TL.views.progress(c, TA.st);
   const sec = html.slice(html.indexOf('tl-done'));
   const ids = [...sec.matchAll(/data-act="t-l-edit" data-m="([^"]+)"/g)].map(x => x[1]);
-  assert.deepStrictEqual(ids, ['1-2', '1-1', '2-2', '2-1'], JSON.stringify(ids));
-  assert.strictEqual((sec.match(/class="tl-dgh"/g) || []).length, 2, '조마다 머리 줄');
+  // 12/18 21:09 김형준 "메뉴 탭으로 해야 보기 편하지": 완료는 조 탭(개수) → 고른 조만, 최근 끝난 순. 기본은 담당 조, 없으면 첫 조
+  const tabs = [...sec.matchAll(/<button class="tl-dtab[^"]*" data-act="t-l-dtab" data-g="([^"]+)" aria-pressed="(true|false)">[\s\S]*?<span class="num">(\d+)<\/span><\/button>/g)].map(x => x[1] + ':' + x[2] + ':' + x[3]);
+  assert.deepStrictEqual(tabs, ['1:true:2', '2:false:2'], JSON.stringify(tabs) + sec.slice(0, 600));
+  assert.deepStrictEqual(ids, ['1-2', '1-1'], JSON.stringify(ids));
+  TA.onAct('t-l-dtab', el({ 'data-g': '2' }), {});
+  const sec2 = TL.views.progress(c, TA.st); const s2 = sec2.slice(sec2.indexOf('tl-done'));
+  assert.deepStrictEqual([...s2.matchAll(/data-act="t-l-edit" data-m="([^"]+)"/g)].map(x => x[1]), ['2-2', '2-1'], '2조 탭');
   const sv = TL.views.score(c, TA.st);
   const ids2 = [...sv.matchAll(/data-act="t-l-edit" data-m="([^"]+)"/g)].map(x => x[1]);
-  assert.deepStrictEqual(ids2, ['1-2', '1-1', '2-2', '2-1'], '점수 고치기 목록 ' + JSON.stringify(ids2));
+  assert.deepStrictEqual(ids2, ['2-2', '2-1'], '점수 고치기 목록도 같은 탭 ' + JSON.stringify(ids2));
 });
 
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });

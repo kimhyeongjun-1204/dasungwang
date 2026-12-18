@@ -297,11 +297,11 @@ var TLive = (function () {
         }).join('') : '<p class="small muted">이 코트에 남은 경기가 없어요.' + (s.groups.some(function (g) { return TT().gCourts(g).indexOf(+no) >= 0 && TT().PO_FORMATS[g.format]; }) ? ' 리그가 끝났으면 관리에서 플레이오프를 추가해 주세요.' : '') + '</p>') + '</section>';
     }).join('');
     // 완료 (접힘)
-    var doneS = doneOrder(s, st.live, done);
+    var dT = doneTabs(ctx, s, doneOrder(s, st.live, done)), doneS = dT.list;
     out += '<section class="tl-sec tl-done"><button class="tl-done-h" data-act="t-l-done" aria-expanded="' + A.doneOpen + '"><span class="tl-chev" aria-hidden="true">›</span>완료 <span class="num muted">' + done.length + '</span><small class="muted">점수 고치기는 여기서</small></button>' +
-      (A.doneOpen ? doneS.map(function (m, i) {
+      (A.doneOpen ? (done.length ? dT.bar : '') + doneS.map(function (m) {
         var L = st.live[m.id];
-        return doneHead(ctx, s, doneS[i - 1], m) + '<div class="tl-row done">' + dot(s, m.group) + '<span class="tl-no num">' + stageLabel(m) + '</span><span class="tl-t">' + vs(ctx, s, m) + '</span><b class="num tl-dsc">' + L.score_a + ':' + L.score_b + '</b>' +
+        return '<div class="tl-row done">' + dot(s, m.group) + '<span class="tl-no num">' + stageLabel(m) + '</span><span class="tl-t">' + vs(ctx, s, m) + '</span><b class="num tl-dsc">' + L.score_a + ':' + L.score_b + '</b>' +
           '<button class="btn sm" data-act="t-l-edit" data-m="' + esc(m.id) + '">점수 고치기</button></div>';
       }).join('') || '<p class="small muted">아직 끝난 경기가 없어요.</p>' : '') + '</section>';
     out += awayLow ? awayHtml : '';
@@ -372,6 +372,7 @@ var TLive = (function () {
       if (code === 'conflict' || code === 'bad_ids') TApp.load();
     });
   }
+  TApp.act('t-l-dtab', function (el, ev, ctx) { A.doneG = el.getAttribute('data-g'); ctx.render(); });
   TApp.act('t-l-focus', function (el, ev, ctx) { A.focus = el.getAttribute('data-g'); A.mv = null; ctx.render(); });
   TApp.act('t-l-mvopen', function (el, ev, ctx) { var m = el.getAttribute('data-m'); A.mv = A.mv === m ? null : m; ctx.render(); });
   TApp.act('t-l-mv', function (el, ev, ctx, st) {
@@ -479,6 +480,18 @@ var TLive = (function () {
     var tm = function (id) { var L = live[id] || {}, v = L.finished_at; return typeof v === 'number' ? v : (Date.parse(v) || 0); };
     return list.slice().sort(function (x, y) { return gIdx(s, x.group) - gIdx(s, y.group) || tm(y.id) - tm(x.id); });
   }
+  // 12/18 21:09 김형준 "메뉴 탭으로": 완료·점수 고치기 목록을 조 탭으로. 기본 = 고른 탭 → 담당 조 → 끝난 경기가 있는 첫 조
+  function doneTabs(ctx, s, done) {
+    var gs = byCourtGroups(s), cnt = {}; done.forEach(function (m) { cnt[m.group] = (cnt[m.group] || 0) + 1; });
+    var f = A.doneG && groupById(s, A.doneG) ? A.doneG : null;
+    if (!f) { var fo = focusOf(s, ctx); f = fo !== 'all' && groupById(s, fo) ? fo : null; }
+    if (!f) { var first = gs.filter(function (g) { return cnt[g.id]; })[0] || gs[0]; f = first ? first.id : null; }
+    var bar = '<div class="tl-dtabs" role="group" aria-label="조">' + gs.map(function (g) {
+      return '<button class="tl-dtab' + (g.id === f ? ' on' : '') + '" data-act="t-l-dtab" data-g="' + ctx.esc(g.id) + '" aria-pressed="' + (g.id === f) + '">' + (gFace(ctx, s, g.id) || '') + ctx.esc(String(g.name).replace(/^\d+시드\s*/, '')) + ' <span class="num">' + (cnt[g.id] || 0) + '</span></button>';
+    }).join('') + '</div>';
+    return { bar: bar, g: f, list: done.filter(function (m) { return m.group === f; }) };
+  }
+  function byCourtGroups(s) { return (s.groups || []).slice().sort(function (x, y) { return gIdx(s, x.id) - gIdx(s, y.id); }); }
   function doneHead(ctx, s, prev, m) {   // 조가 바뀌는 곳에 머리 줄
     if (prev && prev.group === m.group) return '';
     var g = (s.groups || []).filter(function (x) { return x.id === m.group; })[0];
@@ -499,17 +512,17 @@ var TLive = (function () {
       A.editMatch = null;
       var ms = s.matches || [];
       var playing = ms.filter(function (x) { return st.live[x.id] && st.live[x.id].status === 'playing'; });
-      var done = doneOrder(s, st.live, ms.filter(function (x) { return st.live[x.id] && st.live[x.id].status === 'done'; }));
+      var dAll = doneOrder(s, st.live, ms.filter(function (x) { return st.live[x.id] && st.live[x.id].status === 'done'; })), dT2 = doneTabs(ctx, s, dAll), done = dT2.list;
       return '<section class="card tl-score">' + head + '<p class="small muted">끝난 경기를 골라 점수를 고쳐요. 진행 중인 경기는 점수판에서 고쳐요.</p>' +
         (playing.length ? '<h3>진행 중</h3>' + playing.map(function (x) {
           var L2 = st.live[x.id];
           return '<div class="tl-row">' + dot(s, x.group) + '<span class="tl-no num">' + L2.court + '코트</span><span class="tl-t">' + vs(ctx, s, x) + '</span><b class="num tl-dsc">' + L2.score_a + ':' + L2.score_b + '</b>' +
             '<button class="btn sm" data-act="t-l-ref" data-m="' + esc(x.id) + '">점수판</button></div>';
         }).join('') : '') +
-        '<h3>끝난 경기 <span class="num muted">' + done.length + '</span></h3>' +
-        (done.length ? done.map(function (x, i) {
+        '<h3>끝난 경기 <span class="num muted">' + dAll.length + '</span></h3>' + (dAll.length ? dT2.bar : '') +
+        (done.length ? done.map(function (x) {
           var L2 = st.live[x.id];
-          return doneHead(ctx, s, done[i - 1], x) + '<button class="tl-row" data-act="t-l-edit" data-m="' + esc(x.id) + '">' + dot(s, x.group) + '<span class="tl-no num">' + stageLabel(x) + '</span><span class="tl-t">' + vs(ctx, s, x) + '</span><b class="num tl-dsc">' + L2.score_a + ':' + L2.score_b + '</b><span class="tl-go" aria-hidden="true">›</span></button>';
+          return '<button class="tl-row" data-act="t-l-edit" data-m="' + esc(x.id) + '">' + dot(s, x.group) + '<span class="tl-no num">' + stageLabel(x) + '</span><span class="tl-t">' + vs(ctx, s, x) + '</span><b class="num tl-dsc">' + L2.score_a + ':' + L2.score_b + '</b><span class="tl-go" aria-hidden="true">›</span></button>';
         }).join('') : '<p class="small muted">아직 끝난 경기가 없어요.</p>') + '</section>';
     }
     var tg = m.target || 21, err = edErr(m);
