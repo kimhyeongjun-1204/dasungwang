@@ -232,7 +232,7 @@ var TLive = (function () {
     // 12/17 22:16 김형준 "각 도우미(1시드 2시드 3시드) 맞춤형": 도우미가 뛰는 조가 담당 → 그 조 코트 칸 먼저, 코트 순서는 담당 코트만('전체'로 다 보기)
     var fc = focusOf(s, ctx), fCourts = fc === 'all' ? null : TT().gCourts(groupById(s, fc)).map(Number);
     var inF = function (no) { return !fCourts || fCourts.indexOf(+no) >= 0; };
-    var out = '<div class="tl-prog">' + focusBar(ctx, s, fc, fCourts);
+    var out = '<div class="tl-prog">' + poNeed(ctx, s, st.live) + focusBar(ctx, s, fc, fCourts);
     var cards = P.cards.filter(function (c) { return inF(c.no); });   // 12/18 김형준 "담당 눌렀을 때 자기 코트만"
     // 코트 칸
     out += '<section class="tl-courts" aria-label="코트">' + cards.map(function (c) {
@@ -299,6 +299,30 @@ var TLive = (function () {
       }).join('') || '<p class="small muted">아직 끝난 경기가 없어요.</p>' : '') + '</section>';
     return out + (awayLow ? awayHtml : '') + '</div>';
   }
+  // 12/18 리허설: 계단식·4강은 앞 경기가 끝날 때마다 돼장이 대회 관리에서 다음 경기를 추가해야 함 → 추가할 게 있으면 맨 위에 알림
+  function poNeed(ctx, s, live) {
+    var esc = ctx.esc, pm = ctx.pm(), news = [];
+    (s.groups || []).forEach(function (g) { news = news.concat(TT().buildPlayoff(s, live || {}, g.id, { lots: g.lots || [] }) || []); });
+    if (!news.length) return '';
+    return '<section class="card tl-po-need"><b>🏆 플레이오프 다음 경기를 추가해야 해요</b><ul>' + news.map(function (m) {
+      return '<li>' + (gFace(ctx, s, m.group) || dot(s, m.group)) + esc(gLabel(s, m.group)) + ' ' + stageLabel(m) + ' · ' + esc(teamName(s, pm, m.a)) + ' <i>vs</i> ' + esc(teamName(s, pm, m.b)) + '</li>';
+    }).join('') + '</ul>' + (TApp.isAdmin() ? '<button class="btn tl-gold" data-act="t-l-po-add"' + (A.poBusy ? ' disabled' : '') + '>추가하고 저장</button>' : '<p class="small muted">돼장에게 \'대회 관리 → 플레이오프 경기 추가\'를 눌러 달라고 해 주세요</p>') + '</section>';
+  }
+  // 돼장: 대회 관리 7번 '플레이오프 경기 추가 · 저장'과 같은 일(대회 판에 붙여 admin_tournament_save, 지금 rev)
+  TApp.act('t-l-po-add', function (el, ev, ctx, st) {
+    var t = cur(); if (!t || !TApp.isAdmin() || A.poBusy) return;
+    var news = []; (t.setup.groups || []).forEach(function (g) { news = news.concat(TT().buildPlayoff(t.setup, st.live || {}, g.id, { lots: g.lots || [] }) || []); });
+    if (!news.length) { ctx.toast('아직 추가할 플레이오프 경기가 없어요.'); return; }
+    var setup = JSON.parse(JSON.stringify(t.setup)); setup.matches = setup.matches.concat(news);
+    var t2 = {}; Object.keys(t).forEach(function (k) { t2[k] = t[k]; }); t2.setup = setup;
+    A.poBusy = true; ctx.render();
+    ctx.remote().tSave(ctx.token(), t2, t.rev || 0).then(function () {
+      A.poBusy = false; ctx.toast('플레이오프 경기를 추가했어요.'); return TApp.load();
+    }, function (e) {
+      A.poBusy = false; if (e && e.code === 'unauthorized') ctx.adminExpired();
+      ctx.toast(e && e.code === 'conflict' ? '다른 곳에서 먼저 바꿨어요. 새로 불러왔으니 다시 눌러 주세요.' : '저장하지 못했어요.'); TApp.load(); ctx.render();
+    });
+  });
   // 담당 조: A.focus(누른 칩) → 없으면 도우미가 뛰는 조 → 참가자 아니면 전체
   function groupById(s, gid) { return (s.groups || []).filter(function (g) { return g.id === gid; })[0] || null; }
   function focusOf(s, ctx) {
