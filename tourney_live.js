@@ -245,7 +245,7 @@ var TLive = (function () {
         var after = nextOn(s, live2, res, st.away, c.no, { courts: t.courts || [1, 2, 3], now: now, startMs: startOf(t) });
         return '<div class="tl-court on ready" style="' + gVar(s, rm.group) + '">' +
           '<div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b>' + (gFace(ctx, s, rm.group) || dot(s, rm.group)) + '<span class="tl-stage">' + stageLabel(rm) + '</span><span class="tl-ready">준비 중</span></div>' +
-          '<div class="tl-tms"><span class="tl-t">' + vs(ctx, s, rm) + '</span></div>' +
+          '<div class="tl-tms big"><span class="tl-t">' + vs(ctx, s, rm) + '</span></div>' +   // 12/18 10:42 준비 중이면 두 팀 이름 크게
           '<p class="tl-cref small muted">' + (refHint(ctx, s, st.live, rm, c.no) || '심판 아직 없음') + '</p>' +
           nextBox(ctx, s, { live: live2, away: st.away }, { no: c.no, next: after }, false) + '</div>';   // 심판 추천도 준비 중 경기를 뛰는 셈 치고
       }
@@ -305,8 +305,10 @@ var TLive = (function () {
   function focusBar(ctx, s, fc, fCourts) {
     // 12/18 김형준 "탭 코트순으로 닭 랍 소, 전체랑 각 조 위아래 바꿔"
     var esc = ctx.esc, gs = (s.groups || []).filter(function (g) { return TT().gCourts(g).length; }).slice().sort(function (a, b) { return Math.min.apply(null, TT().gCourts(a)) - Math.min.apply(null, TT().gCourts(b)); });
-    return '<div class="tl-focus"><span class="tl-focus-h">🎙 담당' + (fCourts ? ' <b>' + esc(gLabel(s, fc)) + '</b> · ' + fCourts.join('·') + '코트' : ' <b>전체</b>') + '</span><div class="tl-focus-all"><button data-act="t-l-focus" data-g="all" aria-pressed="' + (fc === 'all') + '">전체 코트</button></div><div class="chips">' +
-      gs.map(function (g) { return '<button data-act="t-l-focus" data-g="' + esc(g.id) + '" aria-pressed="' + (fc === g.id) + '">' + (gFace(ctx, s, g.id, true) || dot(s, g.id)) + esc(gLabel(s, g.id)) + '</button>'; }).join('') + '</div></div>';
+    // 12/18 10:41 김형준 "담당 닭갈비 말고 1코트, 2코트, 3·4코트로": 칩·제목은 코트 번호(조 얼굴은 그대로)
+    var cl = function (g) { return TT().gCourts(g).join('·') + '코트'; };
+    return '<div class="tl-focus"><span class="tl-focus-h">🎙 담당' + (fCourts ? ' <b>' + fCourts.join('·') + '코트</b>' : ' <b>전체</b>') + '</span><div class="tl-focus-all"><button data-act="t-l-focus" data-g="all" aria-pressed="' + (fc === 'all') + '">전체 코트</button></div><div class="chips">' +
+      gs.map(function (g) { return '<button data-act="t-l-focus" data-g="' + esc(g.id) + '" aria-pressed="' + (fc === g.id) + '">' + (gFace(ctx, s, g.id, true) || dot(s, g.id)) + esc(cl(g)) + '</button>'; }).join('') + '</div></div>';
   }
   // 12/17 '옮기기': 위·아래 한 칸, 다른 코트의 다음 경기로
   function mvBar(ctx, t, m, no, i, n) {

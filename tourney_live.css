@@ -358,3 +358,7 @@ button.tl-row:hover { background: var(--surface-2); }
 .tlv-rk { font-size: 1.4vw; }
 .tlv-bot { flex: none; }
 .tlv-empty { flex: 1 1 auto; }
+
+/* 12/18 10:42 준비 중 칸: 두 팀 이름 크게, 오른쪽 맞춤(점수 칸 자리) */
+.tl-tms.big .tl-t { font-size: 20px; font-weight: 800; line-height: 1.35; text-align: right; }
+.tl-tms.big .tl-t i { font-size: 15px; font-weight: 600; }

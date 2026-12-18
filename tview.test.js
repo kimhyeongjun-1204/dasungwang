@@ -1100,6 +1100,20 @@ test('12/18 리뷰 명장면: 접전·대승·골든 포인트(20:20 뒤 21:20)�
   assert.ok(!/<h2>오늘의 상<\/h2>/.test(html), '오늘의 상 칸은 명장면으로 바뀜');
 });
 
+// ---- 12/18 10:41 김형준 "코트는 작게, 중요한 정보인 상대 누군지와 상대 현재 순위를 크게, 작은 글자 몇 번째는 지워(왼쪽에 있으니)" ----
+test('12/18 내 경기 줄: 굵은 줄 = vs 상대(+ 상대 지금 순위), 작은 줄 = 코트만(N번째 없음). 조 경기 전엔 순위 없음', () => {
+  let html = draw('bracket', { live: {}, ui: { me: 'p01' } }).html;
+  let row = (html.match(/<li class="tv-mq [^"]*"[^>]*>[\s\S]*?<\/li>/) || [''])[0];
+  assert.ok(/<span class="tv-mq-b"><b>vs [\s\S]*?<\/b><small><b class="num">\d<\/b>코트<\/small><\/span>/.test(row), row);
+  assert.ok(!/번째<\/small>/.test(row) && !/tv-mq-rk/.test(row), '경기 전: 순위 칩 없음 · 작은 줄에 번째 없음');
+  html = draw('bracket', { live: LIVE_MID, ui: { me: 'p03' } }).html;   // 1-1 끝남 → 1시드 순위 있음
+  const mine = (html.match(/<section class="card tv-bmine"[\s\S]*?<\/section>/) || [''])[0];
+  row = (mine.match(/<li class="tv-mq (?!playing)[^"]*"[^>]*>[\s\S]*?<\/li>/) || [''])[0];
+  assert.ok(/<b>vs [\s\S]*?<span class="tv-mq-rk num">\d위<\/span><\/b>/.test(row), '상대 지금 순위 ' + row);
+  const gnx = (draw('bracket', { live: LIVE_MID, ui: { me: 'p99' }, g: '1' }).html.match(/<section class="card tv-gnext"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(!/ · \d+번째<\/small>/.test(gnx), '이 조 다음 경기도 작은 줄에 번째 없음');
+});
+
 // ---- 12/18 08:35 김형준 "상대 간단히 형준·진호 / 내 팀 랍스터 문구 필요없, 색 줄이고 형광펜 없어도 됨, 한 경기 15분 예상 지우고" ----
 test('12/18 내 팀 카드: "내 팀 · 조" 글자 없음, 한 경기 평균 문구 없음, 시작 전이면 17:30부터 셈', () => {
   const realNow = Date.now; Date.now = () => Date.parse('2026-12-18T08:35:00+09:00');

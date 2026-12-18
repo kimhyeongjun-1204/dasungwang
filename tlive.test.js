@@ -273,7 +273,7 @@ test('경기 진행: 회원은 못 봄, 돼장·도우미는 코트 칸·오래 
   const s0 = TA.st.list[0].setup, m22 = s0.matches.find(m => m.id === '2-2');
   assert.ok(/^<div class="tl-court on ready"/.test(card2) && /<span class="tl-ready">준비 중<\/span>/.test(card2), '2코트: 경기 중 칸 모양 + 준비 중 ' + card2.slice(0, 300));
   assert.ok(!/data-act="t-l-start" data-m="2-2" data-c="2"/.test(html), "바로 시작 없음");
-  assert.ok(/<div class="tl-tms"><span class="tl-t">/.test(card2) && !/tl-csc/.test(card2), '팀 이름 크게, 점수는 없음');
+  assert.ok(/<div class="tl-tms( big)?"><span class="tl-t">/.test(card2) && !/tl-csc/.test(card2), "팀 이름 크게, 점수는 없음");
   const after = Tourney.nextFixed(s0, Object.assign({}, TA.st.live, { '2-2': { status: 'playing', court: 2, score_a: 0, score_b: 0 } }), TA.st.away, 2, { courts: [1, 2, 3], now: NOW });
   assert.ok(after && after.m.id !== '2-2', '픽스처에 2-2 다음 경기가 있어야 의미 있음');
   const sug = (card2.match(/<div class="tl-sug[\s\S]*$/) || [''])[0];
@@ -869,6 +869,23 @@ test('12/18 늦은 사람 칸: 18:00 뒤 늦은 사람이 없으면 경기 진�
     p = pos(TL.views.progress(c, TA.st));
     assert.ok(p.a > p.c && p.a < p.q, '18:00 전이면 0명이어도 위 ' + JSON.stringify(p));
   } finally { TL.clock = real; }
+});
+
+// 12/18 10:41 김형준 "담당 닭갈비 말고 1코트, 2코트, 3·4코트로" · 10:42 "준비 중일 때 두 팀 이름을 크게"
+test('12/18 담당 칩·제목은 코트 번호로(조 얼굴은 그대로), 준비 중 칸 두 팀 이름은 크게(tl-tms big)', () => {
+  const c = open({ ui: { op: true, me: 'p7' }, token: 'op' });   // p7 = 2시드(2코트)
+  const st0 = TA.st.list[0].setup; st0.groups.find(g => g.id === '1').courts = [1, 3];
+  const html = TL.views.progress(c, TA.st);
+  const bar = (html.match(/<div class="tl-focus">[\s\S]*?<\/div><\/div>/) || [''])[0];
+  assert.ok(/🎙 담당 <b>2코트<\/b>/.test(bar) && !/담당 <b>[^<]*소갈비/.test(bar), bar.slice(0, 200));
+  const chips = [...bar.matchAll(/data-act="t-l-focus" data-g="(\w+)"[^>]*>([\s\S]*?)<\/button>/g)].map(x => [x[1], x[2].replace(/<[^>]+>/g, '')]);
+  assert.deepStrictEqual(chips, [['all', '전체 코트'], ['1', '1·3코트'], ['2', '2코트']], JSON.stringify(chips));
+  assert.ok(/data-g="1"[^>]*><i class="face/.test(bar) || /data-g="1"[^>]*><span class="tl-dot/.test(bar), '조 얼굴(또는 점)은 그대로');
+  delete st0.groups.find(g => g.id === '1').courts;
+  TA.onAct('t-l-focus', el({ 'data-g': 'all' }), {});
+  const all = TL.views.progress(c, TA.st);
+  const card2 = (all.match(/<div class="tl-court on ready"[\s\S]*?(?=<div class="tl-court|<\/section>)/) || [''])[0];
+  assert.ok(/<div class="tl-tms big"><span class="tl-t">/.test(card2), card2.slice(0, 300));
 });
 
 console.log('12/14 다른 코트 경기 당겨오기 · 지금 못 함 표시');
