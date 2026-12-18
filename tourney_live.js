@@ -174,7 +174,7 @@ var TLive = (function () {
   var A = {};
   function resetState() {
     A.pick = null; A.ask = null; A.doneOpen = false; A.grp = ''; A.avAdd = false; A.avPick = '';
-    A.editMatch = null; A.ea = null; A.eb = null;
+    A.editMatch = null; A.ea = null; A.eb = null; A.tBack = null;
     A.swap = false; A.dismissed = {}; A.queue = []; A.qm = null; A.sending = false; A.claimed = {};
     A.pin = ''; A.pinMsg = ''; A.pinBusy = false;
     A.focus = null; A.mv = null; A.mvBusy = false;   // 12/17 담당 조 · 옮기기
@@ -644,7 +644,8 @@ var TLive = (function () {
       : r.referee ? '심판: ' + esc(playerName(pm, r.referee)) + ' · 보기만 해요' : '심판이 아직 없어요 · 보기만 해요';
     return '<div class="tl-ref ' + r.mode + '"' + (L ? ' data-court="' + L.court + '"' : '') + '>' +
       // 12/18 11:33 김형준 "중간에 코트 바꾸니 코트 스위치 버튼도 중앙에": 두 팀 칸 사이 가운데(아래 막대에선 뺌)
-      '<div class="tl-halves">' + halves + '<button class="tl-swapc" data-act="t-l-swap" aria-pressed="' + A.swap + '" aria-label="코트 바꾸기">⇄<small>코트<br>바꾸기</small></button></div>' +
+      '<div class="tl-halves">' + halves + '<button class="tl-swapc" data-act="t-l-swap" aria-pressed="' + A.swap + '" aria-label="코트 바꾸기">⇄<small>코트<br>바꾸기</small></button>' +
+      (tab ? '<button class="tl-tback" data-act="t-l-tback" aria-label="뒤로 (점수는 저장돼 있어요)">‹ 뒤로</button>' : '') + '</div>' +   // 12/18 14:29 태블릿 왼쪽 위 뒤로가기
       '<p class="tl-rot" aria-hidden="true">폰을 가로로 돌려 주세요</p>' + (function (pop) { return pop ? '<div class="tl-dim" aria-hidden="true"></div>' + pop : ''; })(tab && mine && !tLeft(ctx, m.id) ? posAsk : ask) +
       '<div class="tl-rbar">' + close +
       '<span class="tl-who">' + (L ? L.court + '코트 · ' : '') + info + ' · ' + who + '</span>' +
@@ -791,8 +792,17 @@ var TLive = (function () {
     }
     tickOn(ctx);
     var s = t.setup, pm = ctx.pm(), m = playingOn(s, st.live, tb.court);
-    if (m) { st.ref = m.id; return api.views.ref(ctx, st); }
+    if (m && A.tBack !== m.id) { st.ref = m.id; return api.views.ref(ctx, st); }
     st.ref = null;
+    if (m) {   // 12/18 14:29 '‹ 뒤로': 점수는 서버에 있으니 코트 화면에 진행 중 경기와 점수, 다시 점수판으로
+      var Lm = st.live[m.id] || {};
+      return '<div class="tl-tab tl-tcourt"><div class="tl-tbar"><b>' + tb.court + '번코트</b><span>심판 태블릿</span><button class="tl-tlink" data-act="t-l-tcourt" data-c="">코트 바꾸기</button></div>' +
+        '<section class="tl-tnext" style="' + gVar(s, m.group) + '"><p class="tl-tn-h">진행 중인 경기 · 점수는 저장돼 있어요</p>' +
+        '<p class="tl-tn-g">' + (gFace(ctx, s, m.group) || dot(s, m.group)) + esc(gLabel(s, m.group)) + ' · ' + stageLabel(m) + ' · ' + (m.target || 21) + '점</p>' +
+        '<div class="tl-tn-vs"><div class="tl-tn-tm">' + esc(teamName(s, pm, m.a, ' · ')) + '</div><i>vs</i><div class="tl-tn-tm">' + esc(teamName(s, pm, m.b, ' · ')) + '</div></div>' +
+        '<p class="tl-tn-scw"><b class="tl-tn-sc num">' + (Lm.score_a || 0) + ' : ' + (Lm.score_b || 0) + '</b></p>' +
+        '<button class="tl-tstart" data-act="t-l-tresume">점수판으로 돌아가기</button></section></div>';
+    }
     var now = api.clock(), n = nextOn(s, st.live, st.res, st.away, tb.court, { courts: courts, now: now, startMs: startOf(t) });
     var last = lastOn(s, st.live, tb.court), LL = last && st.live[last.id];
     var side = function (mm, k) { return '<div class="tl-tn-tm">' + esc(teamName(s, pm, mm[k], ' · ')) + '</div>'; };
@@ -823,7 +833,12 @@ var TLive = (function () {
     });
   });
   TApp.act('t-l-pin-del', function (el, ev, ctx) { if (!A.pinBusy) { A.pin = A.pin.slice(0, -1); ctx.render(); } });
-  TApp.act('t-l-tcourt', function (el, ev, ctx) { TApp.tabletCourt(+el.getAttribute('data-c') || null); A.ask = null; ctx.render(); });
+  TApp.act('t-l-tcourt', function (el, ev, ctx) { TApp.tabletCourt(+el.getAttribute('data-c') || null); A.ask = null; A.tBack = null; ctx.render(); });
+  TApp.act('t-l-tback', function (el, ev, ctx, st) {
+    if (A.queue.length || A.sending) { ctx.toast('점수를 보내는 중이에요. 잠깐 뒤 다시 눌러 주세요.'); return; }
+    A.tBack = st.ref; A.ask = null; ctx.render();
+  });
+  TApp.act('t-l-tresume', function (el, ev, ctx) { A.tBack = null; ctx.render(); });
   TApp.act('t-l-tout', function (el, ev, ctx) { TApp.tabletOut(); ctx.render(); });
   TApp.act('t-l-tstart', function (el, ev, ctx) {
     var tb = TApp.tablet(), id = el.getAttribute('data-m'); if (!tb || !tb.court || !id) return;

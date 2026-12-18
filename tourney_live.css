@@ -384,3 +384,7 @@ button.tl-row:hover { background: var(--surface-2); }
 /* 12/18 14:21 수기 결과 넣기 켜기(맨 아래, 작게) */
 .tl-paper { text-align: center; margin: 18px 0 6px; }
 .tl-paper-tg { background: none; border: 0; color: var(--muted, #6b6475); font-size: 14px; text-decoration: underline; padding: 8px 10px; cursor: pointer; }
+/* 12/18 14:29 태블릿 점수판 왼쪽 위 뒤로가기(작게) */
+.tl-tback { position: absolute; left: 10px; top: 10px; z-index: 3; padding: 6px 12px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .55); background: rgb(0 0 0 / .35); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.tl-tn-scw { text-align: center; margin: 6px 0 12px; }
+.tl-tn-sc { font-size: 44px; font-weight: 900; }
