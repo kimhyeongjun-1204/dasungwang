@@ -457,7 +457,7 @@ var TView = (function () {
   function predCountsBox(ctx, s, pred, mine) {
     var TT2 = window.Tourney || Tourney, gs = TT2.predGroups(s), pm = ctx.pm(), counts = (pred && pred.counts) || {};
     if (!pred || !pred.n) return '';
-    return '<section class="card tv-pcnt"><div class="tv-h"><h2>시드별 예측</h2></div>' + gs.map(function (g) {   // 12/18 참여 인원은 예측 칸 머리에 한 번만
+    return '<section class="card tv-pcnt"><div class="tv-h"><h2>시드별 예측</h2><span class="small muted"><b class="num">' + pred.n + '</b>명 참여</span></div>' + gs.map(function (g) {   // 12/18 11:31 김형준 "N명 참여는 넣어"
       var c = counts[g] || {}, ts = (s.teams || []).filter(function (t) { return t.group === g; }).slice().sort(function (a, b) { return (c[b.id] || 0) - (c[a.id] || 0); });
       var max = Math.max.apply(null, ts.map(function (t) { return c[t.id] || 0; }).concat([1]));
       return '<div class="tv-pcnt-g" style="--g:' + gColor(s, g) + '"><div class="tv-pcnt-h">' + seedTag(ctx, s, g) + '</div>' + ts.map(function (t) {
