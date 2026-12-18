@@ -2689,3 +2689,7 @@ $ node logic.test.js; node deploy.test.js   (테스트 먼저 FAIL 2건 확인 �
 - 테스트 먼저 FAIL(tlive 1: 평소엔 버튼 없음) → tlive 83 · tview 101 · tapp 37 · tourney 98 · deploy 96 · logic 162 · tadmin 54 통과. 변이 2개(늘 켜짐 · 기억 안 함) 잡힘
 - 가짜 서버 브라우저(도우미, 390px): 처음 버튼 0개 → 맨 아래 누르면 4개 → 새로고침해도 4개
 
+## 185. 운영 DB: t_staff_result 함수 (2026-12-18)
+- 김형준이 Supabase SQL 편집기에서 Run(14:2x): #183 마이그레이션 본문 그대로 + 확인 줄
+- 결과(편집기 화면에서 읽음): fns = t_staff_po, t_staff_queue, t_staff_result (1 row)
+
