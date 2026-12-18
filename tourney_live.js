@@ -236,7 +236,7 @@ var TLive = (function () {
     var cards = P.cards.filter(function (c) { return inF(c.no); });   // 12/18 김형준 "담당 눌렀을 때 자기 코트만"
     // 코트 칸
     // 12/18 14:21 김형준 "버튼은 일단 숨기고, 문제 생기면": 맨 아래 '태블릿이 안 될 때 ›'로 그 기기에서만 켬(ddw-paper)
-    var paperOn = paperIsOn(ctx);
+    var paperOn = true;   // 12/18 17:19 김형준 "온오프 하지 말고 넣자" → 늘 보임(14:21 켜기·끄기는 뺌)
     out += '<section class="tl-courts" aria-label="코트">' + cards.map(function (c) {
       // 12/18 김형준 "바로 시작 없애고, 심판이 태블릿에서 시작 안 했으면 준비 중 빨간색"
       // 12/18 08:56 김형준 "바로 경기해야 되는데 난타 등으로 안 하고 있으면 '다음'으로 말고 경기 중일 때와 똑같이, 점수만 빼고"
@@ -304,8 +304,6 @@ var TLive = (function () {
           '<button class="btn sm" data-act="t-l-edit" data-m="' + esc(m.id) + '">점수 고치기</button></div>';
       }).join('') || '<p class="small muted">아직 끝난 경기가 없어요.</p>' : '') + '</section>';
     out += awayLow ? awayHtml : '';
-    out += paperOn ? '<p class="tl-paper small muted">수기 결과 넣기 켜짐 · 코트 칸에서 결과를 넣어요 <button class="tl-paper-tg" data-act="t-l-paper-tg">끄기</button></p>'
-      : '<p class="tl-paper"><button class="tl-paper-tg" data-act="t-l-paper-tg">태블릿이 안 될 때 ›</button></p>';
     return out + '</div>';
   }
   // 12/18 리허설: 계단식·4강은 앞 경기가 끝날 때마다 돼장이 대회 관리에서 다음 경기를 추가해야 함 → 추가할 게 있으면 맨 위에 알림

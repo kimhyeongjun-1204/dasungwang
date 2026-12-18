@@ -1174,15 +1174,9 @@ test('12/18 경기 진행: 다음 줄에 조 이름 없음("다음 1번째"), �
 test('12/18 수기 결과 넣기: 빈 코트 다음 경기·진행 중 경기에 "결과 넣기" → 결과 넣기 화면 → 저장하면 tStaffResult(토큰, 대회, 경기, 점수, 코트)', async () => {
   const c = open({ ui: { op: true, me: 'p99' }, token: 'op', away: {} });
   const mem = {}; c.ls = { get: k => (k in mem ? mem[k] : null), set: (k, v) => { mem[k] = String(v); } };
-  // 12/18 14:21 김형준: 평소엔 숨김, 맨 아래 '태블릿이 안 될 때 ›'로 그 기기에서 켬
+  // 12/18 17:19 김형준 "온오프 하지 말고 넣자(태블릿 가져오는 사람 6시 도착)": 늘 보임, 켜기·끄기 없음
   let html = TL.views.progress(c, TA.st);
-  assert.ok(!/data-act="t-l-paper"/.test(html), '평소엔 버튼 없음');
-  assert.ok(/<button class="tl-paper-tg" data-act="t-l-paper-tg">태블릿이 안 될 때 ›<\/button>/.test(html), '맨 아래 켜기');
-  assert.ok(html.lastIndexOf('tl-paper-tg') > html.lastIndexOf('tl-done'), '완료보다 아래');
-  TA.onAct('t-l-paper-tg', el({}), {});
-  assert.strictEqual(mem['ddw-paper'], '1', '이 기기에 기억');
-  html = TL.views.progress(c, TA.st);
-  assert.ok(/수기 결과 넣기 켜짐/.test(html) && /data-act="t-l-paper-tg">끄기</.test(html), '켜짐 · 끄기');
+  assert.ok(!/tl-paper-tg|태블릿이 안 될 때/.test(html), '켜기·끄기 없음');
   const res = [...html.matchAll(/<button class="tl-lnk" data-act="t-l-paper" data-m="([^"]+)" data-c="(\d+)">([^<]+)<\/button>/g)].map(x => x[1] + '@' + x[2] + ':' + x[3]);
   assert.deepStrictEqual(res, ['1-1@1:결과 넣기', '2-2@2:수기 결과 넣기'], JSON.stringify(res) + html.slice(0, 200));
   TA.onAct('t-l-paper', el({ 'data-m': '2-2', 'data-c': '2' }), {});
