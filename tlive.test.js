@@ -650,11 +650,14 @@ function openTab(o) {
   c.ls = { get: k => (k in m ? m[k] : null), set: (k, v) => { m[k] = String(v); }, del: k => { delete m[k]; } };
   c.mem = m;
   c.remote().tabletLogin = pin => { c.calls.push(['tabletLogin', pin]); return o.loginFail ? Promise.reject({ code: o.loginFail }) : Promise.resolve(pin === '1234' ? 'tab-tok' : null); };
+  // 12/18 16:36 PIN 없이 열기: 기본은 대회 날이 아님(not_today) → 예전 PIN 화면
+  c.remote().tabletOpen = () => { c.calls.push(['tabletOpen']); return o.openTok ? Promise.resolve(o.openTok) : Promise.reject({ code: o.openFail || 'not_today' }); };
   TA.init(c); location.hash = '#tablet';
   return c;
 }
 test('12/2 태블릿: PIN 화면(숫자 버튼) → 4자리 누르면 tabletLogin, 틀리면 안내하고 지움, 맞으면 코트 고르기', async () => {
   const c = openTab({ tok: null });
+  TA.standalonePage(); await tick(); await tick();   // 대회 날이 아니면(not_today) PIN 화면
   let html = TA.standalonePage();
   assert.ok(/심판 태블릿/.test(html) && /data-act="t-l-pin" data-v="1"/.test(html) && /data-act="t-l-pin" data-v="0"/.test(html));
   ['9', '9', '9'].forEach(d => TA.onAct('t-l-pin', el({ 'data-v': d }), {}));
@@ -675,6 +678,7 @@ test('12/2 태블릿: PIN 화면(숫자 버튼) → 4자리 누르면 tabletLogi
 });
 test('12/2 태블릿: 5번 틀려 잠기면(locked) 1분 뒤 다시', async () => {
   const c = openTab({ tok: null, loginFail: 'locked' });
+  TA.standalonePage(); await tick(); await tick();
   ['1', '1', '1', '1'].forEach(d => TA.onAct('t-l-pin', el({ 'data-v': d }), {}));
   await tick(); await tick();
   assert.ok(/1분 뒤/.test(TA.standalonePage()));
@@ -1228,6 +1232,34 @@ test('12/18 태블릿 뒤로가기: 점수판 왼쪽 위 "‹ 뒤로" → 코트
   TA.onAct('t-l-tback', el({}), {});
   assert.ok(/data-act="t-l-pt"/.test(TA.standalonePage()) && c.toasts.some(x => /보내는 중/.test(x)), c.toasts.join('|'));
   TL.A.queue.length = 0;
+  location.hash = '';
+});
+
+// 12/18 16:36 김형준 "심판 태블릿 로그인 핀 없애줘" → 대회 당일엔 PIN 없이 바로 코트 고르기
+test('12/18 태블릿 PIN 없이: 열쇠 없으면 tabletOpen 한 번 → 받으면 이 기기에 기억하고 코트 고르기, 인터넷 오류면 다시 열기 버튼', async () => {
+  let c = openTab({ tok: null, openTok: 'open-tok' });
+  let html = TA.standalonePage();
+  assert.ok(/여는 중/.test(html) && !/data-act="t-l-pin"/.test(html), '여는 중(PIN 화면 아님) ' + html.slice(0, 200));
+  TA.standalonePage();
+  await tick(); await tick();
+  assert.strictEqual(c.calls.filter(x => x[0] === 'tabletOpen').length, 1, '한 번만');
+  assert.strictEqual(c.mem['ddw-ttok'], 'open-tok', '열쇠 기억');
+  html = TA.standalonePage();
+  assert.ok(/코트를 선택하세요/.test(html) && !/t-l-pin/.test(html), html.slice(0, 200));
+  // 인터넷 오류 → 안내 + 다시 열기
+  c = openTab({ tok: null, openFail: 'network' });
+  TA.standalonePage(); await tick(); await tick();
+  html = TA.standalonePage();
+  assert.ok(/인터넷 연결을 확인해 주세요/.test(html) && /data-act="t-l-topen">다시 열기</.test(html) && !/t-l-pin"/.test(html), html.slice(0, 300));
+  // 나가기 누르면 바로 다시 열지 않음
+  c = openTab({ tok: null, openTok: 'open-tok' });
+  TA.standalonePage(); await tick(); await tick();
+  TA.onAct('t-l-tout', el({}), {});
+  html = TA.standalonePage(); await tick();
+  assert.ok(/태블릿에서 나왔어요/.test(html) && /data-act="t-l-topen"/.test(html) && c.mem['ddw-ttok'] === undefined, html.slice(0, 300));
+  assert.strictEqual(c.calls.filter(x => x[0] === 'tabletOpen').length, 1, '나간 뒤엔 다시 안 엶');
+  TA.onAct('t-l-topen', el({}), {}); TA.standalonePage(); await tick(); await tick();
+  assert.ok(/코트를 선택하세요/.test(TA.standalonePage()), '다시 열기');
   location.hash = '';
 });
 

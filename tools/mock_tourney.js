@@ -103,6 +103,13 @@ function create(ctx) {
       if (ctx.roleOf(a.token) !== 'admin') return ctx.fail(res, 'unauthorized');
       const m = preds.get(a.p_tid); ctx.send(res, 200, JSON.stringify(!!(m && m.delete(a.p_pid))));
     },
+    // 12/18 schema.sql tablet_open 흉내: 대회 날(MOCK_TDATE 또는 오늘)에 공개·진행 중 대회가 있으면 PIN 없이 열쇠
+    tablet_open: (a, res) => {
+      const day = new Date(ctx.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      if (!S.tournaments.some(t => ['published', 'live'].includes(t.status) && t.date === day)) return ctx.fail(res, 'not_today');
+      const tok = 'tab-' + Math.random().toString(36).slice(2); TB.sessions.set(tok, ctx.now() + 86400e3);
+      ctx.send(res, 200, JSON.stringify(tok));
+    },
     tablet_login: (a, res) => {
       if (TB.lockedUntil > ctx.now()) return ctx.fail(res, 'locked');
       if (String(a.p_pin || '') !== TB.pin) {
