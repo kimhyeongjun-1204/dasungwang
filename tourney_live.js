@@ -474,7 +474,7 @@ var TLive = (function () {
   });
 
   // ---------- 2. 점수 고치기 ----------
-  function edErr(m) { return A.editNew ? TT().earlyScoreError(m, A.ea, A.eb) : TT().finalScoreError(m, A.ea, A.eb); }   // 12/18 20:45 결과 넣기는 목표 점수 아래도
+  function edErr(m) { return TT().earlyScoreError(m, A.ea, A.eb); }   // 12/18 20:45·20:54 결과 넣기·점수 고치기 모두 목표 점수 아래도(비기면 안 됨)
   function edMsg(m) {
     var e = edErr(m);
     return e ? scoreErrText(e, m, A.ea, A.eb) : A.ea + ' : ' + A.eb + ' 저장할 수 있어요';
@@ -561,6 +561,16 @@ var TLive = (function () {
       }, function (e) {
         if (e && e.code === 'unauthorized') ctx.adminExpired();
         ctx.toast(e && e.code === 'already_done' ? '이미 끝난 경기예요. 완료 목록에서 점수 고치기로 바꿔 주세요.' : e && e.code === 'bad_score' ? scoreErrText('bad_score', m, A.ea, A.eb) : '저장하지 못했어요. 인터넷 연결을 확인해 주세요.');
+        TApp.load(); ctx.render();
+      });
+      return;
+    }
+    if (TT().finalScoreError(m, A.ea, A.eb)) {   // 12/18 20:54 목표 점수 아래로 고치기 → 도우미 전용 서버 함수
+      ctx.remote().tStaffEdit(ctx.token(), t.id, m.id, A.ea, A.eb).then(function () {
+        A.editMatch = null; ctx.toast('점수를 고쳤어요.'); ctx.render(); return TApp.load();
+      }, function (e) {
+        if (e && e.code === 'unauthorized') ctx.adminExpired();
+        ctx.toast(e && e.code === 'bad_score' ? scoreErrText('tie', m, A.ea, A.eb) : '저장하지 못했어요. 인터넷 연결을 확인해 주세요.');
         TApp.load(); ctx.render();
       });
       return;

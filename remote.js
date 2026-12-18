@@ -146,6 +146,7 @@ var Remote = (function () {
       tabletOpen: function () { return rpc('tablet_open', {}); },   // 12/18 대회 당일엔 PIN 없이
       // 우승 예측(12/16, migrations_2026-12-16_tourney_pred.sql): 회원 열쇠로 내기·내 것 보기, 공개판은 누구나(마감 전엔 수만)
       tPredSubmit: function (token, tid, picks) { return rpc('t_pred_submit', { token: token, p_tid: tid, p_picks: picks }); },
+      tStaffEdit: function (token, tid, match, a, b) { return rpc('t_staff_edit', { token: token, p_tid: tid, p_match: match, p_a: a, p_b: b }); },   // 12/18 20:54 목표 점수 아래로 고치기
       tStaffResult: function (token, tid, match, a, b, court) { return rpc('t_staff_result', { token: token, p_tid: tid, p_match: match, p_a: a, p_b: b, p_court: court == null ? null : court }); },   // 12/18 수기 점수판 결과 바로 넣기
       tStaffPo: function (token, tid, matches, rev) { return rpc('t_staff_po', { token: token, p_tid: tid, p_matches: matches, p_expected_rev: rev }); },   // 12/18 도우미도 플레이오프 다음 경기 붙이기
       tStaffQueue: function (token, tid, court, ids, move, rev) { return rpc('t_staff_queue', { token: token, p_tid: tid, p_court: court, p_ids: ids, p_move: move, p_expected_rev: rev }); },   // 12/17 도우미 순서·코트 옮기기
