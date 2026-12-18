@@ -62,7 +62,7 @@ function create(ctx) {
       const role = ctx.roleOf(a.token); if (role !== 'admin' && role !== 'operator') return ctx.fail(res, 'unauthorized');
       const t = tour(a.p_tid); if (!t || !['published', 'live'].includes(t.status)) return ctx.fail(res, 'not_open');
       const m = t.setup.matches.find(x => x.id === a.p_match); if (!m) return ctx.fail(res, 'no_match');
-      if (T.finalScoreError(m, a.p_a, a.p_b)) return ctx.fail(res, 'bad_score');
+      if (T.earlyScoreError(m, a.p_a, a.p_b)) return ctx.fail(res, 'bad_score');   // 12/18 20:45 목표 점수 아래도
       if (a.p_court != null && !t.courts.includes(a.p_court)) return ctx.fail(res, 'bad_court');
       let l = liveOf(t.id, m.id); if (l && l.status === 'done') return ctx.fail(res, 'already_done');
       if (!l) { l = { tournament_id: t.id, match_id: m.id, status: 'done', court: null, played_court: a.p_court == null ? null : a.p_court, score_a: a.p_a, score_b: a.p_b, referee: null, version: 1, started_at: iso(), finished_at: iso(), updated_at: iso() }; S.live.push(l); }
@@ -210,7 +210,7 @@ function create(ctx) {
       if (a.p_action === 'edit') {
         if (!mgr) return ctx.fail(res, 'unauthorized');
         if (!l || l.status !== 'done') return ctx.fail(res, 'not_done');
-        if (T.finalScoreError(m, a.p_a, a.p_b)) return ctx.fail(res, 'bad_score');
+        if (T.earlyScoreError(m, a.p_a, a.p_b)) return ctx.fail(res, 'bad_score');   // 12/18 20:45 목표 점수 아래도
         Object.assign(l, { score_a: a.p_a, score_b: a.p_b, version: l.version + 1, updated_at: iso() }); logIt('edit', l);
         return ok();
       }

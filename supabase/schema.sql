@@ -1632,7 +1632,7 @@ begin
   select x into m from jsonb_array_elements(t.setup->'matches') x where x->>'id' = p_match limit 1;
   if m is null then raise exception 'no_match'; end if;
   tgt := coalesce((m->>'target')::int, 21); sa0 := coalesce((m->>'start_a')::int, 0); sb0 := coalesce((m->>'start_b')::int, 0);
-  if p_a is null or p_b is null or p_a < sa0 or p_b < sb0 or p_a > tgt or p_b > tgt or (p_a = tgt) = (p_b = tgt) then raise exception 'bad_score'; end if;
+  if p_a is null or p_b is null or p_a < sa0 or p_b < sb0 or p_a > tgt or p_b > tgt or p_a = p_b then raise exception 'bad_score'; end if;   -- 12/18 20:45 목표 점수 아래도 됨(비기면 안 됨)
   if p_court is not null and not (p_court = any (t.courts)) then raise exception 'bad_court'; end if;
   perform pg_advisory_xact_lock(hashtext('t_live:' || p_tid));   -- t_action과 같은 잠금
   select * into l from public.t_live where tournament_id = p_tid and match_id = p_match for update;

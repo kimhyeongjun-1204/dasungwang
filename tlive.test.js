@@ -1257,4 +1257,26 @@ test('12/18 태블릿 PIN 없이: 열쇠 없으면 tabletOpen 한 번 → 받으
   location.hash = '';
 });
 
+// 12/18 20:45 김형준 "21점 안 돼도 경기 끝낼 수 있게, 13:15로 끝낸대" → 도우미 결과 넣기는 목표 점수 아래여도(이긴 팀이 더 높으면) 저장
+test('12/18 결과 넣기: 21점 아니어도 13:15 저장(tStaffResult), 비기면 막음, 목표 넘으면 막음 · 점수 고치기(끝난 경기)는 그대로', async () => {
+  const c = open({ ui: { op: true, me: 'p99' }, token: 'op', away: {} });
+  TA.onAct('t-l-paper', el({ 'data-m': '2-2', 'data-c': '2' }), {});
+  TL.A.ea = 13; TL.A.eb = 15;
+  let html = TL.views.score(c, TA.st);
+  assert.ok(/13 : 15 저장할 수 있어요/.test(html) && /목표 점수가 안 돼도/.test(html), html.slice(0, 900));
+  const saved = []; c.remote().tStaffResult = (...a) => { saved.push(a); return Promise.resolve({}); };
+  c.remote().tournaments = () => Promise.resolve([TOUR()]);
+  TL.A.ea = 15; TL.A.eb = 15; TA.onAct('t-l-ed-save', el({}), {});
+  assert.ok(c.toasts.some(x => /비기면/.test(x)) && !saved.length, '비기면 막음 ' + c.toasts.join('|'));
+  TL.A.ea = 22; TL.A.eb = 15; TA.onAct('t-l-ed-save', el({}), {});
+  assert.ok(!saved.length, '목표 넘으면 막음');
+  TL.A.ea = 13; TL.A.eb = 15; TA.onAct('t-l-ed-save', el({}), {});
+  await tick(); await tick();
+  assert.deepStrictEqual(saved, [['op', 't1', '2-2', 13, 15, 2]]);
+  // 끝난 경기 점수 고치기는 예전 규칙(한쪽만 목표 점수)
+  TA.onAct('t-l-edit', el({ 'data-m': '2-1' }), {});
+  TL.A.ea = 13; TL.A.eb = 15;
+  assert.ok(/한쪽만 21점이어야 해요/.test(TL.views.score(c, TA.st)), '점수 고치기는 그대로');
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });

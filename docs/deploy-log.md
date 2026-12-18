@@ -2725,3 +2725,10 @@ $ node logic.test.js; node deploy.test.js   (테스트 먼저 FAIL 2건 확인 �
 - 바꾼 것: 경기 진행 코트 칸에 '수기 결과 넣기'(준비 중·빈 코트)·'결과 넣기'(진행 중)가 늘 보임. 맨 아래 '태블릿이 안 될 때 ›' 켜기·끄기는 뺌(#184 되돌림)
 - tlive 85 · tview 101 · tapp 37 · tourney 98 · deploy 96 · logic 162 · tadmin 54. 변이(늘 숨김) → 수기 결과 테스트 FAIL로 잡힘
 
+## 192. 도우미 결과 넣기: 목표 점수 안 돼도 끝내기 (2026-12-18)
+- 요청: 20:45 김형준 "21점 안 되어도 경기 끝낼 수 있게 해, 13:15로 끝낸대"
+- 바꾼 것: 서버 t_staff_result 점수 검사를 '시작 점수 이상 · 목표 이하 · 비기지 않음'으로(supabase/migrations_2026-12-18_staff_result_early.sql, schema.sql도). 화면 '결과 넣기'(수기 결과 넣기·진행 중 결과 넣기)도 같은 검사(tourney.js earlyScoreError) + 안내 한 줄. 태블릿 '경기 끝내기'·끝난 경기 '점수 고치기'는 그대로(한쪽만 목표 점수)
+- 순위: standings는 점수 큰 팀을 이긴 팀으로 셈 → 13:15도 그대로 1승·득실 반영
+- 테스트 먼저 FAIL(SQL 1 · tlive 1) → SQL 17 ok · tlive 86 · tview 101 · tapp 37 · tourney 98 · deploy 96 · logic 162 · tadmin 54. 변이 2개(화면 늘 예전 규칙 · 서버 비김 검사 없앰) 잡힘
+- 운영 DB는 SQL 편집기 Run 필요
+
