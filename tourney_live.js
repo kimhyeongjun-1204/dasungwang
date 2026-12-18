@@ -249,8 +249,12 @@ var TLive = (function () {
           '<p class="tl-cref small muted">' + (refHint(ctx, s, st.live, rm, c.no) || '심판 아직 없음') + '</p>' +
           nextBox(ctx, s, { live: live2, away: st.away }, { no: c.no, next: after }, false) + '</div>';   // 심판 추천도 준비 중 경기를 뛰는 셈 치고
       }
-      if (!c.m) return '<div class="tl-court free"><div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b>' + (c.next ? '' : '<span class="small muted">비어 있음</span>') + '</div>' + nextBox(ctx, s, st, c, true) +
-        (!c.next || c.next.why ? pullBox(ctx, s, st, c.no, 't-l-start') : '') + '</div>';
+      // 12/18 늦은 사람 때문에 다음 경기를 못 하면: 같은 코트 순서에서 지금 할 수 있는 첫 경기를 한 번에 맨 위로(⤒ 먼저 하기)
+      var skip = !c.m && c.next && c.next.why ? TT().sameCourtNext(s, st.live, st.away, c.no, { courts: t.courts || [1, 2, 3], now: now, startMs: startOf(t) }) : null;
+      var skipBox = skip ? '<div class="tl-skip"><p class="small muted">이 코트에서 먼저 할 수 있는 경기</p><div class="tl-skip-r">' + (gFace(ctx, s, skip.m.group) || dot(s, skip.m.group)) +
+        '<span class="tl-skip-t">' + stageLabel(skip.m) + '<br>' + vs(ctx, s, skip.m) + '</span><button class="btn sm tl-gold" data-act="t-l-mv" data-m="' + esc(skip.m.id) + '" data-c="' + c.no + '" data-d="top">⤒ 먼저 하기</button></div></div>' : '';
+      if (!c.m) return '<div class="tl-court free"><div class="tl-chd"><b class="tl-cn">' + c.no + '코트</b>' + (c.next ? '' : '<span class="small muted">비어 있음</span>') + '</div>' + nextBox(ctx, s, st, c, true) + skipBox +
+        (!c.next || (c.next.why && !skip) ? pullBox(ctx, s, st, c.no, 't-l-start') : '') + '</div>';
       var m = c.m, L = c.L, ask = A.ask && A.ask.m === m.id ? A.ask.kind : null;
       var win = L.score_a > L.score_b ? m.a : m.b;
       return '<div class="tl-court on' + (c.long ? ' long' : '') + '" style="' + gVar(s, m.group) + '">' +

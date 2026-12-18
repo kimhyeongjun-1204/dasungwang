@@ -362,3 +362,10 @@ button.tl-row:hover { background: var(--surface-2); }
 /* 12/18 10:42 준비 중 칸: 두 팀 이름 크게, 오른쪽 맞춤(점수 칸 자리) */
 .tl-tms.big .tl-t { font-size: 20px; font-weight: 800; line-height: 1.35; text-align: right; }
 .tl-tms.big .tl-t i { font-size: 15px; font-weight: 600; }
+
+/* 12/18 늦은 사람 때문에 다음 경기를 못 할 때: 같은 코트에서 먼저 할 경기 */
+.tl-skip { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line, #E3E6EE); }
+.tl-skip p { margin: 0 0 6px; }
+.tl-skip-r { display: flex; align-items: center; gap: 8px; }
+.tl-skip-t { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; word-break: keep-all; }
+.tl-skip-t i { font-style: normal; color: var(--text-2); margin: 0 3px; }
