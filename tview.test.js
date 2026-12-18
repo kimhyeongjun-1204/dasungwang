@@ -1176,3 +1176,15 @@ test('12/18 내 팀 카드: 우리 팀을 우승으로 고른 사람 수', () =>
 });
 
 chain.then(() => console.log(`\n${passed} passed`));
+
+// ---- 12/18 13:12 김형준 "밴드 단톡에 보내게 대진표 사진": 두 코트 쓰는 조(소갈비 3·4)는 전체 순서 줄마다 몇 코트인지 ----
+test('12/18 대진 전체 순서: 코트가 둘인 조는 대기 줄에 "N코트"(경기 court, 없으면 조 첫 코트), 한 코트 조는 그대로 "대기"', () => {
+  const s = mkSetup(); s.groups[1].court = 3; s.groups[1].courts = [3, 4];   // 운영 모양(court + courts)
+  s.matches.filter(m => m.group === '2').forEach((m, i) => { m.court = i % 2 ? 4 : 3; });
+  delete s.matches.find(m => m.id === '2-6').court;   // court 없으면 조 첫 코트(3)
+  const { html } = draw('bracket', { setup: s, live: { '2-2': P(4, 5, 3) }, g: '2' });
+  const rows = [...html.matchAll(/<div class="tv-lrow (\w+)">[\s\S]*?<span class="tv-ls [^"]*">([\s\S]*?)<\/span><\/div>/g)].map(x => x[1] + ':' + x[2].replace(/<[^>]+>/g, ''));
+  assert.deepStrictEqual(rows, ['wait:3코트 대기', 'playing:지금 4코트 5:3', 'wait:3코트 대기', 'wait:4코트 대기', 'wait:3코트 대기', 'wait:3코트 대기'], JSON.stringify(rows));
+  const one = draw('bracket', { live: {}, g: '1' }).html;
+  assert.ok(/<span class="tv-ls wait">대기<\/span>/.test(one) && !/코트 대기/.test(one), '한 코트 조는 그대로');
+});
