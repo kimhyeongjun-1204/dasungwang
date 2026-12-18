@@ -1290,4 +1290,25 @@ test('12/18 결과 넣기: 21점 아니어도 13:15 저장(tStaffResult), 비기
   assert.ok(c.calls.filter(x => x[0] === 'tAction').length > n0, '예전 edit');
 });
 
+// 12/18 21:05 김형준 "완료된 경기 시드별 정렬 및 최신순(최근에 끝난 경기를 맨 위로)" — finished_at은 서버에서 글자(ISO)로 옴
+test('12/18 완료 목록: 시드(조) 순서 → 그 안에서 최근에 끝난 경기 먼저, 조마다 머리 줄 · 점수 고치기 목록도 같은 순서', () => {
+  const iso = m => new Date(NOW - m * 60e3).toISOString();
+  const live = {
+    '1-1': { status: 'done', played_court: 1, score_a: 21, score_b: 15, version: 3, started_at: iso(90), finished_at: iso(80) },
+    '1-2': { status: 'done', played_court: 1, score_a: 21, score_b: 9, version: 3, started_at: iso(40), finished_at: iso(5) },
+    '2-1': { status: 'done', played_court: 2, score_a: 21, score_b: 10, version: 3, started_at: iso(30), finished_at: iso(20) },
+    '2-2': { status: 'done', played_court: 2, score_a: 19, score_b: 21, version: 3, started_at: iso(15), finished_at: iso(2) },
+  };
+  const c = open({ ui: { op: true, me: 'p99' }, token: 'op', live, away: {} });
+  TA.onAct('t-l-done', el({}), {});
+  const html = TL.views.progress(c, TA.st);
+  const sec = html.slice(html.indexOf('tl-done'));
+  const ids = [...sec.matchAll(/data-act="t-l-edit" data-m="([^"]+)"/g)].map(x => x[1]);
+  assert.deepStrictEqual(ids, ['1-2', '1-1', '2-2', '2-1'], JSON.stringify(ids));
+  assert.strictEqual((sec.match(/class="tl-dgh"/g) || []).length, 2, '조마다 머리 줄');
+  const sv = TL.views.score(c, TA.st);
+  const ids2 = [...sv.matchAll(/data-act="t-l-edit" data-m="([^"]+)"/g)].map(x => x[1]);
+  assert.deepStrictEqual(ids2, ['1-2', '1-1', '2-2', '2-1'], '점수 고치기 목록 ' + JSON.stringify(ids2));
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });
