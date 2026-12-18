@@ -747,6 +747,12 @@ test('클럽 홈 행사 카드: live 링크가 있으면 "실시간 점수판" �
   assert.ok(/청백전 바로가기/.test(h), '버튼 글자는 "청백전" (2026-11-27, "실시간 점수판"에서 바뀜)');
   assert.ok(/if \(e\.live\) return '<div class="ev-mini ev-live">'/.test(h), 'live 있는 행사만 링크 두 개를 담는 div (a 안에 a 금지)');
 });
+test('12/18 외부 검토 "당일엔 뚱뚱배가 4번 나옴": 대회 상자가 뜨는 날엔 그날 행사 카드·다가오는 일정에서 대회 날을 뺌', () => {
+  const h = appSrc.match(/function viewHome\(\) \{[\s\S]*?\n  \}\n/)[0];
+  assert.ok(/var hc = TApp\.homeCard\(\), tday = hc && TApp\.cur\(\) && TApp\.cur\(\)\.date === t \? t : null;/.test(h), '대회 상자가 뜨고 오늘이 대회 날이면 tday');
+  assert.ok(/Club\.EVENTS\.filter\(function \(e\) \{ return e\.date >= t && e !== hero && e\.date !== tday; \}\)/.test(h), '행사 작은 카드에서 뺌');
+  assert.ok(/Club\.upcoming\(t, L\.seasonDays\(work\.settings\), Club\.EVENTS\.filter\(function \(e\) \{ return e\.date !== tday; \}\), 4\)/.test(h), '다가오는 일정에서 뺌');
+});
 test('클럽 홈: 행사 당일(heroEvent)엔 그 행사가 맨 위 큰 카드, 다승왕은 작은 카드로 자리 바꿈, 글씨는 "청백전" (2026-11-27)', () => {
   const h = appSrc.match(/function viewHome\(\) \{[\s\S]*?\n  \}\n/)[0];
   assert.ok(/Club\.heroEvent\(t\)/.test(h), '오늘의 큰 행사 확인');

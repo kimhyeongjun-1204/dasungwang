@@ -227,7 +227,9 @@
     var pct = h.total ? Math.round(h.done / h.total * 100) : 0;
     // 행사 당일(청백전 등, 따로 페이지가 있는 행사)엔 그 행사가 맨 위 큰 카드, 다승왕은 작은 카드로 자리 바꿈 (2026-11-27)
     var hero = Club.heroEvent(t), dswOff = Club.dswPaused(t);   // 12/17 김형준: 토요일(12/19)까지 다승왕 상자 내림, 뚱뚱배 상자가 메인
-    out += TApp.homeCard();   // 뚱뚱배 대회 카드 (대회 기간에만, tourney_view.js)
+    // 12/18 외부 검토 "당일엔 뚱뚱배가 4번 나옴": 대회 상자가 뜨는 대회 날엔 행사 카드·다가오는 일정에서 그날을 뺌(상자가 입구)
+    var hc = TApp.homeCard(), tday = hc && TApp.cur() && TApp.cur().date === t ? t : null;
+    out += hc;   // 뚱뚱배 대회 카드 (대회 기간에만, tourney_view.js)
     if (hero || !dswOff) out += '<h2 class="home-h">진행 중</h2>';
     if (hero) out += '<a class="ev-card cb" href="' + esc(hero.live) + '" target="_blank" rel="noopener"><span class="cb-tags"><span class="ev-tag">D-DAY · 오늘</span><span class="cb-vs"><i class="cb-blue">청팀</i><b>VS</b><i class="cb-white">백팀</i></span></span>' +
       '<span class="ev-title cb-title" aria-label="' + esc(hero.short) + '"><span class="c1">청</span><span class="c2">백</span><span class="c3">전</span></span>' +
@@ -238,7 +240,7 @@
       '<span class="ev-bar" aria-label="시즌 진행 ' + h.done + '/' + h.total + '주"><i style="width:' + pct + '%"></i></span>' +
       '<span class="ev-meta num">' + (h.first ? md(h.first) + '–' + md(h.last) : '') + ' · ' + h.done + '/' + h.total + '주 완료</span>' +
       '<span class="ev-act"><span>' + nextTxt + tier + '</span><b>바로가기 ›</b></span></button>';
-    var evs = Club.EVENTS.filter(function (e) { return e.date >= t && e !== hero; });
+    var evs = Club.EVENTS.filter(function (e) { return e.date >= t && e !== hero && e.date !== tday; });
     var dswMini = hero && !dswOff ? '<button class="ev-mini dsw-mini" data-act="tab" data-v="week"><span class="ev-dday">' + esc(st) + '</span><b>돼지지옥 다승왕전</b>' +
       '<small class="num">' + h.done + '/' + h.total + '주 완료 · ' + esc(nextTxt) + '</small><span class="ev-link">바로가기 ›</span></button>' : '';
     if (evs.length || dswMini) out += '<div class="hm-evs">' + dswMini + evs.map(function (e) {
@@ -255,7 +257,7 @@
       return bandLink(x.post, 'hm-n', '<span class="chip ' + (KCLS[x.kind] || 'k-rule') + '">' + esc(x.kind) + '</span><span class="hm-nt"><b>' + esc(x.title) + '</b>' +
         (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><span class="hm-go" aria-hidden="true">›</span>');
     }).join('') + '</div>';
-    var up = Club.upcoming(t, L.seasonDays(work.settings), Club.EVENTS, 4);
+    var up = Club.upcoming(t, L.seasonDays(work.settings), Club.EVENTS.filter(function (e) { return e.date !== tday; }), 4);
     if (up.length) {
       out += '<h2 class="home-h">다가오는 일정</h2><div class="card sched">' + up.map(function (u) {
         var p = u.date.split('-'), ev = u.kind === 'event' ? u.ev : null, last = !ev && u.date === h.last;

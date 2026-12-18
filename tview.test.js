@@ -370,7 +370,7 @@ test('standings: 열 순서 순위·팀·승·패·득실, 내 팀 표시, 진�
   const th = [...html.match(/<thead>[\s\S]*?<\/thead>/)[0].matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map(x => x[1]);
   assert.deepStrictEqual(th, ['순위', '팀', '승', '패', '득실']);
   assert.ok(html.includes('내 팀'));
-  assert.ok(html.includes('지금 1코트 경기 중'), '1t3·1t4는 1코트');
+  assert.ok(!html.includes('코트 경기 중'), '12/18 외부 검토: 순위엔 지금 경기 중 줄 없음(실시간·내 팀 카드가 맡음)');
   assert.ok(html.includes('실시간 · 18:21'));
   assert.ok(!html.includes('추첨 필요'), '리그 중 0승 0패끼리 같은 순위여도 추첨 필요 X');
 });
@@ -802,14 +802,10 @@ test('12/17 결과 글(밴드 붙여넣기): 대회 이름 · 조마다 🥇🥈
 // ---- 12/17 15:15 김형준 "대진 전체로 나와 있는 거 보기 힘들어, 내가 몇 번째고 몇 경기 뒤에 하겠구나 한눈에" ----
 test('12/17 대진 탭: 내 조면 맨 위 "내 경기"(코트·몇 경기 뒤·약 몇 시), 리그 표·전체 경기 순서는 접어 둠(눌러서 펼침)', () => {
   const { html } = draw('bracket', { live: {}, ui: { me: 'p01' } });
-  assert.ok(/<section class="card tv-bmine"/.test(html), '내 경기 칸');
-  const mine = (html.match(/<section class="card tv-bmine"[\s\S]*?<\/section>/) || [''])[0];
-  assert.ok(/<b class="num">1<\/b>코트/.test(mine) && /번째/.test(mine) && !/쯤|당겨져요/.test(mine), mine.slice(0, 400));
+  assert.ok(!/tv-bmine/.test(html), '12/18 외부 검토: 대진의 내 경기는 뺌(홈 남은 내 경기와 같음)');
   assert.ok(/<details class="tv-fold tv-mxd"><summary>리그 표 보기/.test(html), '리그 표 접힘');
   assert.ok(/<details class="tv-fold tv-ordd"><summary>전체 경기 순서 <span class="num">\d+<\/span>경기/.test(html), '전체 순서 접힘');
-  assert.ok(html.indexOf('tv-bmine') < html.indexOf('tv-mxd'), '내 경기가 위');
-  const other = draw('bracket', { live: {}, ui: { me: 'p01' }, g: '2' }).html;
-  assert.ok(!/tv-bmine/.test(other), '내 조가 아니면 내 경기 칸 없음');
+  assert.ok(html.indexOf('tv-gnext') < html.indexOf('tv-mxd'), '이 조 다음 경기가 위');
 });
 test('12/17 내 정보 탭 "내 뚱뚱배 경기" 카드(TApp.myCard): 다음 경기 + 남은 경기 한 줄씩(번째·코트·몇 경기 뒤·약 몇 시), 참가자 아니면 없음', () => {
   const c = fakeCtx({ today: '2026-12-18', ui: { me: 'p01' } }); TA.init(c);
@@ -861,7 +857,7 @@ test('12/17 두 팀: 대회 홈에 내 팀 카드 둘, 내 경기 목록도 두 
 });
 test('12/17 두 팀: 대진 탭 두 번째 팀 조에서도 내 경기·내 팀 표시, 예측 화면 내 팀 표시 둘', () => {
   let { html } = draw('bracket', { live: {}, ui: { me: 'p01' }, setup: twoTeams(), g: '3' });
-  assert.ok(/tv-bmine/.test(html), '3시드에서도 내 경기');
+  assert.ok(!/tv-bmine/.test(html), '12/18 대진엔 내 경기 없음');
   assert.ok(/<li class="me">/.test(html), '3시드 팀 목록에 내 팀');
   ({ html } = draw('pred', { live: {}, ui: { me: 'p01' }, setup: twoTeams(), pred: OPEN(), pedit: true }));
   const card = (html.match(/tv-pred[\s\S]*?<\/section>/) || [''])[0];
@@ -892,10 +888,7 @@ test('12/17 20:10 김형준 "대진 탭 더 간단하게"(참가자가 아니어
   assert.ok(!/곧 내 차례/.test((mine.match(/<section class="card tv-gnext"[\s\S]*?<\/section>/) || [''])[0]) && !/곧 내 차례/.test(nx), '이 조 다음 경기엔 "곧 내 차례" 대신 "곧 시작"');
   const pre = draw('bracket', { live: {}, ui: { me: 'p99' }, g: '1' }).html;
   assert.ok(/<b class="num">1<\/b>번째/.test(pre) && !/곧 내 차례/.test(pre), '시작 전 첫 경기: 1번째(12/18)');
-  const four = draw('bracket', { live: {}, ui: { me: 'p09' }, g: '2' }).html;   // 2t1은 2바퀴라 4경기
-  const bm = (four.match(/<section class="card tv-bmine"[\s\S]*?<\/section>/) || [''])[0];
-  assert.strictEqual((bm.match(/<li class="tv-mq/g) || []).length, 3, '대진 탭 내 경기는 3개까지');
-  assert.ok(/나머지 <?[^<]*1경기는 대회 홈에/.test(bm), '나머지는 대회 홈에서(12/17 22:34 내 정보 탭 뺌)');
+
 });
 
 // ---- 12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게 하고 도착하면 x표로 제거" ----
@@ -1001,11 +994,11 @@ test('12/18 예상 시각 전부 없음: 대회 홈·대진·내 경기 카드·
   const views = [draw('home', { live: {}, ui: { me: 'p01' } }).html, draw('home', { live: LIVE_MID, ui: { me: 'p03' } }).html,
     draw('bracket', { live: {}, ui: { me: 'p01' } }).html, draw('bracket', { live: LIVE_MID, ui: { me: 'p99' }, g: '1' }).html];
   views.forEach((h, i) => assert.ok(!/쯤|약 <span class="num">|약 \d+분|예상/.test(h), i + ': ' + (h.match(/.{0,80}(쯤|약 |예상).{0,40}/) || [''])[0]));
-  const pre = draw('bracket', { live: {}, ui: { me: 'p01' } }).html;
+  const pre = (draw('home', { live: {}, ui: { me: 'p01' } }).html.match(/<section class="card tv-mycard"[\s\S]*?<\/section>/) || [''])[0];   // 12/18 대진 내 경기 뺌 → 홈 남은 내 경기로
   const at = [...pre.matchAll(/<span class="tv-mq-at">([\s\S]*?)<\/span>/g)].map(x => x[1].replace(/<[^>]+>/g, ''));
   assert.ok(at.length >= 2 && at.every(x => /^\d+번째$/.test(x)) && at[0] === '1번째', '시작 전 왼쪽 칸은 그 코트 몇 번째 ' + JSON.stringify(at));
-  const mid = draw('bracket', { live: LIVE_MID, ui: { me: 'p03' } }).html;
-  const at2 = [...mid.matchAll(/<section class="card tv-bmine"[\s\S]*?<\/section>/g)].map(x => x[0])[0] || '';
+  const mid = draw('home', { live: LIVE_MID, ui: { me: 'p03' } }).html;
+  const at2 = [...mid.matchAll(/<section class="card tv-mycard"[\s\S]*?<\/section>/g)].map(x => x[0])[0] || '';
   assert.ok(/<span class="tv-mq-at"><b class="num">\d+<\/b>경기 뒤<\/span>/.test(at2) && !/번째<\/span>/.test(at2.replace(/<small>[\s\S]*?<\/small>/g, '')), '시작 뒤엔 몇 경기 뒤 ' + at2.slice(0, 400));
 });
 test('12/18 대회 홈 순서: 내 팀(다음 경기 먼저) → 예측 → 실시간 → 남은 내 경기(다음 경기 큰 글씨 중복 없음)', () => {
@@ -1102,16 +1095,35 @@ test('12/18 리뷰 명장면: 접전·대승·골든 포인트(20:20 뒤 21:20)�
 
 // ---- 12/18 10:41 김형준 "코트는 작게, 중요한 정보인 상대 누군지와 상대 현재 순위를 크게, 작은 글자 몇 번째는 지워(왼쪽에 있으니)" ----
 test('12/18 내 경기 줄: 굵은 줄 = vs 상대(+ 상대 지금 순위), 작은 줄 = 코트만(N번째 없음). 조 경기 전엔 순위 없음', () => {
-  let html = draw('bracket', { live: {}, ui: { me: 'p01' } }).html;
-  let row = (html.match(/<li class="tv-mq [^"]*"[^>]*>[\s\S]*?<\/li>/) || [''])[0];
+  let html = draw('home', { live: {}, ui: { me: 'p01' } }).html;   // 12/18 대진 내 경기 뺌 → 홈 남은 내 경기
+  let row = ((html.match(/<section class="card tv-mycard"[\s\S]*?<\/section>/) || [''])[0].match(/<li class="tv-mq [^"]*"[^>]*>[\s\S]*?<\/li>/) || [''])[0];
   assert.ok(/<span class="tv-mq-b"><b>vs [\s\S]*?<\/b><small><b class="num">\d<\/b>코트<\/small><\/span>/.test(row), row);
   assert.ok(!/번째<\/small>/.test(row) && !/tv-mq-rk/.test(row), '경기 전: 순위 칩 없음 · 작은 줄에 번째 없음');
-  html = draw('bracket', { live: LIVE_MID, ui: { me: 'p03' } }).html;   // 1-1 끝남 → 1시드 순위 있음
-  const mine = (html.match(/<section class="card tv-bmine"[\s\S]*?<\/section>/) || [''])[0];
+  html = draw('home', { live: LIVE_MID, ui: { me: 'p03' } }).html;   // 1-1 끝남 → 1시드 순위 있음
+  const mine = (html.match(/<section class="card tv-mycard"[\s\S]*?<\/section>/) || [''])[0];
   row = (mine.match(/<li class="tv-mq (?!playing)[^"]*"[^>]*>[\s\S]*?<\/li>/) || [''])[0];
   assert.ok(/<b>vs [\s\S]*?<span class="tv-mq-rk num">\d위<\/span><\/b>/.test(row), '상대 지금 순위 ' + row);
   const gnx = (draw('bracket', { live: LIVE_MID, ui: { me: 'p99' }, g: '1' }).html.match(/<section class="card tv-gnext"[\s\S]*?<\/section>/) || [''])[0];
   assert.ok(!/ · \d+번째<\/small>/.test(gnx), '이 조 다음 경기도 작은 줄에 번째 없음');
+});
+
+// ---- 12/18 11:17 외부 검토 2건 중 오늘 할 것(지우기만): 같은 정보는 한 곳에만 ----
+test('12/18 중복 정리: 홈 맨 아래 조 순위·남은 경기 머리 숫자·끝난 경기 조/번째 없음, 대진 "내 경기" 없음, 순위 "지금 N코트 경기 중" 없음, 시드별 예측 "N명 참여" 없음', () => {
+  const home = draw('home', { live: LIVE_MID, ui: { me: 'p03' }, pred: OPEN(3) }).html;
+  assert.ok(!/class="card tv-mini"/.test(home), '홈 맨 아래 조 순위 없음(내 순위는 내 팀 카드에)');
+  const my = (home.match(/<section class="card tv-mycard"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(my && !/경기 끝<\/span>/.test(my), '남은 내 경기 머리 숫자 없음 ' + my.slice(0, 200));
+  const f = fullDone();
+  const h2 = draw('home', { setup: f.s, live: Object.assign({}, f.live), ui: { me: 'p11' } }).html;   // 2t2: 끝난 경기 있음
+  const done = (h2.match(/<section class="card tv-my"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(done && !/번호 = 몇 번째/.test(done) && !/tv-mm-meta/.test(done), '끝난 내 경기: 조·번째 없음 ' + done.slice(0, 300));
+  const br = draw('bracket', { live: LIVE_MID, ui: { me: 'p01' } }).html;
+  assert.ok(!/tv-bmine/.test(br) && /tv-gnext/.test(br), '대진엔 내 경기 없음(홈에 있음), 이 조 다음 경기는 그대로');
+  const stn = draw('standings', { live: LIVE_MID, ui: { me: 'p01' } }).html;
+  assert.ok(!/코트 경기 중/.test(stn), '순위엔 지금 경기 중 줄 없음');
+  const pr = draw('pred', { live: {}, ui: { me: 'p99' }, pred: Object.assign(OPEN(3), { counts: { 1: { '1t1': 2 } } }) }).html;
+  const pc = (pr.match(/<section class="card tv-pcnt"[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(pc && !/명 참여/.test(pc) && (pr.match(/명 참여/g) || []).length === 1, '참여 인원은 예측 칸 머리에 한 번만');
 });
 
 // ---- 12/18 08:35 김형준 "상대 간단히 형준·진호 / 내 팀 랍스터 문구 필요없, 색 줄이고 형광펜 없어도 됨, 한 경기 15분 예상 지우고" ----
