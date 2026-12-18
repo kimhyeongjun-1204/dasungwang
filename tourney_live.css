@@ -375,3 +375,9 @@ button.tl-row:hover { background: var(--surface-2); }
 .tl-swapc { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; display: grid; place-items: center; gap: 2px; width: 84px; height: 84px; border-radius: 50%; border: 3px solid #fff; background: #141414; color: #fff; font: inherit; font-size: 26px; font-weight: 900; line-height: 1; box-shadow: 0 4px 14px rgb(0 0 0 / .35); cursor: pointer; }
 .tl-swapc small { font-size: 11px; font-weight: 700; line-height: 1.15; color: rgb(255 255 255 / .85); }
 .tl-ref.view .tl-swapc { width: 64px; height: 64px; font-size: 20px; }
+
+/* 12/18 플레이오프 다음 경기 추가 알림 */
+.tl-po-need { display: grid; gap: 8px; margin-bottom: 12px; border: 2px solid #E7B84A; background: #FFF8E6; }
+.tl-po-need ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 15px; font-weight: 700; }
+.tl-po-need li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tl-po-need i { font-style: normal; color: var(--text-2); font-weight: 500; }
