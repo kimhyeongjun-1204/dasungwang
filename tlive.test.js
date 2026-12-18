@@ -327,19 +327,15 @@ test('경기 진행: 완료는 접혀 있고 펼치면 점수 고치기 → scor
   TA.onAct('t-l-ref', el({ 'data-m': '1-1' }), {});
   assert.strictEqual(TA.st.view, 'ref'); assert.strictEqual(TA.st.ref, '1-1'); assert.strictEqual(TA.st.back, 'progress');
 });
-test('경기 진행: 자리 비움 — 참가자 골라 늦음·못 옴(adminSetAvailability) 뒤 다시 읽기, ×는 here', async () => {
+test('경기 진행: 늦은 사람 — 12/18 09:38 김형준 "못 옴은 필요 없고 늦음만": 이름 한 번 누르면 늦음(adminSetAvailability) 뒤 다시 읽기, ×는 here', async () => {
   const c = open({ ui: { op: true, me: 'p99' }, token: 'op' });
   let html = TL.views.progress(c, TA.st);
-  assert.ok(/<b>다섯<\/b>/.test(html) && /data-act="t-l-av" data-p="p5" data-st="here"/.test(html), '지금 비운 사람 칩 + ×');
+  assert.ok(/<h3>늦은 사람 <span class="num muted">1<\/span><\/h3>/.test(html), '제목은 늦은 사람');
+  assert.ok(/<b>다섯<\/b>/.test(html) && /data-act="t-l-av" data-p="p5" data-st="here"/.test(html), '늦은 사람 칩 + ×');
   TA.onAct('t-l-av-add', el({}), {});
   html = TL.views.progress(c, TA.st);
-  assert.ok(/data-act="t-l-av-pick" data-p="p1"/.test(html) && !/data-act="t-l-av-pick" data-p="p5"/.test(html), '이미 비운 사람은 목록에서 뺌');
-  TA.onAct('t-l-av-pick', el({ 'data-p': 'p1' }), {});
-  html = TL.views.progress(c, TA.st);
-  // 12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게": 늦음 · 못 옴만(15분·30분 없음)
-  assert.ok(/data-act="t-l-av" data-p="p1" data-st="late">늦음</.test(html) && /data-st="out"/.test(html) && !/data-min=/.test(html) && !/늦음 15분|늦음 30분/.test(html));
-  // 12/17 17:55 김형준 "레슨은 필요없음": 뚱뚱배 '지금 못 하는 사람'에 레슨 버튼 없음(늦음 15분·30분·늦음·못 옴)
-  assert.ok(!/data-st="away"/.test(html) && !/레슨/.test(html), '레슨 없음');
+  assert.ok(/data-act="t-l-av" data-p="p1" data-st="late"/.test(html) && !/data-act="t-l-av" data-p="p5" data-st="late"/.test(html), '이름 누르면 바로 늦음, 이미 늦은 사람은 목록에서 뺌');
+  assert.ok(!/t-l-av-pick/.test(html) && !/data-st="out"/.test(html) && !/못 옴/.test(html) && !/data-st="away"/.test(html) && !/레슨/.test(html), '못 옴·레슨·고르기 단계 없음');
   TA.onAct('t-l-av', el({ 'data-p': 'p1', 'data-st': 'late' }), {});
   await tick(); await tick();
   assert.deepStrictEqual(c.calls.find(x => x[0] === 'adminSetAvailability').slice(1), ['op', '2026-12-18', 'p1', 'late', null]);
@@ -843,6 +839,36 @@ test('12/18 경기 진행 탭: 이름은 성 빼고(코트 칸·심판·순서·
   assert.ok(!ref || full.some(n => ref.includes(n)), '점수판은 성 포함 그대로');
 });
 
+// 12/18 09:38 외부 검토 반영: 늦은 사람도 담당 조만 / 18:00 뒤 늦은 사람이 없으면 맨 아래
+test('12/18 늦은 사람 칸: 담당 조를 고르면 그 조 사람만(칩·추가 목록)', () => {
+  const c = open({ ui: { op: true, me: 'p7' }, token: 'op', away: { p5: { status: 'late' }, p8: { status: 'late' } } });   // p7 담당 = 2시드, p5는 1시드
+  TA.onAct('t-l-av-add', el({}), {});
+  const html = TL.views.progress(c, TA.st);
+  const box = (html.match(/<section class="card tl-away"[^>]*>[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(/data-p="p8" data-st="here"/.test(box) && !/data-p="p5"/.test(box), '다른 조 늦은 사람 칩 없음 ' + box.slice(0, 300));
+  assert.ok(/<h3>늦은 사람 <span class="num muted">1<\/span>/.test(box), '수도 담당 조만');
+  const add = [...box.matchAll(/data-p="(p\d+)" data-st="late"/g)].map(x => x[1]).sort();
+  assert.deepStrictEqual(add, ['p10', 'p11', 'p12', 'p7', 'p9'], '추가 목록도 2시드만');
+  TA.onAct('t-l-focus', el({ 'data-g': 'all' }), {});
+  assert.ok(/data-p="p5" data-st="here"/.test(TL.views.progress(c, TA.st)), '전체 코트면 모두');
+});
+test('12/18 늦은 사람 칸: 18:00 뒤 늦은 사람이 없으면 경기 진행 맨 아래로, 있거나 18:00 전이면 코트 칸 바로 아래', () => {
+  const pos = (html) => ({ a: html.indexOf('class="card tl-away"'), q: html.lastIndexOf('코트 순서'), c: html.indexOf('class="tl-courts"') });
+  const real = TL.clock;
+  try {
+    let c = open({ ui: { op: true, me: 'p99' }, token: 'op', away: {} });   // 19:00, 아무도 안 늦음
+    let p = pos(TL.views.progress(c, TA.st));
+    assert.ok(p.a > p.q && p.q > 0, '18:00 뒤 + 0명 → 맨 아래 ' + JSON.stringify(p));
+    c = open({ ui: { op: true, me: 'p99' }, token: 'op' });   // p5 늦음
+    p = pos(TL.views.progress(c, TA.st));
+    assert.ok(p.a > p.c && p.a < p.q, '늦은 사람이 있으면 코트 칸 바로 아래 ' + JSON.stringify(p));
+    TL.clock = () => Date.parse('2026-12-18T17:50:00+09:00');
+    c = open({ ui: { op: true, me: 'p99' }, token: 'op', away: {} });
+    p = pos(TL.views.progress(c, TA.st));
+    assert.ok(p.a > p.c && p.a < p.q, '18:00 전이면 0명이어도 위 ' + JSON.stringify(p));
+  } finally { TL.clock = real; }
+});
+
 console.log('12/14 다른 코트 경기 당겨오기 · 지금 못 함 표시');
 test('경기 진행: 빈 코트 칸에 "다른 코트 경기 당겨오기" — 밀린 코트의 지금 바로 할 수 있는 경기를 이 코트에서 바로 시작', () => {
   const c = open({ ui: { op: true, me: 'p99' }, token: 'op' });
@@ -1010,7 +1036,8 @@ test('12/17 경기 진행: 남은 경기 "옮기기" → 위·아래 / 다른 �
   TA.onAct('t-l-mvopen', el({ 'data-m': '1-3' }), {});
   html = TL.views.progress(c, TA.st);
   assert.ok(/data-act="t-l-mv" data-m="1-3" data-c="1" data-d="-1"/.test(html) && /data-act="t-l-mvc" data-m="1-3" data-to="2"/.test(html) && /data-act="t-l-mvc" data-m="1-3" data-to="3"/.test(html) && !/data-to="1"/.test(html), html.slice(html.indexOf('tl-mvbar'), html.indexOf('tl-mvbar') + 700));
-  TA.onAct('t-l-mv', el({ 'data-m': '1-3', 'data-c': '1', 'data-d': '-1' }), {});
+  assert.ok(/data-act="t-l-mv" data-m="1-3" data-c="1" data-d="top"[^>]*>⤒ 맨 위로</.test(html), '12/18 맨 위로(다음 경기로)');
+  TA.onAct('t-l-mv', el({ 'data-m': '1-3', 'data-c': '1', 'data-d': 'top' }), {});
   await tick(); await tick();
   assert.deepStrictEqual(q[0], ['op', 't1', 1, ['1-1', '1-3', '1-2'], null, 1]);
   assert.ok(c.calls.some(x => x[0] === 'tournaments'), '바꾼 뒤 대회 다시 읽기');

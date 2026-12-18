@@ -705,6 +705,15 @@ test('moveInQueue: 남은 경기를 위/아래로 한 칸, 시작한 경기는 �
   assert.strictEqual(T.moveInQueue(s, live, 1, def[5], 1).err, 'bottom');
   assert.strictEqual(T.moveInQueue(s, live, 2, def[2], 1).err, 'not_here');
 });
+// 12/18 외부 검토 "5번째 경기를 다음으로 올리려면 여러 번 눌러야" → '맨 위로'(시작·끝난 경기 바로 다음)
+test('moveInQueue(top): 남은 경기 맨 앞(시작·끝난 경기 바로 다음)으로, 이미 맨 앞이면 top', () => {
+  const s = pullSetup(), def = ids(T.courtQueue(s, 1)), live = {};
+  doneAs(live, { id: def[0] }, 21, 3);
+  const r = T.moveInQueue(s, live, 1, def[4], 'top');
+  assert.deepStrictEqual(r.order, [def[0], def[4], def[1], def[2], def[3], def[5]]);
+  assert.strictEqual(T.moveInQueue(s, live, 1, def[1], 'top').err, 'top', '이미 다음 경기');
+  assert.strictEqual(T.moveInQueue(s, live, 1, def[0], 'top').err, 'in_play');
+});
 
 console.log('entStatus');
 test('entStatus: 사람마다 지금 상태 — 경기 중(코트) / 늦음·레슨·못 옴, 시간 지난 늦음은 풀림', () => {
