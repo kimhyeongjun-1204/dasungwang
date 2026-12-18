@@ -42,6 +42,21 @@ function create(ctx) {
       preds.get(t.id).set(pid, pk); ctx.send(res, 200, JSON.stringify(iso()));
     },
     // 12/17 도우미 순서 바꾸기 · 다른 코트로 — supabase migrations_2026-12-17_staff_queue.sql 흉내
+    // 12/18 schema.sql t_staff_po 흉내: 플레이오프 경기만 붙임
+    t_staff_po: (a, res) => {
+      const role = ctx.roleOf(a.token); if (!role) return ctx.fail(res, 'unauthorized');
+      const t = tour(a.p_tid); if (!t || !['published', 'live'].includes(t.status)) return ctx.fail(res, 'not_open');
+      if (a.p_expected_rev != null && t.rev !== a.p_expected_rev) return ctx.fail(res, 'conflict');
+      const xs = a.p_matches; if (!Array.isArray(xs) || !xs.length || xs.length > 8) return ctx.fail(res, 'bad_matches');
+      const PO = ['league_po', 'ladder', 'q6'], ST = ['sf', 'final', 'third', 'l1', 'l2', 'l3', 'l4', 'l5', 'qf1', 'qf2', 'sf1', 'sf2'];
+      for (const x of xs) {
+        const g = t.setup.groups.find(y => y.id === x.group), inG = id => t.setup.teams.some(tm => tm.id === id && tm.group === x.group);
+        if (!g || !PO.includes(g.format) || !ST.includes(x.stage) || t.setup.matches.some(m => m.id === x.id) || !inG(x.a) || !inG(x.b) || x.a === x.b) return ctx.fail(res, 'bad_matches');
+      }
+      t.setup.matches = t.setup.matches.concat(xs.map(x => ({ id: x.id, group: x.group, stage: x.stage, no: x.no || 0, a: x.a, b: x.b, start_a: x.start_a, start_b: x.start_b, target: x.target })));
+      t.rev += 1; t.updated_at = iso();
+      ctx.send(res, 200, JSON.stringify(t.rev));
+    },
     t_staff_queue: (a, res) => {
       const role = ctx.roleOf(a.token); if (!role) return ctx.fail(res, 'unauthorized');
       const t = tour(a.p_tid); if (!t || !['published', 'live'].includes(t.status)) return ctx.fail(res, 'not_open');
