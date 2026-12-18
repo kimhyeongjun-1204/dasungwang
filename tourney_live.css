@@ -391,3 +391,9 @@ button.tl-row:hover { background: var(--surface-2); }
 /* 12/18 21:05 완료 목록 조 머리 줄 */
 .tl-dgh { display: flex; align-items: center; gap: 8px; margin: 14px 4px 6px; font-weight: 800; color: var(--gc, inherit); }
 .tl-dgh .face { width: 26px; height: 26px; }
+/* 12/18 21:09 완료 조 탭 */
+.tl-dtabs { display: flex; gap: 8px; margin: 10px 0 8px; flex-wrap: wrap; }
+.tl-dtab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 6px 10px; border-radius: 14px; border: 1px solid #ddd6e3; background: #fff; font: inherit; font-weight: 800; color: #4a4452; cursor: pointer; }
+.tl-dtab .face { width: 24px; height: 24px; }
+.tl-dtab.on { background: #4a1f2a; border-color: #4a1f2a; color: #fff; }
+.tl-dtab .num { opacity: .75; font-weight: 700; }
