@@ -190,19 +190,19 @@
       '<div class="season"><span class="season-label">시즌 진행</span><div class="season-bar" aria-label="시즌 진행 ' + done + '/' + ds.length + '주">' + bar + '</div><span class="season-txt num">' + md(ds[0]) + '–' + md(ds[ds.length - 1]) + ' · ' + done + '/' + ds.length + '주 완료</span></div>' +
       // 다승왕전 안쪽 탭: 예전처럼 내 기록·관리도 여기 (2026-11-25 사용자 요청으로 하단 탭에서 되돌림)
       // 관리 탭은 돼장·진행 도우미에게만 (회원 역할, 2026-11-27)
-      '<nav class="tabs" role="tablist">' + [['week', '이번 주'], ['rank', '순위'], ['plan', '예측'], ['me', '내 기록'], ['my', '내 정보'], ['admin', '관리']].filter(function (t) { return t[0] !== 'admin' || ui.admin || ui.op; }).map(function (t) {
+      '<nav class="tabs" role="tablist">' + [['week', '이번 주'], ['rank', '순위'], ['plan', '예측'], ['me', '내 기록'], ['admin', '관리']].filter(function (t) { return t[0] !== 'admin' || ui.admin || ui.op; }).map(function (t) {
         return '<button role="tab" data-act="tab" data-v="' + t[0] + '" aria-selected="' + (ui.tab === t[0]) + '">' + t[1] + '</button>';
       }).join('') + '</nav>';
   }
 
   // ---- 클럽 홈 틀: 하단 탭 홈·다승왕·기록 (2026-11-25: 내 기록·관리는 다승왕 안쪽 탭으로 되돌림) ----
-  var DSW_TABS = ['week', 'rank', 'plan', 'me', 'my', 'admin'];   // 12/17 22:34 김형준 "내 정보 => 다승왕 탭에 넣어": 내 정보는 다승왕 안쪽 탭
+  var DSW_TABS = ['week', 'rank', 'plan', 'me', 'admin'];   // 12/18 14:38 김형준 "하단 내 정보 탭 사라졌어" → 내 정보는 다시 하단(12/17 다승왕 안쪽 탭은 뺌)
   function bottomNav() {
     var on = DSW_TABS.indexOf(ui.tab) >= 0 ? 'week' : ui.tab;
     // 뚱뚱배(2026-12-01): 대회 기간(공개된 대회가 30일 안~다음 날)엔 기록 자리에 뚱뚱배, 기록은 내 정보 안에서
     // 12/16 김형준 "운동 참가 메뉴는 안 쓰니 없애줘": 참가 탭 뺌(viewSignup 코드는 남김 — 다시 쓰면 홈 다음 자리에 참가 탭만 되살림)
     var fifth = TApp.navOn(todayKST()) ? ['ddb', TApp.LABEL, '🏆'] : ['records', '기록', '🏆'];
-    return '<nav class="bnav" aria-label="메뉴"><div class="in">' + [['home', '홈', '🏠'], ['week', '다승왕', '🐷'], fifth].map(function (t) {
+    return '<nav class="bnav" aria-label="메뉴"><div class="in">' + [['home', '홈', '🏠'], ['week', '다승왕', '🐷'], fifth, ['my', '내 정보', '🙂']].map(function (t) {
       return '<button data-act="tab" data-v="' + t[0] + '"' + (on === t[0] ? ' aria-current="page"' : '') + '><i aria-hidden="true">' + t[2] + '</i>' + t[1] + '</button>';
     }).join('') + '</div></nav>';
   }
@@ -1400,7 +1400,7 @@
   function ymShift(ym, k) { var d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + k, 1)); return d.toISOString().slice(0, 7); }
   function viewMy() {
     var t = todayKST(), P = pm(), me = P[ui.me];
-    if (!me) return '<div class="card empty"><div class="pig" aria-hidden="true"></div><b>회원 명단에서 내 이름을 찾지 못했어요</b></div>';
+    if (!me) return '<div class="card empty"><div class="pig" aria-hidden="true"></div><b>회원 명단에서 내 이름을 찾지 못했어요</b></div>' + myOutCard();   // 12/18 "모든 계정에 로그아웃"
     var ym = my.ym || t.slice(0, 7), rows = my.rows[ym];
     if (!rows && !my.busy[ym]) loadMyMonth(ym);
     if (!sg.at && !sg.busy) loadSignups();
@@ -1431,10 +1431,14 @@
       '<p class="small muted">뚱뚱배는 앱에서 열리면 여기에 기록이 모여요.</p></section>';
     // 비밀번호 바꾸기·로그아웃 (2026-11-27 김형준 "내정보에서 로그아웃")
     if (TApp.navOn(t)) out += '<button class="card my-rec" data-act="tab" data-v="records">🏆 기록 보관소 <span class="muted">›</span></button>';
-    out += mePinCard() + '<section class="card my-out">' + (ui.myOut ?
+    out += mePinCard() + myOutCard();
+    return out;
+  }
+  // 비밀번호 바꾸기·로그아웃 (2026-11-27 김형준 "내정보에서 로그아웃", 12/18 "모든 계정에": 이름을 못 찾아도)
+  function myOutCard() {
+    return '<section class="card my-out">' + (ui.myOut ?
       '<p><b>이 기기에서 로그아웃할까요?</b><br><span class="small muted">다시 들어올 때 이름과 비밀번호를 넣어야 해요.</span></p><div class="row"><button class="btn danger" data-act="my-logout-ok">로그아웃</button><button class="btn" data-act="my-logout-no">취소</button></div>' :
       '<button class="btn" data-act="my-logout">로그아웃</button>') + '</section>';
-    return out;
   }
   function sgDefaultsCard() {
     if (sg.defaults === null) { sg.defaults = false; remote.workoutDefaults().then(function (r) { sg.defaults = r; render(); }, function () { sg.defaults = null; }); }
