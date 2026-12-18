@@ -1018,6 +1018,27 @@ test('12/18 대회 홈 순서: 내 팀(다음 경기 먼저) → 예측 → 실�
   assert.ok(!/tv-mycard-top/.test(my) && /남은 내 경기/.test(my), '홈에선 다음 경기 큰 글씨 중복 없음 ' + my.slice(0, 200));
 });
 
+// ---- 12/18 09:54 김형준 "1시드 팀 바꾼 거 — 예측은 고른 팀 그대로 두고, 그 팀 예측하던 사람에게 바꾸고 싶으면 바꾸라고" ----
+test('12/18 팀 구성이 바뀐 팀을 고른 사람: 예측 칸·홈 상자·앱 홈 상자에 "팀 구성이 바뀌었어요", 안 고른 사람·마감 뒤엔 없음', () => {
+  V.TEAM_CHANGED.t1 = ['1t1', '1t4'];
+  try {
+    const picked = { 1: '1t1', 2: '2t1', 3: '3t1' };
+    let html = draw('pred', { live: {}, ui: { me: 'p99' }, pred: OPEN(3), predMine: picked }).html;
+    const note = (html.match(/<p class="tv-pchg">[\s\S]*?<\/p>/) || [''])[0];
+    assert.ok(/팀 구성이 바뀌었어요/.test(note) && note.includes(V.teamName(mkSetup(), '1t1', PM).split('·')[0]) && /바꾸기/.test(note), '고른 팀 이름 + 바꾸기 안내 ' + note);
+    html = draw('home', { live: {}, ui: { me: 'p99' }, pred: OPEN(3), predMine: picked }).html;
+    assert.ok(/<span class="tv-pbox-l">🔄 고른 팀 구성이 바뀌었어요/.test(html), '대회 홈 예측 상자');
+    html = draw('homeCard', { today: '2026-12-18', live: {}, ui: { me: 'p99' }, pred: OPEN(3), predMine: picked }).html;
+    assert.ok(/<span class="tv-hpred-l">🔄 고른 팀 구성이 바뀌었어요/.test(html), '앱 홈 예측 상자');
+    html = draw('pred', { live: {}, ui: { me: 'p99' }, pred: OPEN(3), predMine: { 1: '1t2', 2: '2t1', 3: '3t1' } }).html;
+    assert.ok(!/tv-pchg|구성이 바뀌었어요/.test(html), '다른 팀 고른 사람은 없음');
+    html = draw('pred', { live: {}, ui: { me: 'p99' }, pred: { closed: true, n: 1, counts: {}, list: [] }, predMine: picked }).html;
+    html += draw('home', { live: {}, ui: { me: 'p99' }, pred: { closed: true, n: 1, counts: {}, list: [] }, predMine: picked }).html;
+    assert.ok(!/구성이 바뀌었어요/.test(html), '마감 뒤엔 없음(예측 칸·홈 상자)');
+  } finally { delete V.TEAM_CHANGED.t1; }
+  assert.ok(!/구성이 바뀌었어요/.test(draw('pred', { live: {}, ui: { me: 'p99' }, pred: OPEN(3), predMine: { 1: '1t1', 2: '2t1', 3: '3t1' } }).html), '바뀐 팀 목록에 없는 대회면 없음');
+});
+
 // ---- 12/18 08:35 김형준 "상대 간단히 형준·진호 / 내 팀 랍스터 문구 필요없, 색 줄이고 형광펜 없어도 됨, 한 경기 15분 예상 지우고" ----
 test('12/18 내 팀 카드: "내 팀 · 조" 글자 없음, 한 경기 평균 문구 없음, 시작 전이면 17:30부터 셈', () => {
   const realNow = Date.now; Date.now = () => Date.parse('2026-12-18T08:35:00+09:00');

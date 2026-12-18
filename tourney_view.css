@@ -447,3 +447,6 @@ u.tv-meu { background: none; padding: 0; }
 /* 12/18 늦어요가 홈 맨 위·앱 홈 상자 밑에 혼자 있을 때: 카드처럼 */
 .tv-late.solo { margin: 0 0 12px; padding: 12px; border-top: 0; }
 .tv-hgo + .tv-late.solo { margin-top: 12px; }
+
+/* 12/18 고른 팀 구성이 바뀐 사람 안내 */
+.tv-pchg { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #FFF4E5; border: 1px solid #F3C27A; color: #6B3A00; font-size: 14px; line-height: 1.45; word-break: keep-all; }

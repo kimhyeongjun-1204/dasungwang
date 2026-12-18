@@ -381,8 +381,10 @@ var TView = (function () {
     var mt = ctx.member && ctx.member(), logged = !!(mt && mt.ok && mt.token);
     if (!logged) return '<section class="card tv-pred">' + head + '<p class="small muted">조마다 우승할 팀을 하나씩 골라요. 다 맞히면 상품! 로그인하면 예측할 수 있어요. (' + esc(TApp.predDeadline(TApp.cur())) + '까지)</p></section>';
     // 12/16 김형준 "엉"(낸 뒤엔 접기): 냈고 '바꾸기'를 안 눌렀으면 요약만 — 19팀 버튼이 홈을 길게 만들어서
+    var chg = changedPicks(st);
+    var chgNote = chg.length ? '<p class="tv-pchg">🔄 내가 고른 ' + chg.map(function (tid) { return '<b>' + tnH(s, tid, pm, true) + '</b>'; }).join(', ') + ' 팀 구성이 바뀌었어요. 그대로 둬도 되고, 바꾸려면 아래 바꾸기</p>' : '';
     if (mine && !S.pedit) {
-      return '<section class="card tv-pred">' + head + '<p class="tv-pr-ok">냈어요 ✓ <small class="muted">' + esc(TApp.predDeadline(TApp.cur())) + '까지 바꿀 수 있어요</small></p>' +
+      return '<section class="card tv-pred">' + head + chgNote + '<p class="tv-pr-ok">냈어요 ✓ <small class="muted">' + esc(TApp.predDeadline(TApp.cur())) + '까지 바꿀 수 있어요</small></p>' +
         gs.map(function (g) {
           var gg = groupById(s, g), ch = gFace(ctx, gg);
           return '<div class="tv-ps" style="--g:' + gColor(s, g) + '">' + (ch ? '<i class="face face-' + ch + '" role="img" aria-label="' + esc(gn(gg)) + '"></i>' : '<span class="tv-ps-g">' + gName(g) + '</span>') + '<b>' + tnH(s, mine[g], pm, true) + '</b>' + tag(mine[g]) + '</div>';
@@ -411,8 +413,16 @@ var TView = (function () {
   function teamsIn(s, gid) { return (s.teams || []).filter(function (t) { return t.group === gid; }); }
 
   // 12/16 대회 홈·앱 홈 예측 상자(누르면 예측 화면) — 한 줄 상태
+  // 12/18 09:54 김형준 "1시드 두 팀 한 명씩 맞바꿈 — 예측은 고른 팀 그대로, 그 팀을 고른 사람에게 바꾸고 싶으면 바꾸라고": 대회 id → 구성이 바뀐 팀 id
+  var TEAM_CHANGED = { ddb20261218: ['1t1', '1t4'] };
+  function changedPicks(st) {
+    var t = TApp.cur(), ids = (t && TEAM_CHANGED[t.id]) || [], mine = st.predMine;
+    if (!mine || !st.pred || st.pred.closed) return [];
+    return Object.keys(mine).map(function (g) { return mine[g]; }).filter(function (tid) { return ids.indexOf(tid) >= 0; });
+  }
   function predLine(st, s, live) {
     var b = st.pred, mine = st.predMine, TT = window.Tourney || Tourney, gs = TT.predGroups(s);
+    if (changedPicks(st).length) return '🔄 고른 팀 구성이 바뀌었어요 · 확인하기';
     if (b.closed) {
       if (!mine) return '예측 마감 · 결과 보기';
       var me1 = TT.predRanks(s, live, [{ p: 'me', picks: mine }])[0];
@@ -871,7 +881,7 @@ var TView = (function () {
   }
 
   return {
-    _state: S, entName: entName, teamName: teamName, dateLabel: dateLabel, dday: dday, ddayLabel: ddayLabel, groupFace: groupFace, splitGroupName: splitGroupName,
+    _state: S, TEAM_CHANGED: TEAM_CHANGED, entName: entName, teamName: teamName, dateLabel: dateLabel, dday: dday, ddayLabel: ddayLabel, groupFace: groupFace, splitGroupName: splitGroupName,
     formatText: formatText, fmtDiff: fmtDiff, hhmm: hhmm, mState: mState, noLabel: noLabel, teamOf: teamOf, myMatches: myMatches, myLine: myLine,
     courtsNow: courtsNow, teamSummary: teamSummary, matrix: matrix, leagueList: leagueList, poTree: poTree, tieLabel: tieLabel, podium: podium, pickGroup: pickGroup, reviewText: reviewText, reviewReady: reviewReady,
   };
