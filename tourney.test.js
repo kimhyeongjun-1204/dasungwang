@@ -706,6 +706,21 @@ test('moveInQueue: 남은 경기를 위/아래로 한 칸, 시작한 경기는 �
   assert.strictEqual(T.moveInQueue(s, live, 2, def[2], 1).err, 'not_here');
 });
 // 12/18 외부 검토 "5번째 경기를 다음으로 올리려면 여러 번 눌러야" → '맨 위로'(시작·끝난 경기 바로 다음)
+// 12/18 박지섭 20~30분 늦음 + 1코트 첫 경기가 그 사람 경기 → 같은 코트 순서에서 지금 바로 할 수 있는 첫 경기
+test('sameCourtNext: 그 코트 다음 경기를 못 하면 같은 코트 순서에서 지금 바로 할 수 있는 첫 경기(늦은 사람·다른 코트에서 뛰는 사람 빼고), 다음 경기를 할 수 있으면 null', () => {
+  const s = pullSetup(), q = T.courtQueue(s, 1), live = {};
+  assert.strictEqual(need('sameCourtNext')(s, live, {}, 1, {}), null, '다음 경기를 바로 할 수 있으면 없음');
+  const late = {}; const ent = s.entrants.find(e => s.teams.find(t => t.id === q[0].a).e.includes(e.id));
+  late[ent.player_id] = { status: 'late' };
+  const busyIn = new Set([q[0].a]);
+  const want = q.slice(1).find(m => !busyIn.has(m.a) && !busyIn.has(m.b));
+  const r = T.sameCourtNext(s, live, late, 1, {});
+  assert.ok(r && r.m.id === want.id, JSON.stringify(r && r.m.id) + ' ≠ ' + want.id);
+  // 다른 코트에서 뛰는 팀이 든 경기도 건너뜀
+  const r2 = T.sameCourtNext(s, { [T.courtQueue(s, 3)[0].id]: { status: 'playing', court: 3 } }, late, 1, {});
+  assert.ok(r2, '다른 코트 경기는 1코트 팀과 안 겹침');
+});
+
 test('moveInQueue(top): 남은 경기 맨 앞(시작·끝난 경기 바로 다음)으로, 이미 맨 앞이면 top', () => {
   const s = pullSetup(), def = ids(T.courtQueue(s, 1)), live = {};
   doneAs(live, { id: def[0] }, 21, 3);

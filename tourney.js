@@ -439,6 +439,15 @@ var Tourney = (function () {
     var o = {}; Object.keys(opt).forEach(function (k) { o[k] = opt[k]; }); o.court = court;
     return { m: m, why: whyOf(setup, live, away, m, o) };
   }
+  // 12/18 그 코트 다음 경기를 지금 못 하면(늦음·다른 코트에서 뛰는 중) 같은 코트 순서에서 지금 바로 할 수 있는 첫 경기. 다음 경기를 할 수 있으면 null
+  function sameCourtNext(setup, live, away, court, opt) {
+    live = live || {}; opt = opt || {};
+    var q = courtQueue(setup, court).filter(function (x) { return !live[x.id]; });
+    var o = {}; Object.keys(opt).forEach(function (k) { o[k] = opt[k]; }); o.court = court;
+    if (!q.length || !whyOf(setup, live, away, q[0], o).length) return null;
+    for (var i = 1; i < q.length; i++) if (!whyOf(setup, live, away, q[i], o).length) return { m: q[i], pos: i + 1 };
+    return null;
+  }
   // 12/14 김형준: 빈 코트가 밀린 코트의 경기를 당겨와 바로 시작. 다른 코트 순서의 앞 3경기 중 지금 바로 할 수 있는 첫 경기.
   // → [{ m, from(원래 코트), pos(그 코트 남은 순서에서 몇 번째, 1부터), left(그 코트 남은 경기 수) }], 남은 경기 많은 코트부터
   function pullable(setup, live, away, court, opt) {
@@ -800,7 +809,7 @@ var Tourney = (function () {
   }
 
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
-    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts, myQueue: myQueue, moveToCourt: moveToCourt, staffFocus: staffFocus, groupNext: groupNext, review: review, myReview: myReview,
+    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, sameCourtNext: sameCourtNext, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts, myQueue: myQueue, moveToCourt: moveToCourt, staffFocus: staffFocus, groupNext: groupNext, review: review, myReview: myReview,
     predGroups: predGroups, maskName: maskName, leagueDone: leagueDone, champOdds: champOdds, predOdds: predOdds, predRank: predRank, predRanks: predRanks, gradeOf: gradeOf, groupColor: groupColor, groupStarted: groupStarted };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;

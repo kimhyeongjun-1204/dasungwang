@@ -888,6 +888,19 @@ test('12/18 담당 칩·제목은 코트 번호로(조 얼굴은 그대로), 준
   assert.ok(/<div class="tl-tms big"><span class="tl-t">/.test(card2), card2.slice(0, 300));
 });
 
+test('12/18 코트 다음 경기를 지금 못 하면(늦음) 그 칸에 "이 코트에서 먼저 할 수 있는 경기 · ⤒ 먼저 하기"(같은 코트 순서 맨 위로)', async () => {
+  const live = mkLive(); delete live['1-1'];   // 1코트 비었음 → 다음 1-1(1t1·1t2)
+  const c = open({ ui: { op: true, me: 'p99' }, token: 'op', live, away: { p1: { status: 'late' } } }), q = [];   // p1 = 1t1 → 1-1·1-2 못 함 → 1-3(1t2·1t3)
+  c.remote().tStaffQueue = (...a) => { q.push(a); return Promise.resolve(2); };
+  c.remote().tournaments = () => Promise.resolve([TOUR()]);
+  const html = TL.views.progress(c, TA.st);
+  const card1 = (html.match(/<div class="tl-court[^"]*"[^>]*><div class="tl-chd"><b class="tl-cn">1코트<\/b>[\s\S]*?(?=<div class="tl-court|<\/section>)/) || [''])[0];
+  assert.ok(/<div class="tl-skip">/.test(card1) && /data-act="t-l-mv" data-m="1-3" data-c="1" data-d="top"[^>]*>⤒ 먼저 하기</.test(card1), card1.slice(0, 600));
+  TA.onAct('t-l-mv', el({ 'data-m': '1-3', 'data-c': '1', 'data-d': 'top' }), {});
+  await tick(); await tick();
+  assert.deepStrictEqual(q[0].slice(2, 4), [1, ['1-3', '1-1', '1-2']], '1-3이 맨 앞으로');
+});
+
 console.log('12/14 다른 코트 경기 당겨오기 · 지금 못 함 표시');
 test('경기 진행: 빈 코트 칸에 "다른 코트 경기 당겨오기" — 밀린 코트의 지금 바로 할 수 있는 경기를 이 코트에서 바로 시작', () => {
   const c = open({ ui: { op: true, me: 'p99' }, token: 'op' });
@@ -907,7 +920,11 @@ test('경기 진행: 빈 코트의 다음 경기를 지금 못 하면(늦음) �
   TA.st.away = { [ent.player_id]: { status: 'out', until: null } };
   const html = TL.views.progress(c, TA.st);
   const card2 = html.slice(html.indexOf('<div class="tl-court free"><div class="tl-chd"><b class="tl-cn">2코트'), html.indexOf('<b class="tl-cn">3코트'));
-  assert.ok(/다른 코트 경기 당겨오기/.test(card2), '2코트 칸');
+  // 12/18: 같은 코트에 지금 할 수 있는 경기(2-3)가 있으면 그걸 먼저(⤒ 먼저 하기), 다른 코트 당겨오기는 같은 코트에 없을 때만
+  assert.ok(/data-act="t-l-mv" data-m="2-3" data-c="2" data-d="top"/.test(card2) && !/다른 코트 경기 당겨오기/.test(card2), '2코트 칸: ' + card2.slice(0, 400));
+  TA.st.away[s.entrants.find(e => e.id === s.teams.find(t => t.id === '2t2').e[0]).player_id] = { status: 'late' };   // 2-3도 못 함
+  const h2 = TL.views.progress(c, TA.st), c2 = h2.slice(h2.indexOf('<div class="tl-court free"><div class="tl-chd"><b class="tl-cn">2코트'), h2.indexOf('<b class="tl-cn">3코트'));
+  assert.ok(/다른 코트 경기 당겨오기/.test(c2) && !/tl-skip/.test(c2), '같은 코트에 없으면 다른 코트 당겨오기');
 });
 test('경기 진행: 코트 순서의 다음 경기를 지금 못 하면 "지금 못 함" 표시(순서는 그대로)', () => {
   const c = open({ ui: { op: true, me: 'p99' }, token: 'op' });
