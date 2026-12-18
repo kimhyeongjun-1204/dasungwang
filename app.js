@@ -1428,7 +1428,10 @@
     out += '<section class="card"><h2>대회 기록</h2><div class="my-t"><b>돼지지옥 다승왕전</b><span class="num">' + (r.n ? r.n + '주 · ' + r.w + '승 ' + r.l + '패' : '아직 안 나갔어요') + '</span></div>' +
       (r.n ? '<ul class="my-dsw">' + r.weeks.map(function (w) { return '<li><span class="num">' + md(w.date) + '(수)</span><span class="num">' + w.w + '승 ' + w.l + '패' + (w.pending ? ' · 남은 경기 ' + w.pending : '') + '</span></li>'; }).join('') + '</ul>' +
         '<button class="btn sm" data-act="tab" data-v="me">다승왕 내 기록 자세히 ›</button>' : '') +
-      '<p class="small muted">뚱뚱배는 앱에서 열리면 여기에 기록이 모여요.</p></section>';
+      '</section>';
+    var ddbRv = '';   // 12/18 19:02 김형준 "내 정보 리뷰": 내 뚱뚱배 카드(내 경기가 끝나면)
+    try { ddbRv = TApp.myReviewCard(); } catch (e) { ddbRv = ''; }
+    out += ddbRv || '<p class="small muted my-ddb-note">뚱뚱배는 내 경기가 끝나면 여기에 기록이 모여요.</p>';
     // 비밀번호 바꾸기·로그아웃 (2026-11-27 김형준 "내정보에서 로그아웃")
     if (TApp.navOn(t)) out += '<button class="card my-rec" data-act="tab" data-v="records">🏆 기록 보관소 <span class="muted">›</span></button>';
     out += mePinCard() + myOutCard();
