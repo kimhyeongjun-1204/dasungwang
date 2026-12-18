@@ -760,7 +760,7 @@ test('12/18 수기 결과 넣기: schema.sql에 t_staff_result(운영자·돼장
   const sql = fs.readFileSync(path.join(__dirname, 'supabase', 'schema.sql'), 'utf8');
   const f = (sql.match(/create or replace function public\.t_staff_result\([\s\S]*?\nend \$\$;/) || [''])[0];
   assert.ok(/r not in \('admin', 'operator'\)/.test(f) && /pg_advisory_xact_lock\(hashtext\('t_live:' \|\| p_tid\)\)/.test(f), '권한·잠금');
-  assert.ok(/\(p_a = tgt\) = \(p_b = tgt\)/.test(f) && /raise exception 'already_done'/.test(f) && /insert into public\.t_score_log/.test(f), '점수 규칙·끝난 경기·기록');
+  assert.ok(/or p_a = p_b then raise exception 'bad_score'/.test(f) && /raise exception 'already_done'/.test(f) && /insert into public\.t_score_log/.test(f), '점수 규칙·끝난 경기·기록');
   assert.ok(/grant execute on function public\.t_staff_result\(uuid, text, text, int, int, int\) to anon, authenticated/.test(sql));
   assert.ok(/tStaffResult: function \(token, tid, match, a, b, court\) \{ return rpc\('t_staff_result'/.test(fs.readFileSync(path.join(__dirname, 'remote.js'), 'utf8')));
 });

@@ -166,6 +166,7 @@ var TLive = (function () {
     if (code === 'not_int') return '점수를 숫자로 넣어 주세요.';
     if (code === 'over_target') return a + ' : ' + b + '은 안 돼요. 듀스 없이 ' + t + '점 먼저 내면 끝나요.';
     if (code === 'below_start') return (m.start_a || 0) + ':' + (m.start_b || 0) + '으로 시작한 경기라 핸디 팀은 ' + Math.max(m.start_a || 0, m.start_b || 0) + '점부터예요.';
+    if (code === 'tie') return '비기면 끝낼 수 없어요. 이긴 팀 점수가 더 높아야 해요.';
     return '한쪽만 ' + t + '점이어야 해요.';
   }
 
@@ -473,7 +474,7 @@ var TLive = (function () {
   });
 
   // ---------- 2. 점수 고치기 ----------
-  function edErr(m) { return TT().finalScoreError(m, A.ea, A.eb); }
+  function edErr(m) { return A.editNew ? TT().earlyScoreError(m, A.ea, A.eb) : TT().finalScoreError(m, A.ea, A.eb); }   // 12/18 20:45 결과 넣기는 목표 점수 아래도
   function edMsg(m) {
     var e = edErr(m);
     return e ? scoreErrText(e, m, A.ea, A.eb) : A.ea + ' : ' + A.eb + ' 저장할 수 있어요';
@@ -513,7 +514,7 @@ var TLive = (function () {
     };
     return '<section class="card tl-edit" style="' + gVar(s, m.group) + '">' + head +
       '<div class="tl-eh">' + (gFace(ctx, s, m.group) || dot(s, m.group)) + '<b>' + esc(gLabel(s, m.group)) + ' ' + stageLabel(m) + '</b><span class="small muted">' + tg + '점 · 듀스 없음' + (m.start_a || m.start_b ? ' · ' + (m.start_a || 0) + ':' + (m.start_b || 0) + ' 시작' : '') + '</span></div>' +
-      (isNew ? '<p class="small muted">수기 점수판 결과를 넣으면 바로 끝난 경기가 돼요' + (A.editCourt ? ' (' + A.editCourt + '코트)' : '') + '.</p>' : '') +
+      (isNew ? '<p class="small muted">수기 점수판 결과를 넣으면 바로 끝난 경기가 돼요' + (A.editCourt ? ' (' + A.editCourt + '코트)' : '') + '. 목표 점수가 안 돼도 이긴 팀 점수가 더 높으면 끝낼 수 있어요.</p>' : '') +
       '<p class="small muted">이긴 팀을 누르면 ' + tg + '점이 채워져요. 진 팀 점수만 맞춰 주세요.</p>' +
       '<div class="tl-sides">' + side('a') + side('b') + '</div>' +
       '<p id="tl-ed-msg" class="tl-ed-msg ' + (err ? 'bad' : 'ok') + '" role="status">' + esc(edMsg(m)) + '</p>' +

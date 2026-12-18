@@ -22,7 +22,7 @@ select pg_temp.eq('로그인 없음', $$select public.t_staff_result('12345678-0
 select pg_temp.eq('만료된 도우미', $$select public.t_staff_result('bbbbbbbb-0000-0000-0000-0000000000b3', 'tr1', 'g-2', 25, 20, 1)$$, 'ERR unauthorized');
 select pg_temp.eq('없는 경기', $$select public.t_staff_result('aaaaaaaa-0000-0000-0000-0000000000a3', 'tr1', 'g-9', 25, 20, 1)$$, 'ERR no_match');
 select pg_temp.eq('둘 다 목표 점수', $$select public.t_staff_result('aaaaaaaa-0000-0000-0000-0000000000a3', 'tr1', 'g-2', 25, 25, 1)$$, 'ERR bad_score');
-select pg_temp.eq('아무도 목표 점수 아님', $$select public.t_staff_result('aaaaaaaa-0000-0000-0000-0000000000a3', 'tr1', 'g-2', 24, 20, 1)$$, 'ERR bad_score');
+select pg_temp.eq('비기면 막음', $$select public.t_staff_result('aaaaaaaa-0000-0000-0000-0000000000a3', 'tr1', 'g-2', 15, 15, 1)$$, 'ERR bad_score');
 select pg_temp.eq('목표 넘음(듀스 없음)', $$select public.t_staff_result('aaaaaaaa-0000-0000-0000-0000000000a3', 'tr1', 'g-2', 27, 25, 1)$$, 'ERR bad_score');
 select pg_temp.eq('핸디 팀이 시작 점수 아래', $$select public.t_staff_result('aaaaaaaa-0000-0000-0000-0000000000a3', 'tr1', 'g-1', 25, 2, 1)$$, 'ERR bad_score');
 select pg_temp.eq('없는 코트', $$select public.t_staff_result('aaaaaaaa-0000-0000-0000-0000000000a3', 'tr1', 'g-2', 25, 20, 9)$$, 'ERR bad_court');
@@ -32,6 +32,9 @@ select pg_temp.eq('끝난 시각 있음', $$select (finished_at is not null)::te
 select pg_temp.eq('기록 남음(도우미)', $$select action || ' ' || score_a || ':' || score_b || ' ' || by_role from public.t_score_log where tournament_id = 'tr1' and match_id = 'g-2'$$, 'finish 25:20 operator');
 select pg_temp.eq('대회 진행 중으로', $$select status from public.tournaments where id = 'tr1'$$, 'live');
 select pg_temp.eq('이미 끝난 경기는 점수 고치기로', $$select public.t_staff_result('aaaaaaaa-0000-0000-0000-0000000000a3', 'tr1', 'g-2', 25, 10, 1)$$, 'ERR already_done');
+-- 12/18 20:45 목표 점수 아래로 끝냄(13:15) — 이긴 팀이 더 높으면 됨
+select pg_temp.eq('목표 아래 13:15로 끝', $$select (r->>'status') || ' ' || (r->>'score_a') || ':' || (r->>'score_b') from (select public.t_staff_result('aaaaaaaa-0000-0000-0000-0000000000a3', 'tr1', 'g-1', 13, 15, 2) r) x$$, 'done 13:15');
+delete from public.t_live where tournament_id = 'tr1' and match_id = 'g-1';
 -- 진행 중(태블릿이 꺼짐) → 그 점수로 끝, 코트는 처음 코트 그대로
 insert into public.t_live (tournament_id, match_id, status, court, played_court, score_a, score_b, version) values ('tr1', 'g-1', 'playing', 2, 2, 8, 9, 5);
 select pg_temp.eq('진행 중 경기 결과', $$select (r->>'status') || ' ' || (r->>'score_a') || ':' || (r->>'score_b') || ' ' || coalesce(r->>'court', '-') || ' ' || (r->>'played_court') || ' v' || (r->>'version') from (select public.t_staff_result('aaaaaaaa-0000-0000-0000-0000000000a3', 'tr1', 'g-1', 18, 25, 1) r) x$$, 'done 18:25 - 2 v6');
