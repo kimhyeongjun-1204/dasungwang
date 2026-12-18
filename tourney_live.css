@@ -388,3 +388,6 @@ button.tl-row:hover { background: var(--surface-2); }
 .tl-tback { position: absolute; left: 10px; top: 10px; z-index: 3; padding: 6px 12px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .55); background: rgb(0 0 0 / .35); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .tl-tn-scw { text-align: center; margin: 6px 0 12px; }
 .tl-tn-sc { font-size: 44px; font-weight: 900; }
+/* 12/18 21:05 완료 목록 조 머리 줄 */
+.tl-dgh { display: flex; align-items: center; gap: 8px; margin: 14px 4px 6px; font-weight: 800; color: var(--gc, inherit); }
+.tl-dgh .face { width: 26px; height: 26px; }
