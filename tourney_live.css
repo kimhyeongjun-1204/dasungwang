@@ -347,3 +347,14 @@ button.tl-row:hover { background: var(--surface-2); }
 .tl-focus-all { display: flex; }
 .tl-focus-all button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); font: inherit; font-weight: 700; color: var(--text); }
 .tl-focus-all button[aria-pressed="true"] { background: var(--tq-plum); border-color: var(--tq-plum); color: #fff; }
+/* 12/18 빔 순위 상위만: 나머지 팀 수 */
+.tlv-more { margin: 0.3vw 0 0; font-size: 1.1vw; color: #7A6A76; text-align: right; }
+/* 12/18 10:10 김형준 "빔은 실시간 점수를 크게": 아래 줄(순위 상위만·예측 3명)은 내용만큼, 남는 높이는 코트 칸으로 — 팀 칸이 늘어나고 점수·이름을 키움 */
+.tlv-courts { flex: 1 1 auto; }
+.tlv-court { min-height: 0; }
+.tlv-court .tlv-tm { flex: 1 1 0; min-height: 0; }
+.tlv-s { font-size: 7.2vw; }
+.tlv-n { font-size: 2.4vw; }
+.tlv-rk { font-size: 1.4vw; }
+.tlv-bot { flex: none; }
+.tlv-empty { flex: 1 1 auto; }

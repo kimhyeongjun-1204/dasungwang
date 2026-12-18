@@ -626,14 +626,17 @@ var TLive = (function () {
         (m ? tm('a') + (hot ? '<div class="tlv-fire" role="img" aria-label="' + (hot === 'golden' ? '골든 포인트' : '박빙') + '">' + FLAME + '</div>' : '') + tm('b') : '<div class="tlv-empty">다음 경기를 준비하고 있어요</div>') +
         '<div class="tlv-nx">' + (c.next ? '다음 · ' + stageLabel(c.next) + ' ' + tvVs(ctx, s, pm, c.next) : '다음 경기 없음') + '</div></div>';
     }).join('');
+    // 12/18 10:10 김형준 "빔은 순위 상위만": 리그 조는 3위까지(동률 포함), 계단식은 플레이오프 가는 팀까지. 자기 팀 순위는 각자 폰에서
     var sts = v.groups.map(function (gr) {
-      var g = gr.g;
-      return '<div class="tlv-st" style="' + gVar(s, g.id) + '"><div class="tlv-sth">' + gFace(ctx, s, g.id, true) + '<b>' + esc(gLabel(s, g.id)) + '</b><span>' + (TT().FORMAT_NAME[g.format] || '리그') + ' · ' + gr.done + '/' + gr.total + ' 경기 끝' + (gr.po ? ' · 플레이오프' : '') + '</span></div>' +
+      var g = gr.g, cut = g.format === 'ladder' && +g.poTeams ? +g.poTeams : g.format === 'q6' ? 6 : 3;
+      var shown = gr.rows.filter(function (r, i) { return gr.done ? r.rank <= cut : i < cut; }), rest = gr.rows.length - shown.length;
+      var poCap = g.format === 'ladder' || g.format === 'q6' ? ' · 상위 <b class="num">' + cut + '</b>팀 플레이오프' : '';
+      return '<div class="tlv-st" style="' + gVar(s, g.id) + '"><div class="tlv-sth">' + gFace(ctx, s, g.id, true) + '<b>' + esc(gLabel(s, g.id)) + '</b><span>' + (TT().FORMAT_NAME[g.format] || '리그') + ' · ' + gr.done + '/' + gr.total + ' 경기 끝' + (gr.po ? ' · 플레이오프' : poCap) + '</span></div>' +
         '<table><thead><tr><th>순위</th><th class="t">팀</th><th>승</th><th>패</th><th>득실</th></tr></thead><tbody>' +
-        gr.rows.map(function (r) {
+        shown.map(function (r) {
           return '<tr><td class="num">' + (gr.done ? r.rank : '–') + '</td><td class="t">' + esc(teamName(s, pm, r.team)) + '</td><td class="num">' + r.w + '</td><td class="num">' + r.l + '</td>' +
             '<td class="num ' + (r.diff > 0 ? 'up' : r.diff < 0 ? 'down' : '') + '">' + (r.diff > 0 ? '+' + r.diff : r.diff < 0 ? '−' + (-r.diff) : '0') + '</td></tr>';
-        }).join('') + '</tbody></table></div>';
+        }).join('') + '</tbody></table>' + (rest > 0 ? '<p class="tlv-more">외 <b class="num">' + rest + '</b>팀</p>' : '') + '</div>';
     }).join('');
     // 12/16 김형준: 위 제목 줄(대회 이름·리본·실시간·날짜)은 지우고 나머지를 크게 — 이름은 화면 읽기용으로만
     return '<div class="tlv">' + TApp.YE_DECO + '<h1 class="tq-sr">' + esc(t.name) + '</h1>' +
@@ -657,7 +660,7 @@ var TLive = (function () {
     var esc = ctx.esc, head = '<h2>우승 예측</h2>';   // 12/16 참여 인원은 안 보임
     if (!b.closed) return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-msg">조마다 우승 팀을 골라요<br>' + ctx.esc(TApp.predDeadline(TApp.cur())) + ' 마감</p></aside>';
     var pr = TT().leagueDone(s, st.live), list = b.list || [];
-    if (!pr.total || pr.done * 2 < pr.total) return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-msg">리그가 절반이 끝나면<br>예측 성공 유력 후보를 보여 줘요</p><p class="tlv-pr-sub num">' + pr.done + '/' + pr.total + ' 경기 끝</p></aside>';
+    if (!pr.total || pr.done * 2 < pr.total) return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-msg">리그 절반 끝나면 공개</p><p class="tlv-pr-sub num">' + pr.done + '/' + pr.total + ' 경기 끝</p></aside>';
     var rk = TT().predRank(TT().predOdds(s, st.live), list), alive = rk.filter(function (r) { return r.alive; });
     var nm = function (pid) { return (pm[pid] && pm[pid].name) || '?'; };
     if (pr.done === pr.total) {
@@ -668,7 +671,7 @@ var TLive = (function () {
     // 12/16 김형준: 확률 대신 고른 팀의 지금 순위를 조 얼굴 상자로(1위면 조 색으로 채움). 순서는 1위 수 → 순위 합
     var rows = TT().predRanks(s, st.live, list, TT().predOdds(s, st.live)).filter(function (r) { return r.alive; });
     var gs = TT().predGroups(s);
-    return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-cap">예측 성공 유력</p><ol class="tlv-pr-list">' + rows.slice(0, 5).map(function (r, i) {
+    return '<aside class="tlv-pred">' + head + '<p class="tlv-pr-cap">예측 성공 유력</p><ol class="tlv-pr-list">' + rows.slice(0, 3).map(function (r, i) {   // 12/18 상위 3명(글자 크게)
       return '<li class="tlv-pr-row"><span class="num tlv-pr-i">' + (i + 1) + '</span><b>' + esc(TT().maskName(nm(r.p))) + '</b><span class="tlv-pbs">' + gs.map(function (g) {
         var k = r.ranks[g];
         return '<span class="tlv-pb' + (k === 1 ? ' top' : '') + '" style="' + gVar(s, g) + '">' + gFace(ctx, s, g, true) + '<span class="num">' + (k ? k + '위' : '–') + '</span></span>';
