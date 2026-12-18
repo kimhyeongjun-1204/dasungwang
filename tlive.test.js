@@ -1273,10 +1273,21 @@ test('12/18 결과 넣기: 21점 아니어도 13:15 저장(tStaffResult), 비기
   TL.A.ea = 13; TL.A.eb = 15; TA.onAct('t-l-ed-save', el({}), {});
   await tick(); await tick();
   assert.deepStrictEqual(saved, [['op', 't1', '2-2', 13, 15, 2]]);
-  // 끝난 경기 점수 고치기는 예전 규칙(한쪽만 목표 점수)
+  // 12/18 20:54 김형준 "sql 바꿔도 안 됨"(점수 고치기 15:14): 끝난 경기 점수 고치기도 목표 아래 → tStaffEdit, 21점 규칙에 맞으면 예전 edit
   TA.onAct('t-l-edit', el({ 'data-m': '2-1' }), {});
-  TL.A.ea = 13; TL.A.eb = 15;
-  assert.ok(/한쪽만 21점이어야 해요/.test(TL.views.score(c, TA.st)), '점수 고치기는 그대로');
+  TL.A.ea = 15; TL.A.eb = 14;
+  assert.ok(/15 : 14 저장할 수 있어요/.test(TL.views.score(c, TA.st)), '점수 고치기도 목표 아래 허용');
+  const ed = []; c.remote().tStaffEdit = (...a) => { ed.push(a); return Promise.resolve({}); };
+  TA.onAct('t-l-ed-save', el({}), {});
+  await tick(); await tick();
+  assert.deepStrictEqual(ed, [['op', 't1', '2-1', 15, 14]]);
+  assert.ok(c.toasts.some(x => /점수를 고쳤어요/.test(x)), c.toasts.join('|'));
+  TA.onAct('t-l-edit', el({ 'data-m': '2-1' }), {});
+  TL.A.ea = 21; TL.A.eb = 14; const n0 = c.calls.filter(x => x[0] === 'tAction').length;
+  TA.onAct('t-l-ed-save', el({}), {});
+  await tick();
+  assert.strictEqual(ed.length, 1, '21점 규칙이면 tStaffEdit 안 씀');
+  assert.ok(c.calls.filter(x => x[0] === 'tAction').length > n0, '예전 edit');
 });
 
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });

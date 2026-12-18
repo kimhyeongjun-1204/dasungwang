@@ -2732,3 +2732,10 @@ $ node logic.test.js; node deploy.test.js   (테스트 먼저 FAIL 2건 확인 �
 - 테스트 먼저 FAIL(SQL 1 · tlive 1) → SQL 17 ok · tlive 86 · tview 101 · tapp 37 · tourney 98 · deploy 96 · logic 162 · tadmin 54. 변이 2개(화면 늘 예전 규칙 · 서버 비김 검사 없앰) 잡힘
 - 운영 DB는 SQL 편집기 Run 필요
 
+## 193. 도우미 점수 고치기도 목표 점수 아래로 (2026-12-18)
+- 요청: 20:54 김형준(사진: 끝난 경기 점수 고치기 15:14가 '한쪽만 21점'으로 막힘) "sql 바꿔도 안 됨" — #192는 '결과 넣기'(안 끝난 경기)만 풀었고 끝난 경기 '점수 고치기'(t_action edit)는 그대로였음
+- 서버: supabase/migrations_2026-12-18_staff_edit.sql(schema.sql에도) `t_staff_edit(token, 대회, 경기, a, b)` — 돼장·도우미, 끝난 경기만(not_done), 시작 이상·목표 이하·비기지 않음, 잠금, t_score_log 'edit'
+- 화면: 점수 고치기 검사도 earlyScoreError. 저장할 때 21점 규칙에 맞으면 예전 edit, 아니면 tStaffEdit
+- 테스트 먼저 FAIL(SQL 6 · tlive 1) → SQL 6 ok · tlive 86 · 나머지 묶음 통과. 변이(늘 예전 edit) 잡힘
+- 실수: wrong-answers 53
+
