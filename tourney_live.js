@@ -306,17 +306,15 @@ var TLive = (function () {
     if (!news.length) return '';
     return '<section class="card tl-po-need"><b>🏆 플레이오프 다음 경기를 추가해야 해요</b><ul>' + news.map(function (m) {
       return '<li>' + (gFace(ctx, s, m.group) || dot(s, m.group)) + esc(gLabel(s, m.group)) + ' ' + stageLabel(m) + ' · ' + esc(teamName(s, pm, m.a)) + ' <i>vs</i> ' + esc(teamName(s, pm, m.b)) + '</li>';
-    }).join('') + '</ul>' + (TApp.isAdmin() ? '<button class="btn tl-gold" data-act="t-l-po-add"' + (A.poBusy ? ' disabled' : '') + '>추가하고 저장</button>' : '<p class="small muted">돼장에게 \'대회 관리 → 플레이오프 경기 추가\'를 눌러 달라고 해 주세요</p>') + '</section>';
+    }).join('') + '</ul>' + '<button class="btn tl-gold" data-act="t-l-po-add"' + (A.poBusy ? ' disabled' : '') + '>추가하고 저장</button></section>';   // 12/18 12:50 도우미도(t_staff_po)
   }
-  // 돼장: 대회 관리 7번 '플레이오프 경기 추가 · 저장'과 같은 일(대회 판에 붙여 admin_tournament_save, 지금 rev)
+  // 돼장·도우미: 대회 관리 7번 '플레이오프 경기 추가'와 같은 경기를 서버 t_staff_po로 붙임(플레이오프 경기만, 지금 rev)
   TApp.act('t-l-po-add', function (el, ev, ctx, st) {
-    var t = cur(); if (!t || !TApp.isAdmin() || A.poBusy) return;
+    var t = cur(); if (!t || !TApp.isStaff() || A.poBusy) return;
     var news = []; (t.setup.groups || []).forEach(function (g) { news = news.concat(TT().buildPlayoff(t.setup, st.live || {}, g.id, { lots: g.lots || [] }) || []); });
     if (!news.length) { ctx.toast('아직 추가할 플레이오프 경기가 없어요.'); return; }
-    var setup = JSON.parse(JSON.stringify(t.setup)); setup.matches = setup.matches.concat(news);
-    var t2 = {}; Object.keys(t).forEach(function (k) { t2[k] = t[k]; }); t2.setup = setup;
     A.poBusy = true; ctx.render();
-    ctx.remote().tSave(ctx.token(), t2, t.rev || 0).then(function () {
+    ctx.remote().tStaffPo(ctx.token(), t.id, news, t.rev || 0).then(function () {
       A.poBusy = false; ctx.toast('플레이오프 경기를 추가했어요.'); return TApp.load();
     }, function (e) {
       A.poBusy = false; if (e && e.code === 'unauthorized') ctx.adminExpired();

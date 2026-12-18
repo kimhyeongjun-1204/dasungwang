@@ -905,7 +905,7 @@ test('12/18 코트 다음 경기를 지금 못 하면(늦음) 그 칸에 "이 �
 });
 
 // 12/18 리허설에서 찾음: 계단식은 앞 칸이 끝날 때마다 돼장이 대회 관리에서 다음 칸을 추가해야 함 → 경기 진행 맨 위에 알림
-test('12/18 경기 진행: 추가할 플레이오프 경기가 있으면 맨 위에 "플레이오프 다음 경기 추가" — 돼장은 바로 추가하고 저장, 도우미는 돼장에게 알려 달라는 글', async () => {
+test('12/18 경기 진행: 추가할 플레이오프 경기가 있으면 맨 위에 "플레이오프 다음 경기 추가" — 돼장·도우미 모두 "추가하고 저장"(12/18 12:50 도우미도) → tStaffPo', async () => {
   const s = { groups: [{ id: 'g', name: '3시드 닭갈비', format: 'ladder', poTeams: 3, target: 21, poTarget: 21, handicap: 3, court: 1 }], entrants: [], teams: [], matches: [] };
   for (let i = 0; i < 4; i++) { s.entrants.push({ id: 'x' + i, player_id: null, guest: '가' + i, arrive: null }, { id: 'y' + i, player_id: null, guest: '나' + i, arrive: null }); s.teams.push({ id: 't' + i, group: 'g', e: ['x' + i, 'y' + i], name: null }); }
   s.matches = Tourney.groupMatches(s);
@@ -916,18 +916,18 @@ test('12/18 경기 진행: 추가할 플레이오프 경기가 있으면 맨 위
   const box = (html.match(/<section class="card tl-po-need">[\s\S]*?<\/section>/) || [''])[0];
   assert.ok(/플레이오프 다음 경기/.test(box) && /계단 1/.test(box) && /data-act="t-l-po-add"[^>]*>추가하고 저장/.test(box), box || html.slice(0, 300));
   assert.ok(html.indexOf('tl-po-need') < html.indexOf('tl-courts'), '맨 위');
-  // 돼장이 누르면 서버 대회 판에 그 경기를 붙여 저장(tSave, 지금 rev) → 다시 읽기
-  const saved = []; c.remote().tSave = (tok, t, rev) => { saved.push([tok, t, rev]); return Promise.resolve((rev || 0) + 1); };
+  // 누르면 플레이오프 경기만 서버에 붙임(t_staff_po: 토큰, 대회, 붙일 경기, 지금 rev) → 다시 읽기
+  const saved = []; c.remote().tStaffPo = (...a) => { saved.push(a); return Promise.resolve(2); };
   c.remote().tournaments = () => { c.calls.push(['tournaments']); return Promise.resolve([TOUR()]); };
   TA.onAct('t-l-po-add', el({}), {});
   await tick(); await tick();
   assert.strictEqual(saved.length, 1, '저장 한 번');
-  assert.ok(saved[0][1].setup.matches.some(m => m.stage === 'l1') && saved[0][1].setup.matches.length === s.matches.length + 1 && saved[0][2] === TA.st.list[0].rev, '계단 1 붙여 지금 rev로');
+  assert.ok(saved[0][0] === 'op' && saved[0][1] === 't1' && saved[0][2].length === 1 && saved[0][2][0].stage === 'l1' && saved[0][3] === TA.st.list[0].rev, '계단 1만 지금 rev로 ' + JSON.stringify(saved[0].slice(2)));
   c = open({ ui: { op: true, me: 'p99' }, token: 'op', live, away: {} });
   TA.st.list[0].setup = s; TA.st.list[0].courts = [1];
   html = TL.views.progress(c, TA.st);
   const b2 = (html.match(/<section class="card tl-po-need">[\s\S]*?<\/section>/) || [''])[0];
-  assert.ok(b2 && !/data-act="t-l-po-add"/.test(b2) && /돼장에게/.test(b2), '도우미: 버튼 없이 안내 ' + b2);
+  assert.ok(b2 && /data-act="t-l-po-add"/.test(b2) && !/돼장에게/.test(b2), '도우미도 버튼 ' + b2);
   // 추가할 게 없으면 없음(리그 진행 중)
   delete live[s.matches[0].id];
   assert.ok(!/tl-po-need/.test(TL.views.progress(c, TA.st)));
