@@ -227,6 +227,7 @@ var TApp = (function () {
   function addDays(d, n) { var x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
   function tabs() {
     var out = [['home', '홈'], ['bracket', '대진'], ['standings', '순위']];
+    if (cur() && predOn()) out.push(['pred', '예측']);   // 12/18 09:19 김형준 "예측 순위 탭을 뚱뚱배 홈·대진 같은 탭에"
     // 12/17 김형준 "대회 리뷰는 경기 다 끝나면 바로": 리그·플레이오프가 다 끝나면 '리뷰' 탭(판단은 화면 파일의 reviewReady)
     try { if (cur() && views.reviewReady && views.reviewReady(ctx, st)) out.push(['review', '리뷰']); } catch (e) { }
     if (isStaff()) out.push(['progress', '경기 진행']);
@@ -250,7 +251,7 @@ var TApp = (function () {
     var v = curView();
     if (v === 'ref') return call('ref');   // 심판 점수판은 화면 전체
     // 12/16 김형준 "예측 상자로 들어가면 예측 탭만": 탭줄 없이 예측만 + 돌아가기
-    if (v === 'pred') return '<div class="tq tq-pred">' + call('pred') + '</div>';   // 12/16 "뚱뚱배 탭은 없애줘": 뚱뚱배로 가는 링크 없음, 돌아가기는 맨 위 ‹ 라켓뚱보단
+    // 12/18 예측은 탭줄 안의 탭으로(12/16 '예측만' 화면은 없앰)   // 12/16 "뚱뚱배 탭은 없애줘": 뚱뚱배로 가는 링크 없음, 돌아가기는 맨 위 ‹ 라켓뚱보단
     var t = cur(), esc = ctx.esc;
     // 12/16 돼장 "연말 반짝반짝 + 공지(새 포스터) 느낌": 배너 + 반짝이(12/17 칠판 일시·장소는 뺌). 깃발·전구는 그림 안에 있어서 코드 깃발은 안 씀
     var head = t ? '<header class="tq-head art">' + YE_SPARKS + '<div class="tq-art"><h1 class="tq-title">' + esc(t.name) + '</h1></div></header>'   // 12/17 15:05 김형준 "밑에 일시는 필요없음" → 칠판 뺌

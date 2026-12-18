@@ -120,18 +120,18 @@ test('action 실패: 오류 문구, stale이면 다시 읽기, 관리 열쇠 만
   assert.strictEqual(c.calls.filter(x => x[0] === 'tAction').length, 1);
   reset(T);
 });
-test('화면: 탭은 누구나 홈·대진·순위, 도우미는 경기 진행, 돼장은 관리까지. 등록 안 된 화면은 준비 중, 등록한 화면은 (ctx, st)로 부름', () => {
+test('화면: 탭은 누구나 홈·대진·순위·예측(12/18), 도우미는 경기 진행, 돼장은 관리까지. 등록 안 된 화면은 준비 중, 등록한 화면은 (ctx, st)로 부름', () => {
   const T = need(); reset(T);
   let c = fakeCtx(); T.init(c);
   T.st.list = [TOUR('t1', '2026-12-18')]; T.st.tid = 't1';
   let html = T.page();
-  assert.deepStrictEqual([...html.matchAll(/data-act="t-go" data-v="(\w+)"/g)].map(x => x[1]), ['home', 'bracket', 'standings']);
+  assert.deepStrictEqual([...html.matchAll(/data-act="t-go" data-v="(\w+)"/g)].map(x => x[1]), ['home', 'bracket', 'standings', 'pred']);
   c = fakeCtx({ ui: { op: true } }); T.init(c);
-  assert.deepStrictEqual([...T.page().matchAll(/data-act="t-go" data-v="(\w+)"/g)].map(x => x[1]), ['home', 'bracket', 'standings', 'progress'], '도우미는 관리 X');
+  assert.deepStrictEqual([...T.page().matchAll(/data-act="t-go" data-v="(\w+)"/g)].map(x => x[1]), ['home', 'bracket', 'standings', 'pred', 'progress'], '도우미는 관리 X');
   c = fakeCtx({ ui: { admin: true } }); T.init(c);
   html = T.page();
   // 12/16 김형준 "관리탭은 없어도 됨": 돼장도 탭줄엔 관리 없음 — 다승왕 관리 화면의 '🏆 뚱뚱배 대회 관리'(t-admin)로 들어감
-  assert.deepStrictEqual([...html.matchAll(/data-act="t-go" data-v="(\w+)"/g)].map(x => x[1]), ['home', 'bracket', 'standings', 'progress']);
+  assert.deepStrictEqual([...html.matchAll(/data-act="t-go" data-v="(\w+)"/g)].map(x => x[1]), ['home', 'bracket', 'standings', 'pred', 'progress']);
   T.st.view = 'admin';
   assert.ok(/admin 화면 준비 중/.test(T.page()), '탭줄엔 없어도 돼장은 관리 화면이 열림');
   c.ui.admin = false; assert.ok(!/admin 화면 준비 중/.test(T.page()), '돼장이 아니면 관리 화면 X'); c.ui.admin = true;
