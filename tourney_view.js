@@ -801,31 +801,6 @@ var TView = (function () {
     if (!max) return { n: n, hit: 0, who: [] };
     return { n: n, hit: max, who: rk.filter(function (x) { return x.hit === max; }).map(function (x) { return x.p; }) };
   }
-  // 내 대회 카드 (리뷰 탭 · 12/18 19:02 내 정보 탭 '내 뚱뚱배'). opt.done: 대회가 다 끝났는지(예측 줄이 '적중'인지 '지금 1위'인지)
-  function meReview(ctx, st, mine, opt) {
-    var t = TApp.cur(), s = t.setup, pm = ctx.pm(), esc = ctx.esc, live = st.live || {};
-    var mr = TT().myReview(s, live, mine.id), place = placeOf(s, live, mine.id), g = groupById(s, mine.group);
-    var oppOf = function (mid) { var m = (s.matches || []).filter(function (x) { return x.id === mid; })[0]; return m ? (m.a === mine.id ? m.b : m.a) : null; };
-    var line = function (lab, x) { return x ? '<li><span>' + lab + '</span><b>vs ' + tnH(s, oppOf(x.match), pm) + ' <span class="num">' + live[x.match].score_a + ':' + live[x.match].score_b + '</span></b></li>' : ''; };
-    // 12/18 19:02 김형준 "예측 데이터도 리뷰에": 내가 고른 우승 팀이 지금(끝나면 최종) 1위인 조 수
-    var pl = '';
-    if (st.predMine) {
-      var gs = TT().predGroups(s), rk = TT().predRanks(s, live, [{ p: 'me', picks: st.predMine }])[0].ranks, hit = gs.filter(function (x) { return rk[x] === 1; }).length;
-      pl = '<li class="tv-rv-pred"><span>내 우승 예측</span><b>' + gs.length + '조 중 ' + (opt.done ? '<b class="num">' + hit + '</b>조 적중' : '지금 1위 <b class="num">' + hit + '</b>조') + '</b></li>';
-    }
-    return '<section class="card tv-rv-me' + (opt.cls ? ' ' + opt.cls : '') + '" style="--g:' + gColor(s, mine.group) + '"><div class="tv-h"><h2>' + opt.title + '</h2><span class="small muted">' + esc(gn(g)) + ' · ' + tnH(s, mine.id, pm) + (opt.done ? '' : ' · 진행 중') + '</span></div>' +
-      '<div class="tv-stats"><div><b class="num">' + (place || '–') + '위</b><small>' + mr.of + '팀 중</small></div><div><b class="num">' + mr.w + '승 ' + mr.l + '패</b><small>전적</small></div>' +
-      '<div><b class="num ' + (mr.pf - mr.pa > 0 ? 'up' : mr.pf - mr.pa < 0 ? 'down' : '') + '">' + fmtDiff(mr.pf - mr.pa) + '</b><small>득실</small></div></div>' +
-      '<ul class="tv-rv-list">' + line('베스트 경기', mr.best) + line('아쉬운 경기', mr.worst) +
-      (mr.streak >= 2 ? '<li><span>최다 연승</span><b>' + mr.streak + '연승</b></li>' : '') + (mr.mins ? '<li><span>코트에 있던 시간</span><b>' + esc(hmLen(mr.mins)) + '</b></li>' : '') + pl + '</ul></section>';
-  }
-  // 12/18 19:02 김형준 "내 정보 리뷰": 내 정보 탭 카드. 참가자 · 내 경기가 하나라도 끝났을 때만
-  function myReviewCard(ctx, st) {
-    var t = TApp.cur(); if (!t) return '';
-    var s = t.setup, mine = teamOf(s, TApp.me()), live = st.live || {}; if (!mine) return '';
-    var any = (s.matches || []).some(function (m) { return (m.a === mine.id || m.b === mine.id) && live[m.id] && live[m.id].status === 'done'; });
-    return any ? meReview(ctx, st, mine, { title: '내 뚱뚱배', cls: 'tv-my-rv', done: reviewReady(ctx, st) }) : '';
-  }
   function viewReview(ctx, st) {
     var t = TApp.cur(), s = t.setup, pm = ctx.pm(), esc = ctx.esc, live = st.live || {}, me = TApp.me();
     var R = TT().review(s, live), out = '';
@@ -836,7 +811,16 @@ var TView = (function () {
     out += storiesHtml(ctx, s, live, st.pred);   // 12/18 조마다 헤드라인
     // 내 대회
     var mine = teamOf(s, me);
-    if (mine) out += meReview(ctx, st, mine, { title: '내 대회', done: true });
+    if (mine) {
+      var mr = TT().myReview(s, live, mine.id), place = placeOf(s, live, mine.id), g = groupById(s, mine.group);
+      var oppOf = function (mid) { var m = (s.matches || []).filter(function (x) { return x.id === mid; })[0]; return m ? (m.a === mine.id ? m.b : m.a) : null; };
+      var line = function (lab, x) { return x ? '<li><span>' + lab + '</span><b>vs ' + tnH(s, oppOf(x.match), pm) + ' <span class="num">' + live[x.match].score_a + ':' + live[x.match].score_b + '</span></b></li>' : ''; };
+      out += '<section class="card tv-rv-me" style="--g:' + gColor(s, mine.group) + '"><div class="tv-h"><h2>내 대회</h2><span class="small muted">' + esc(gn(g)) + ' · ' + tnH(s, mine.id, pm) + '</span></div>' +
+        '<div class="tv-stats"><div><b class="num">' + (place || '–') + '위</b><small>' + mr.of + '팀 중</small></div><div><b class="num">' + mr.w + '승 ' + mr.l + '패</b><small>전적</small></div>' +
+        '<div><b class="num ' + (mr.pf - mr.pa > 0 ? 'up' : mr.pf - mr.pa < 0 ? 'down' : '') + '">' + fmtDiff(mr.pf - mr.pa) + '</b><small>득실</small></div></div>' +
+        '<ul class="tv-rv-list">' + line('베스트 경기', mr.best) + line('아쉬운 경기', mr.worst) +
+        (mr.streak >= 2 ? '<li><span>최다 연승</span><b>' + mr.streak + '연승</b></li>' : '') + (mr.mins ? '<li><span>코트에 있던 시간</span><b>' + esc(hmLen(mr.mins)) + '</b></li>' : '') + '</ul></section>';
+    }
     // 조별 시상대
     var MED = ['r1', 'r2', 'r3'];
     out += '<section class="tv-rv-pods">' + byCourt(s).map(function (g) {
@@ -916,7 +900,6 @@ var TView = (function () {
     TApp.view('myCard', viewMyCard);
     TApp.view('pred', viewPred);
     TApp.view('review', viewReview);
-    TApp.view('myReviewCard', myReviewCard);
     TApp.view('reviewReady', reviewReady);
     TApp.act('t-v-g', function (el, ev, ctx) { S.g = el.getAttribute('data-v'); ctx.render(); });
     TApp.act('t-v-pk', function (el, ev, ctx) {
