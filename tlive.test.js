@@ -25,6 +25,7 @@ if (TL) TL.clock = () => NOW0;   // 경과 분·방금 끝남은 화면 시계�
 function need(name) { if (!TL || typeof TL[name] !== 'function') throw new Error(name + ' 없음'); return TL[name]; }
 
 const NAMES = ['', '강하나', '김둘', '이셋', '박넷', '최다섯', '정여섯', '윤일곱', '장여덟', '임아홉', '한열', '오열하나', '서열둘'];
+const GV = n => n.length >= 3 ? n.slice(1) : n;   // 12/18 경기 진행 탭은 성 빼고
 const PM = {}; NAMES.forEach((n, i) => { if (i) PM['p' + i] = { id: 'p' + i, name: n, grade: '소갈비', active: true }; });
 
 // 진행 상태 표(ms) → 서버 줄(ISO) — refreshLive가 다시 읽을 때
@@ -281,8 +282,8 @@ test('경기 진행: 회원은 못 봄, 돼장·도우미는 코트 칸·오래 
   assert.deepStrictEqual([...html.matchAll(/data-act="t-l-start" data-m="([^"]+)" data-c="3"/g)].map(x => x[1]).sort(), pull3, '3코트는 자기 순서가 없고 다른 코트에서 당겨온 경기만(12/14)');
   assert.ok(!/t-l-pick|t-l-res|예약/.test(html), '예약·고르기 없음');
   const q1 = html.slice(html.indexOf('1코트 순서'), html.indexOf('2코트 순서'));
-  assert.ok(q1.indexOf('강하나·김둘') > 0 && /다음/.test(q1), '1코트 순서: 1-2가 다음');
-  assert.ok(/최다섯 늦음\(19:10까지\)/.test(q1), '다음 경기에 늦는 사람 이유');
+  assert.ok(q1.indexOf('하나·김둘') > 0 && /다음/.test(q1), '1코트 순서: 1-2가 다음');
+  assert.ok(/[^최]다섯 늦음\(19:10까지\)/.test(q1), '다음 경기에 늦는 사람 이유');
   const q2 = html.slice(html.indexOf('2코트 순서'), html.indexOf('3코트 순서'));
   assert.ok(q2.indexOf('2-2') < 0 || true);
   assert.strictEqual((q2.match(/class="tl-row/g) || []).length, 2, '2코트 남은 2경기');
@@ -329,7 +330,7 @@ test('경기 진행: 완료는 접혀 있고 펼치면 점수 고치기 → scor
 test('경기 진행: 자리 비움 — 참가자 골라 늦음·못 옴(adminSetAvailability) 뒤 다시 읽기, ×는 here', async () => {
   const c = open({ ui: { op: true, me: 'p99' }, token: 'op' });
   let html = TL.views.progress(c, TA.st);
-  assert.ok(/최다섯/.test(html) && /data-act="t-l-av" data-p="p5" data-st="here"/.test(html), '지금 비운 사람 칩 + ×');
+  assert.ok(/<b>다섯<\/b>/.test(html) && /data-act="t-l-av" data-p="p5" data-st="here"/.test(html), '지금 비운 사람 칩 + ×');
   TA.onAct('t-l-av-add', el({}), {});
   html = TL.views.progress(c, TA.st);
   assert.ok(/data-act="t-l-av-pick" data-p="p1"/.test(html) && !/data-act="t-l-av-pick" data-p="p5"/.test(html), '이미 비운 사람은 목록에서 뺌');
@@ -575,7 +576,7 @@ test('refTeam: 두 코트 조(12/16 2시드 3·4코트) 경기는 코트를 안 
 test('경기 진행 화면: 심판 없는 코트·바로 가능·추천에 "심판 박강호·최신웅"처럼 직전 경기 이긴 두 사람을 작게', () => {
   const c = open({ ui: { op: true, me: 'p99' }, token: 'op' });
   const html = TL.views.progress(c, TA.st);
-  const want = '심판 ' + PM.p7.name + '·' + PM.p8.name;   // 2-1(2t1 = p7·p8)이 방금 이김 → 2시드 다음 경기 심판
+  const want = '심판 ' + GV(PM.p7.name) + '·' + GV(PM.p8.name);   // 2-1(2t1 = p7·p8)이 방금 이김 → 2시드 다음 경기 심판
   const hints = [...html.matchAll(/class="tl-refhint[^"]*"[^>]*>([^<]*)</g)].map(x => x[1]);
   assert.ok(!hints.includes(want), '12/8: 2코트 다음(2-2)엔 2t1이 뛰니 그 팀은 심판 추천 X — ' + JSON.stringify(hints));
   // 1코트(1-1)는 점수판 심판(p3)이 이미 있음 → 그 줄은 기존대로 '심판 이름'
@@ -608,7 +609,7 @@ test('리뷰 반영: 경기 진행은 대회 시작(17:30) 기준 도착 시각�
   const c = open({ ui: { op: true, me: 'p99' }, token: 'op', live, away: {} });
   TA.st.list[0].setup.entrants.find(e => e.id === 'e1').arrive = 120;   // 19:30 도착, 지금(NOW)은 19:00
   const html = TL.views.progress(c, TA.st);
-  assert.ok(html.includes(PM.p1.name + ' 도착 전(19:30)'), '1t1 경기는 지금 못 함');
+  assert.ok(html.includes(GV(PM.p1.name) + ' 도착 전(19:30)'), '1t1 경기는 지금 못 함');
 });
 test('리뷰 반영: 심판 놓기 — 내가 심판이면 "심판 놓기", 돼장·도우미는 심판이 있으면 "심판 비우기"', () => {
   let c = open({ ui: { me: 'p3' } });   // 1-1 심판 p3
@@ -817,6 +818,29 @@ test('12/2 김형준: 태블릿 코트 고르기는 대회 코트 수만큼(4코
   const html = TA.standalonePage();
   [1, 2, 3, 4].forEach(n => assert.ok(new RegExp('data-act="t-l-tcourt" data-c="' + n + '"[^>]*>' + n + '번코트').test(html), n + '번코트'));
   location.hash = '';
+});
+
+// 12/18 08:58 김형준 "경기 진행 탭에서는 전부 성 빼고 이름으로"
+test('12/18 경기 진행 탭: 이름은 성 빼고(코트 칸·심판·순서·지금 못 하는 사람)', () => {
+  const live = mkLive(); live['1-1'].referee = 'p3';
+  const away = { p5: { status: 'late' } };
+  const c = open({ ui: { op: true, me: 'p99' }, token: 'op', live, away });
+  TA.onAct('t-l-av-add', el({}), {});   // 지금 못 하는 사람 추가 목록도 펼침
+  const html = TL.views.progress(c, TA.st);
+  const gv = n => n.length >= 3 ? n.slice(1) : n;
+  const full = Object.values(PM).map(p => p.name).filter(n => n.length >= 3);
+  const seen = full.filter(n => html.includes(n));
+  assert.deepStrictEqual(seen, [], '성 붙은 이름이 남음: ' + seen.join(','));
+  assert.ok(/tl-ab-att/.test(html), '추가 목록 펼쳐짐');
+  assert.ok(html.includes('심판 ' + gv(PM.p3.name)), '점수판 심판도 이름만');
+  assert.ok(html.includes('<b>' + gv(PM.p5.name) + '</b>'), '지금 못 하는 사람도 이름만');
+  assert.ok(/<span class="tl-tn">[가-힣]{1,2}·[가-힣]{1,2}<\/span>/.test(html), '팀은 이름·이름');
+  const gs = TA.st.list[0].setup, ge = gs.entrants.find(e => e.player_id === 'p1'); ge.player_id = null; ge.guest = '구게스트';   // 게스트(회원 아님)도
+  const h2 = TL.views.progress(c, TA.st);
+  assert.ok(!h2.includes('구게스트') && h2.includes('게스트·'), '게스트도 성 빼고');
+  // 다른 화면(점수판)은 그대로 성 포함
+  const ref = TL.views.ref ? TL.views.ref(Object.assign(open({ ui: { op: true, me: 'p99' }, token: 'op', live }), {}), Object.assign(TA.st, { ref: '1-1' })) : '';
+  assert.ok(!ref || full.some(n => ref.includes(n)), '점수판은 성 포함 그대로');
 });
 
 console.log('12/14 다른 코트 경기 당겨오기 · 지금 못 함 표시');
