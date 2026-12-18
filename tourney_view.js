@@ -303,14 +303,6 @@ var TView = (function () {
         '<span class="tv-mq-b"><b>vs ' + opp + ork + '</b><small>' + (multi ? seedTag(ctx, s, x.m.group) + ' ' : '') + (x.kind === 'playing' ? mqHead(x) : '<b class="num">' + x.court + '</b>코트') + '</small></span></li>';
     }).join('') + '</ol>';
   }
-  // 대진 탭 맨 위: 이 조에서 내 경기만
-  function bracketMine(ctx, t, live, tid) {
-    var s = t.setup, xs = myQ(t, live, tid), done = (s.matches || []).filter(function (m) { return (m.a === tid || m.b === tid) && live[m.id] && live[m.id].status === 'done'; }).length;
-    var cy = TT().cycleMin(s, live, xs[0] && xs[0].m.target);
-    var gid = xs[0] ? xs[0].m.group : null;
-    return '<section class="card tv-bmine"' + (gid ? ' style="--g:' + gColor(s, gid) + '"' : '') + '><div class="tv-h"><h2>내 경기</h2><span class="small muted">' + (xs.length ? '남은 <b class="num">' + xs.length + '</b>경기' : '다 끝났어요') + (done ? ' · 끝난 <b class="num">' + done + '</b>' : '') + '</span></div>' +
-      (xs.length ? mqRows(ctx, s, xs.slice(0, 3), tid, null, notStarted(live)) + (xs.length > 3 ? '<p class="small muted tv-mq-note">나머지 ' + (xs.length - 3) + '경기는 대회 홈에</p>' : '') : '') + '</section>';
-  }
   // 대진 탭: 이 조의 지금 경기 + 다음 경기 3개(누구에게나). 내 팀 경기는 테두리
   function groupNextBox(ctx, t, live, gid, myId) {
     var s = t.setup, pm = ctx.pm(), xs = TT().groupNext(s, live, gid, qBase(t, Date.now()), 3);
@@ -351,7 +343,7 @@ var TView = (function () {
       '<span class="tv-mycard-at">' + (ms.length > 1 ? seedTag(ctx, s, xs[0].m.group) + ' ' : '') + 'vs ' + tnH(s, xs[0].m.a === xs[0].tid ? xs[0].m.b : xs[0].m.a, ctx.pm()) + ' · ' + ctx.esc(noLabel(xs[0].m)) + '</span>' +
       (cl[xs[0].m.id] ? '<span class="tv-mq-warn">⚠ 내 다른 경기와 겹칠 수 있어요</span>' : '');
     // 12/18 외부 검토 "다음 경기가 내 팀 카드와 반복": 대회 홈에선 큰 다음 경기·늦어요(맨 위로 감) 빼고 '남은 내 경기' 목록만
-    if (inHome) return xs.length ? '<section class="card tv-mycard" style="--g:' + gColor(s, mt.group) + '"><div class="tv-h"><h2>남은 내 경기</h2><span class="small muted">' + (mine - xs.length) + '/' + mine + '경기 끝</span></div>' +
+    if (inHome) return xs.length ? '<section class="card tv-mycard" style="--g:' + gColor(s, mt.group) + '"><div class="tv-h"><h2>남은 내 경기</h2></div>' +   // 12/18 남은 수는 내 팀 카드에
       (Object.keys(cl).length ? '<p class="tv-mq-warn tv-mq-legend">⚠ 주황 테두리: 내 다른 경기와 겹칠 수 있어요</p>' : '') + mqRows(ctx, s, xs, tid, cl, pre) + '</section>' : '';
     return '<section class="card tv-mycard" style="--g:' + gColor(s, mt.group) + '"><div class="tv-h"><h2>내 뚱뚱배 경기</h2><span class="small muted">' + ms.map(function (x) { return tnH(s, x.id, ctx.pm()); }).join(' / ') + ' · ' + (mine - xs.length) + '/' + mine + '경기 끝</span></div>' +
       '<div class="tv-mycard-top">' + top + '</div>' +
@@ -465,7 +457,7 @@ var TView = (function () {
   function predCountsBox(ctx, s, pred, mine) {
     var TT2 = window.Tourney || Tourney, gs = TT2.predGroups(s), pm = ctx.pm(), counts = (pred && pred.counts) || {};
     if (!pred || !pred.n) return '';
-    return '<section class="card tv-pcnt"><div class="tv-h"><h2>시드별 예측</h2><span class="small muted"><b class="num">' + pred.n + '</b>명 참여</span></div>' + gs.map(function (g) {
+    return '<section class="card tv-pcnt"><div class="tv-h"><h2>시드별 예측</h2></div>' + gs.map(function (g) {   // 12/18 참여 인원은 예측 칸 머리에 한 번만
       var c = counts[g] || {}, ts = (s.teams || []).filter(function (t) { return t.group === g; }).slice().sort(function (a, b) { return (c[b.id] || 0) - (c[a.id] || 0); });
       var max = Math.max.apply(null, ts.map(function (t) { return c[t.id] || 0; }).concat([1]));
       return '<div class="tv-pcnt-g" style="--g:' + gColor(s, g) + '"><div class="tv-pcnt-h">' + seedTag(ctx, s, g) + '</div>' + ts.map(function (t) {
@@ -536,26 +528,18 @@ var TView = (function () {
       // 12/17 22:34 김형준 "내 정보 => 다승왕 탭에" → 하단 내 정보 탭을 빼서, 남은 내 경기(코트·몇 경기 뒤·약 몇 시·늦어요)는 여기 대회 홈에. 아래 '내 경기'는 끝난 경기 결과만
       out += viewMyCard(ctx, st, true);
       var xs = myMatches(s, live, me).filter(function (x) { return myLine(x).kind === 'done'; });
-      if (xs.length) out += '<section class="card tv-my"><div class="tv-h"><h2>끝난 내 경기</h2><span class="small muted">번호 = 몇 번째 경기</span></div>' +
+      if (xs.length) out += '<section class="card tv-my"><div class="tv-h"><h2>끝난 내 경기</h2></div>' +
         (xs.length ? xs.map(function (x) {
-          var ln = myLine(x), opp = tnH(s, x.opp, pm), meta = seedTag(ctx, s, x.m.group) + '<span class="num">' + esc(noLabel(x.m)) + '</span>';
-          if (ln.kind === 'playing') return '<div class="tv-mm now"><div class="tv-mm-top"><span class="tv-live">' + esc(ln.tag) + '</span><span class="tv-mm-meta">' + meta + '</span><b class="num tv-sc">' + ln.score + '</b></div>' +
+          var ln = myLine(x), opp = tnH(s, x.opp, pm);   // 12/18 외부 검토: 줄마다 조·번째 뺌
+          if (ln.kind === 'playing') return '<div class="tv-mm now"><div class="tv-mm-top"><span class="tv-live">' + esc(ln.tag) + '</span><b class="num tv-sc">' + ln.score + '</b></div>' +
             '<div class="tv-mm-vs"><b>우리</b> <span class="muted">vs</span> ' + opp + '</div></div>';
           return '<div class="tv-mm ' + ln.kind + '"><span class="tv-tag ' + (ln.kind === 'done' ? (ln.win ? 'w' : 'l') : 'wait') + '">' + esc(ln.tag) + '</span>' +
-            '<span class="tv-mm-vs"><span class="muted">vs</span> ' + opp + '<span class="tv-mm-meta">' + meta + '</span></span>' +
+            '<span class="tv-mm-vs"><span class="muted">vs</span> ' + opp + '</span>' +
             '<b class="num tv-sc">' + (ln.score || '') + '</b></div>';
         }).join('') : '<p class="small muted">아직 정해진 경기가 없어요.</p>') + '</section>';
     }
-    // 내 조 순위 요약 / 참가자 아니면 조별 1위
-    if (mine) {
-      var rows = stand(s, live, mine.group);
-      out += '<section class="card tv-mini"><div class="tv-h"><h2>' + esc(gn(groupById(s, mine.group))) + ' 순위</h2><button class="btn sm" data-act="t-go" data-v="standings">순위 전체 ›</button></div>' +
-        rows.map(function (r) {
-          var rk = TT().groupStarted(s, live, mine.group) ? r.rank : '–';
-          return '<div class="tv-mr' + (r.team === mine.id ? ' me' : '') + '"><span class="tv-rk r' + rk + ' num">' + rk + '</span><span class="tv-mr-n">' + tnH(s, r.team, pm) + '</span>' +
-            '<span class="num muted">' + r.w + '승 ' + r.l + '패</span><span class="num tv-df ' + (r.diff > 0 ? 'up' : r.diff < 0 ? 'down' : '') + '">' + fmtDiff(r.diff) + '</span></div>';
-        }).join('') + '</section>';
-    } else out += leadersCard(ctx, s, live, null, '조별 1위');
+    // 12/18 외부 검토 "홈 맨 아래 조 순위는 빼기"(내 순위는 내 팀 카드, 전체는 순위 탭). 참가자가 아니면 조별 1위는 그대로
+    if (!mine) out += leadersCard(ctx, s, live, null, '조별 1위');
     // 12/17 김형준 "대회 정보는 필요 없어": 날짜·시작·장소·조·코트 카드 뺌
     return out;
   }
@@ -589,7 +573,7 @@ var TView = (function () {
     var out = chips(ctx, s, gid);
     // 12/17 김형준 "대진 전체로 나와 있는 거 보기 힘들어": 내 조면 내 경기 먼저, 리그 표·전체 순서는 접어 둠
     var inG = !!(c.mine && c.mine.group === gid);
-    if (inG) out += bracketMine(ctx, t, live, myId);
+    // 12/18 외부 검토: 대진의 '내 경기'는 홈 '남은 내 경기'와 같아서 뺌
     out += groupNextBox(ctx, t, live, gid, inG ? myId : null);   // 12/17 20:10 "대진 더 간단하게": 이 조 다음 경기 몇 개
     out += '<section class="card tv-grp" style="--g:' + gColor(s, gid) + '"><div class="tv-gh">' + faceHtml(ctx, gFace(ctx, g), 'tv-gface') +
       '<div><h2>' + esc(gn(g)) + ' · ' + mx.teams.length + '팀</h2><span class="small muted">' + (g.court ? TT().gCourts(g).join('·') + '코트 · ' : '') + (g.target || 21) + '점 ' + formatText(g) + ' · 듀스 없음</span></div></div>' +
@@ -694,7 +678,6 @@ var TView = (function () {
       rows.map(function (r) {
         var notes = [], tl = tieLabel(r, rows, pd.state !== 'running');
         if (tl) notes.push('<span class="tv-tie' + (tl === '추첨 필요' ? ' need' : '') + '">' + tl + '</span>');
-        if (playingCourt[r.team] != null) notes.push('<span class="tv-now">지금 ' + playingCourt[r.team] + '코트 경기 중</span>');
         var rk = started ? r.rank : '–';
         return '<tr' + (r.team === myId ? ' class="me"' : '') + '><td><span class="tv-rk r' + rk + ' num">' + rk + '</span></td>' +
           '<td class="tm"><span class="tv-tn">' + tnH(s, r.team, pm) + '</span>' + (r.team === myId ? ' <span class="chip tv-mine">내 팀</span>' : '') +
