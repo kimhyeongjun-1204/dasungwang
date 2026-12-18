@@ -174,7 +174,7 @@ var TLive = (function () {
   var A = {};
   function resetState() {
     A.pick = null; A.ask = null; A.doneOpen = false; A.grp = ''; A.avAdd = false; A.avPick = '';
-    A.editMatch = null; A.ea = null; A.eb = null; A.tBack = null;
+    A.editMatch = null; A.ea = null; A.eb = null; A.tBack = null; A.openState = null;
     A.swap = false; A.dismissed = {}; A.queue = []; A.qm = null; A.sending = false; A.claimed = {};
     A.pin = ''; A.pinMsg = ''; A.pinBusy = false;
     A.focus = null; A.mv = null; A.mvBusy = false;   // 12/17 담당 조 · 옮기기
@@ -782,7 +782,22 @@ var TLive = (function () {
   }
   view('tablet', function (ctx, st) {
     var tb = TApp.tablet() || {}, esc = ctx.esc;
-    if (!tb.tok) { st.ref = null; return pinPad(ctx); }
+    if (!tb.tok) {
+      st.ref = null;
+      // 12/18 16:36 대회 당일엔 PIN 없이: 한 번 열어 보고, 대회 날이 아니면(not_today) 예전 PIN 화면
+      if (A.openState === 'pin') return pinPad(ctx);
+      if (!A.openState) {   // 'busy' 여는 중 · 'err' 인터넷 오류 · 'out' 나가기 누름 · 'pin' 대회 날 아님
+        A.openState = 'busy';
+        TApp.tabletOpen().then(function (ok) { A.openState = ok ? null : 'pin'; ctx.render(); }, function (e) {
+          A.openState = e && e.code === 'not_today' ? 'pin' : 'err'; ctx.render();
+        });
+      }
+      return '<div class="tl-tab tl-pin"><h1>🏸 심판 태블릿</h1>' + (A.openState === 'out'
+        ? '<p>태블릿에서 나왔어요.</p><button class="tl-tstart" data-act="t-l-topen">다시 열기</button>'
+        : A.openState === 'err'
+        ? '<p class="tl-pmsg" role="alert">인터넷 연결을 확인해 주세요.</p><button class="tl-tstart" data-act="t-l-topen">다시 열기</button>'
+        : '<p>여는 중…</p>') + '<a class="tl-tlink" href="#">회원 화면으로</a></div>';
+    }
     var t = cur(), courts = t && (t.courts || []).length ? t.courts : [1, 2, 3];
     if (!tb.court) {
       st.ref = null;
@@ -832,6 +847,7 @@ var TLive = (function () {
       done(e && e.code === 'locked' ? '여러 번 틀려서 잠겼어요. 1분 뒤 다시 해 주세요.' : e && e.code === 'network' ? '인터넷 연결을 확인해 주세요.' : '확인하지 못했어요. 다시 해 주세요.');
     });
   });
+  TApp.act('t-l-topen', function (el, ev, ctx) { A.openState = null; ctx.render(); });
   TApp.act('t-l-pin-del', function (el, ev, ctx) { if (!A.pinBusy) { A.pin = A.pin.slice(0, -1); ctx.render(); } });
   TApp.act('t-l-tcourt', function (el, ev, ctx) { TApp.tabletCourt(+el.getAttribute('data-c') || null); A.ask = null; A.tBack = null; ctx.render(); });
   TApp.act('t-l-tback', function (el, ev, ctx, st) {
@@ -839,7 +855,7 @@ var TLive = (function () {
     A.tBack = st.ref; A.ask = null; ctx.render();
   });
   TApp.act('t-l-tresume', function (el, ev, ctx) { A.tBack = null; ctx.render(); });
-  TApp.act('t-l-tout', function (el, ev, ctx) { TApp.tabletOut(); ctx.render(); });
+  TApp.act('t-l-tout', function (el, ev, ctx) { TApp.tabletOut(); A.openState = 'out'; ctx.render(); });   // 12/18 PIN 없이 열려도 나가면 바로 다시 열지 않음
   TApp.act('t-l-tstart', function (el, ev, ctx) {
     var tb = TApp.tablet(), id = el.getAttribute('data-m'); if (!tb || !tb.court || !id) return;
     if (tLeft(ctx, id)) { try { ctx.ls.set(TLEFT, ''); } catch (e) { } }   // 같은 경기를 다시 시작하면 위치도 다시 확인

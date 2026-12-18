@@ -165,6 +165,13 @@ var TApp = (function () {
       lsSet(TTOK, tok); return true;
     });
   }
+  // 12/18 16:36 김형준 "심판 태블릿 로그인 핀 없애줘": 대회 당일엔 서버가 PIN 없이 열쇠를 줌(다른 날은 not_today)
+  function tabletOpen() {
+    return ctx.remote().tabletOpen().then(function (tok) {
+      if (!tok) return false;
+      lsSet(TTOK, tok); return true;
+    });
+  }
   function tabletCourt(c) { if (c) lsSet(TCOURT, String(c)); else lsDel(TCOURT); }
   function tabletOut() { lsDel(TTOK); lsDel(TCOURT); }
 
@@ -347,7 +354,7 @@ var TApp = (function () {
   return {
     LABEL: LABEL, st: st, init: init, view: view, act: act, input: input,
     load: load, refreshLive: refreshLive, cur: cur, liveMap: liveMap, resMap: resMap, awayMap: awayMap, pick: pick,
-    tablet: tablet, tabletLogin: tabletLogin, tabletCourt: tabletCourt, tabletOut: tabletOut,
+    tablet: tablet, tabletLogin: tabletLogin, tabletOpen: tabletOpen, tabletCourt: tabletCourt, tabletOut: tabletOut,
     isAdmin: isAdmin, isStaff: isStaff, me: me, isEntrant: isEntrant, action: action, errText: errText, ERR: ERR,
     predSubmit: predSubmit, predMineLoad: predMineLoad, predOn: predOn, navOn: navOn, page: page, homeCard: homeCard, myCard: myCard, predDeadline: predDeadline, YE_DECO: YE_DECO, YE_FLAGS: YE_FLAGS, go: go, standalone: standalone, standalonePage: standalonePage,
     onAct: onAct, onInput: onInput, ctx: function () { return ctx; },

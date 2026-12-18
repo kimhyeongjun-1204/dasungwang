@@ -143,6 +143,7 @@ var Remote = (function () {
       },
       // 심판 태블릿(12/2): PIN 4자리 → 태블릿 열쇠(하루, 틀리면 null, 5번 틀리면 1분 잠김 locked). 열쇠로는 start·point·finish만
       tabletLogin: function (pin) { return rpc('tablet_login', { p_pin: pin }); },
+      tabletOpen: function () { return rpc('tablet_open', {}); },   // 12/18 대회 당일엔 PIN 없이
       // 우승 예측(12/16, migrations_2026-12-16_tourney_pred.sql): 회원 열쇠로 내기·내 것 보기, 공개판은 누구나(마감 전엔 수만)
       tPredSubmit: function (token, tid, picks) { return rpc('t_pred_submit', { token: token, p_tid: tid, p_picks: picks }); },
       tStaffResult: function (token, tid, match, a, b, court) { return rpc('t_staff_result', { token: token, p_tid: tid, p_match: match, p_a: a, p_b: b, p_court: court == null ? null : court }); },   // 12/18 수기 점수판 결과 바로 넣기
