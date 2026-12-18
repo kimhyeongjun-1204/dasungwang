@@ -1207,4 +1207,28 @@ test('12/18 수기 결과 넣기: 빈 코트 다음 경기·진행 중 경기에
   assert.ok(c.toasts.some(x => /이미 끝난 경기/.test(x)), c.toasts.join('|'));
 });
 
+// 12/18 14:29 김형준 태블릿 사진: "왼쪽 위에 작게 뒤로가기, 태블릿의 점수는 저장해 두고"
+test('12/18 태블릿 뒤로가기: 점수판 왼쪽 위 "‹ 뒤로" → 코트 화면에 진행 중 경기·점수 + "점수판으로 돌아가기"(서버 호출 없음), 보내는 중이면 막음', async () => {
+  const live = mkLive(); live['1-1'].score_a = 7; live['1-1'].score_b = 5;
+  const c = openTab({ court: 1, live, away: {} });
+  TA.onAct('t-l-tpos-ok', el({}), {});
+  let html = TA.standalonePage();
+  assert.ok(/<button class="tl-tback" data-act="t-l-tback" aria-label="뒤로 \(점수는 저장돼 있어요\)">‹ 뒤로<\/button>/.test(html), '점수판에 뒤로 ' + html.slice(0, 200));
+  const n0 = c.calls.filter(x => x[0] === 'tAction').length;
+  TA.onAct('t-l-tback', el({}), {});
+  html = TA.standalonePage();
+  assert.ok(!/data-act="t-l-pt"/.test(html), '점수판 아님');
+  assert.ok(/진행 중인 경기/.test(html) && /<b class="tl-tn-sc num">7 : 5<\/b>/.test(html) && /data-act="t-l-tresume">점수판으로 돌아가기</.test(html), html.slice(0, 600));
+  assert.ok(/data-act="t-l-tcourt" data-c="">코트 바꾸기/.test(html), '코트 바꾸기는 그대로');
+  assert.strictEqual(c.calls.filter(x => x[0] === 'tAction').length, n0, '서버 호출 없음(점수는 이미 서버에)');
+  TA.onAct('t-l-tresume', el({}), {});
+  assert.ok(/data-act="t-l-pt"/.test(TA.standalonePage()), '다시 점수판');
+  // 점수를 보내는 중이면 뒤로 막음
+  TL.A.queue.push({ side: 'a', delta: 1, v: null });
+  TA.onAct('t-l-tback', el({}), {});
+  assert.ok(/data-act="t-l-pt"/.test(TA.standalonePage()) && c.toasts.some(x => /보내는 중/.test(x)), c.toasts.join('|'));
+  TL.A.queue.length = 0;
+  location.hash = '';
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });
