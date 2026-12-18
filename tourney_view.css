@@ -450,3 +450,23 @@ u.tv-meu { background: none; padding: 0; }
 
 /* 12/18 고른 팀 구성이 바뀐 사람 안내 */
 .tv-pchg { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #FFF4E5; border: 1px solid #F3C27A; color: #6B3A00; font-size: 14px; line-height: 1.45; word-break: keep-all; }
+
+/* 12/18 리뷰 헤드라인·명장면 — 조 색 띠 + 기사 제목처럼 큰 한 줄 + 오른쪽 아래 돼지 */
+.tv-rv-heads { display: grid; gap: 10px; margin: 0 0 12px; }
+.tv-rv-heads > h2 { margin: 4px 2px 0; font-size: 17px; }
+.tv-rv-story { position: relative; overflow: clip; display: grid; gap: 6px; padding: 14px 96px 14px 16px; border-radius: 16px; background: #fff; border: 1px solid var(--line-2, #E6E9F0); border-left: 6px solid var(--g, #2E8B57); min-height: 104px; }
+.tv-rv-story::after { content: ""; position: absolute; right: 6px; bottom: 0; width: 80px; height: 92px; background: center bottom / contain no-repeat; }
+.tv-rv-story.pig-trophy::after { background-image: var(--ye-trophy); }
+.tv-rv-story.pig-cheer::after { background-image: var(--ye-cheer); }
+.tv-rv-story.pig-think::after { background-image: var(--ye-think); }
+.tv-rv-story.pig-smile::after { background-image: var(--ye-smile); }
+.tv-rv-sg { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--g, #2E8B57); }
+.tv-rv-sg .face { width: 22px; height: 22px; }
+.tv-rv-story h3 { margin: 0; font-family: var(--font-tq); font-weight: 400; font-size: 24px; line-height: 1.2; color: var(--tq-night, #20264F); word-break: keep-all; }
+.tv-rv-story p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-2, #4A5168); word-break: keep-all; }
+.tv-rv-chip { justify-self: start; padding: 3px 10px; border-radius: 999px; background: #F5EEFB; color: #5B3B86; font-size: 13px; font-weight: 700; }
+.tv-rv-scenes ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.tv-rv-scene { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--surface-2, #F8FAFD); }
+.tv-rv-scene i { font-style: normal; font-size: 24px; text-align: center; }
+.tv-rv-scene > div > b { display: block; font-size: 17px; line-height: 1.3; word-break: keep-all; }
+.tv-rv-scene > div > span { display: block; font-size: 13px; color: var(--text-2, #4A5168); word-break: keep-all; }

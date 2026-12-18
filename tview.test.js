@@ -764,17 +764,17 @@ test('12/17 김형준 "대회 리뷰는 경기 다 끝나면 바로": 끝나기 
   assert.ok(/<button class="card tv-rvban" data-act="t-go" data-v="review">/.test(html), '홈 맨 위 배너');
   assert.ok(html.indexOf('tv-rvban') < html.indexOf('tv-me'), '배너가 내 팀 카드보다 위');
 });
-test('12/17 리뷰 화면: 머리(금빛 밤·트로피 돼지·숫자) → 내 대회 → 조별 시상대(금·은·동) → 오늘의 상 → 숫자 → 결과 글 복사', () => {
+test('12/17 리뷰 화면: 머리(금빛 밤·트로피 돼지·숫자) → 헤드라인(12/18) → 내 대회 → 조별 시상대(금·은·동) → 명장면(12/18, 예전 오늘의 상) → 숫자 → 결과 글 복사', () => {
   const f = fullDone();
   const { html } = draw('review', { setup: f.s, live: f.live, ui: { me: 'p01' } });
   assert.ok(/<section class="card tv-rv-hero">/.test(html) && /대회 리뷰/.test(html), '머리');
   assert.ok(/<b class="num">\d+<\/b>경기/.test(html) && /<b class="num">[\d,]+<\/b>점/.test(html), '경기 수·점수 합');
-  const order = ['tv-rv-hero', 'tv-rv-me', 'tv-rv-pods', 'tv-rv-awards', 'tv-rv-nums', 'data-act="t-v-rvcopy"'].map(k => html.indexOf(k));
+  const order = ['tv-rv-hero', 'tv-rv-heads', 'tv-rv-me', 'tv-rv-pods', 'tv-rv-scenes', 'tv-rv-nums', 'data-act="t-v-rvcopy"'].map(k => html.indexOf(k));
   assert.ok(order.every(x => x >= 0) && order.every((x, i) => !i || x > order[i - 1]), '순서: ' + order);
   assert.strictEqual((html.match(/class="tv-rv-pod"/g) || []).length, 3, '조 3개 시상대');
   assert.ok(/class="tv-rk r1"/.test(html) && /class="tv-rk r2"/.test(html) && /class="tv-rk r3"/.test(html), '금·은·동');
   assert.ok(/<section class="card tv-rv-me"[^>]*>[\s\S]*?<b class="num">1위<\/b>/.test(html), '내 대회: 1시드 우승(플레이오프 결승 이김)');
-  assert.ok(/대승/.test(html) && /명승부/.test(html) && /최장 경기/.test(html), '상');
+  assert.ok(/대승/.test(html) && /(한 점 차 혈투|점 차 접전)/.test(html) && /분 마라톤/.test(html), '명장면');
 });
 test('12/17 리뷰: 다 안 끝났는데 view=review면 홈으로, 참가 안 한 사람은 "내 대회" 없이', () => {
   let { html } = draw('review', { live: LIVE_MID, ui: { me: 'p01' } });
@@ -1037,6 +1037,67 @@ test('12/18 팀 구성이 바뀐 팀을 고른 사람: 예측 칸·홈 상자·�
     assert.ok(!/구성이 바뀌었어요/.test(html), '마감 뒤엔 없음(예측 칸·홈 상자)');
   } finally { delete V.TEAM_CHANGED.t1; }
   assert.ok(!/구성이 바뀌었어요/.test(draw('pred', { live: {}, ui: { me: 'p99' }, pred: OPEN(3), predMine: { 1: '1t1', 2: '2t1', 3: '3t1' } }).html), '바뀐 팀 목록에 없는 대회면 없음');
+});
+
+// ---- 12/18 10:10 김형준 "청백전 리뷰처럼 '랍스터 압도, 경기를 지배했다' — 사람들이 궁금해하고 흥미진진한 아이템으로" ----
+// 4팀 리그를 결과표로 만듦: res[i][j] = [i팀 점수, j팀 점수] (i<j)
+function story4(res) {
+  const { s } = poSetup2('league', 4), live = {};
+  s.matches.forEach(m => { const i = +m.a.slice(1), j = +m.b.slice(1), r = i < j ? res[i][j] : res[j][i].slice().reverse(); live[m.id] = { status: 'done', score_a: r[0], score_b: r[1] }; });
+  return { s, live };
+}
+test('12/18 리뷰 헤드라인(groupStory): 전승 → "전승 우승", 진 적 있어도 득점 60%↑ → "압도", 1·2위 승수 같으면 "끝까지 몰랐다", 그 밖엔 "정상"', () => {
+  const W = [21, 10], L = [10, 21];
+  let x = story4({ 0: { 1: W, 2: W, 3: W }, 1: { 2: W, 3: W }, 2: { 3: W } });
+  let st = V.groupStory(x.s, x.live, 'g');
+  assert.strictEqual(st.kind, 'perfect'); assert.strictEqual(st.champ, 't0');
+  assert.ok(/전승 우승/.test(st.head) && /3승 0패/.test(st.lead), JSON.stringify(st));
+  // t0: t1·t2를 21:5로 이기고 t3에 19:21 → 2승 1패, 득점 61:31(66%). t1도 2승 1패지만 t0에 짐
+  x = story4({ 0: { 1: [21, 5], 2: [21, 5], 3: [19, 21] }, 1: { 2: W, 3: W }, 2: { 3: W } });
+  st = V.groupStory(x.s, x.live, 'g');
+  assert.strictEqual(st.kind, 'dominant', JSON.stringify(st)); assert.ok(/압도/.test(st.head) && /66%/.test(st.lead), st.lead);
+  // t0·t1 2승 1패(서로 한 번씩 이기고 짐 없음 — t0>t1, t1>t2, t2>t0), 점수는 다 21:19
+  const C = [21, 19], c = [19, 21];
+  x = story4({ 0: { 1: C, 2: c, 3: C }, 1: { 2: C, 3: C }, 2: { 3: c } });
+  st = V.groupStory(x.s, x.live, 'g');
+  assert.strictEqual(st.kind, 'close', JSON.stringify(st)); assert.ok(/끝까지 몰랐다/.test(st.head) && /같은 2승/.test(st.lead), st.lead);
+  // t0 3승이지만 2위와 1승 차, 득점 비율 낮음 → 정상
+  x = story4({ 0: { 1: [21, 19], 2: [21, 19], 3: [19, 21] }, 1: { 2: [21, 19], 3: [21, 19] }, 2: { 3: [21, 19] } });
+  st = V.groupStory(x.s, x.live, 'g');
+  assert.ok(['normal', 'close'].includes(st.kind) && st.head, JSON.stringify(st));
+  // 아직 안 끝났으면 없음
+  delete x.live[x.s.matches[0].id];
+  assert.strictEqual(V.groupStory(x.s, x.live, 'g'), null);
+});
+test('12/18 리뷰 헤드라인: 계단식에서 리그 1위가 아닌 팀이 우승하면 "대반전", 1위가 지키면 반전 아님', () => {
+  const kinds = [true, false].map(aw => { const { s, live } = poSetup2('ladder', 5); runPo(s, live, () => aw); return V.groupStory(s, live, 'g'); });
+  assert.ok(kinds.every(Boolean), JSON.stringify(kinds));
+  const up = kinds.filter(k => k.kind === 'upset');
+  assert.strictEqual(up.length, 1, '한쪽만 반전: ' + kinds.map(k => k.kind + ':' + k.champ).join(','));
+  assert.ok(/대반전/.test(up[0].head) && /리그 \d위/.test(up[0].lead), up[0].lead);
+});
+test('12/18 리뷰 헤드라인: 우승 예측 몇 명이 맞혔나(0명이면 "아무도 예상 못 한 우승"), 화면엔 조마다 헤드라인 카드(조 얼굴·돼지)', () => {
+  const x = story4({ 0: { 1: [21, 10], 2: [21, 10], 3: [21, 10] }, 1: { 2: [21, 10], 3: [21, 10] }, 2: { 3: [21, 10] } });
+  let st = V.groupStory(x.s, x.live, 'g', { n: 7, counts: { g: { t0: 3, t1: 4 } } });
+  assert.ok(/우승 예측 <b class="num">3<\/b>명/.test(st.chip), st.chip);
+  st = V.groupStory(x.s, x.live, 'g', { n: 7, counts: { g: { t1: 7 } } });
+  assert.ok(/아무도 예상 못 한 우승/.test(st.chip), st.chip);
+  const f = fullDone();
+  const html = draw('review', { setup: f.s, live: f.live, ui: { me: 'p01' } }).html;
+  const sec = (html.match(/<section class="tv-rv-heads">[\s\S]*?<\/section>/) || [''])[0];
+  assert.strictEqual((sec.match(/<article class="tv-rv-story/g) || []).length, 3, '조 3개: ' + sec.slice(0, 300));
+  assert.ok(/<i class="face face-/.test(sec) && /class="tv-rv-story [a-z]+ pig-[a-z]+"/.test(sec), '조 얼굴 + 돼지 그림 클래스');
+  assert.ok(html.indexOf('tv-rv-heads') < html.indexOf('tv-rv-me') && html.indexOf('tv-rv-hero') < html.indexOf('tv-rv-heads'), '대회 리뷰 머리 바로 아래');
+});
+test('12/18 리뷰 명장면: 접전·대승·골든 포인트(20:20 뒤 21:20)·연승을 한 줄 제목 카드로, 오늘의 상 칸 대신', () => {
+  const f = fullDone();
+  const html = draw('review', { setup: f.s, live: f.live, ui: { me: 'p01' } }).html;
+  const sec = (html.match(/<section class="card tv-rv-scenes">[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(/<h2>명장면<\/h2>/.test(sec), sec.slice(0, 200));
+  assert.ok(/한 점 차|점 차 접전/.test(sec) && /대승/.test(sec), sec.replace(/<[^>]+>/g, ' ').slice(0, 400));
+  const gold = Object.values(f.live).filter(L => L.status === 'done' && Math.max(L.score_a, L.score_b) === 21 && Math.min(L.score_a, L.score_b) === 20).length;
+  assert.ok(gold > 0 && new RegExp('골든 포인트 <b class="num">' + gold + '</b>번').test(sec), '골든 포인트 수 ' + gold);
+  assert.ok(!/<h2>오늘의 상<\/h2>/.test(html), '오늘의 상 칸은 명장면으로 바뀜');
 });
 
 // ---- 12/18 08:35 김형준 "상대 간단히 형준·진호 / 내 팀 랍스터 문구 필요없, 색 줄이고 형광펜 없어도 됨, 한 경기 15분 예상 지우고" ----

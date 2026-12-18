@@ -734,6 +734,66 @@ var TView = (function () {
     var nm = html ? function (id) { return tnH(s, id, pm); } : function (id) { return teamName(s, id, pm); };
     return nm(m.a) + ' <b class="num">' + L.score_a + ':' + L.score_b + '</b> ' + nm(m.b);
   }
+  // ===== 12/18 10:10 김형준 "청백전 리뷰처럼 '랍스터 압도, 경기를 지배했다' — 사람들이 궁금해하고 흥미진진한 아이템으로" =====
+  // 받침 있으면 a, 없으면 b (을/를, 이/가). 한글이 아니면 b
+  function josa(w, a, b) { var c = String(w || '').charCodeAt(String(w || '').length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b; }
+  // 조 헤드라인: 조가 끝났을 때(최종 순위가 나온 때)만. kind = perfect(전승) · upset(플레이오프 반전) · dominant(득점 60%↑) · close(1·2위 승수 같음) · normal
+  function groupStory(s, live, gid, pred) {
+    var g = groupById(s, gid); if (!g || g.format === 'special') return null;
+    var pd = podium(s, live, gid); if (pd.state !== 'final' && pd.state !== 'po_done') return null;
+    var champ = pd.top[0], rows = stand(s, live, gid), lr = 0;
+    rows.forEach(function (r, i) { if (r.team === champ) lr = i + 1; });
+    var T = TT().review(s, live).teams[champ] || { w: 0, l: 0, pf: 0, pa: 0 }, share = T.pf + T.pa ? T.pf / (T.pf + T.pa) : 0;
+    var hasPo = (s.matches || []).some(function (m) { return m.group === gid && TT().isPo(m); });
+    var pmName = function (tid) { return hesc(teamName(s, tid, PMX)); }, name = pmName(champ);
+    var gname = hesc(gn(g)), rec = T.w + '승 ' + T.l + '패', kind, head, lead, pig;
+    if (T.l === 0 && T.w >= 2) { kind = 'perfect'; pig = 'trophy'; head = gname + ' 전승 우승'; lead = name + ', ' + rec + '로 조를 지배했다'; }
+    else if (hasPo && lr > 1) { kind = 'upset'; pig = 'trophy'; head = gname + ' 대반전'; lead = '리그 ' + lr + '위 ' + name + ', 플레이오프에서 뒤집고 우승'; }
+    else if (share >= 0.6) { kind = 'dominant'; pig = 'cheer'; head = name + ' 압도'; lead = '득점 ' + Math.round(share * 100) + '% — ' + gname + josa(gn(g), '을', '를') + ' 지배했다 · ' + rec; }
+    else if (rows[1] && rows[0].w === rows[1].w) {
+      kind = 'close'; pig = 'think'; head = gname + ', 끝까지 몰랐다';
+      var t2 = rows[1].team === champ ? rows[0].team : rows[1].team, champRaw = teamName(s, champ, PMX);
+      lead = name + josa(champRaw, '과', '와') + ' ' + pmName(t2) + ', 같은 ' + rows[0].w + '승 — ' + (rows[0].diff !== rows[1].diff ? '득실' : '승자승') + '로 갈렸다';
+    } else { kind = 'normal'; pig = 'smile'; head = name + ', ' + gname + ' 정상'; lead = rec + ' · 득실 ' + fmtDiff(T.pf - T.pa); }
+    var chip = '';
+    if (pred && pred.n) {
+      var c = ((pred.counts || {})[gid] || {})[champ] || 0;
+      chip = c ? '🔮 우승 예측 <b class="num">' + c + '</b>명이 맞힘' : '🔮 아무도 예상 못 한 우승';
+    }
+    return { gid: gid, champ: champ, kind: kind, pig: pig, head: head, lead: lead, chip: chip };
+  }
+  var PMX = {};   // groupStory가 쓰는 회원 이름표(화면에서 ctx.pm()으로 바꿔 끼움)
+  function storiesHtml(ctx, s, live, pred) {
+    PMX = ctx.pm();
+    var xs = byCourt(s).map(function (g) { return groupStory(s, live, g.id, pred); }).filter(Boolean);
+    if (!xs.length) return '';
+    return '<section class="tv-rv-heads"><h2>📰 오늘의 헤드라인</h2>' + xs.map(function (x) {
+      var g = groupById(s, x.gid);
+      return '<article class="tv-rv-story ' + x.kind + ' pig-' + x.pig + '" style="--g:' + gColor(s, x.gid) + '"><div class="tv-rv-sg">' + faceHtml(ctx, gFace(ctx, g)) + '<span>' + ctx.esc(gn(g)) + '</span></div>' +
+        '<h3>' + x.head + '</h3><p>' + x.lead + '</p>' + (x.chip ? '<span class="tv-rv-chip">' + x.chip + '</span>' : '') + '</article>';
+    }).join('') + '</section>';
+  }
+  // 명장면: 접전 · 대승 · 골든 포인트(목표 점수−1 동점 뒤 한 점) · 연승 · 마라톤 · 예측왕
+  function scenesHtml(ctx, s, live, st, R) {
+    var pm = ctx.pm(), esc = ctx.esc, out = [];
+    var L = function (id) { return live[id]; }, hi = function (id) { var x = L(id); return Math.max(x.score_a, x.score_b) + ':' + Math.min(x.score_a, x.score_b); };
+    var vsOf = function (id) { var m = (s.matches || []).filter(function (x) { return x.id === id; })[0]; return m ? '<span class="tv-tn">' + tnH(s, m.a, pm) + '</span> vs <span class="tv-tn">' + tnH(s, m.b, pm) + '</span>' : ''; };
+    var winOf = function (id) { var m = (s.matches || []).filter(function (x) { return x.id === id; })[0], x = L(id); return m ? tnH(s, x.score_a > x.score_b ? m.a : m.b, pm) : ''; };
+    var a = R.awards;
+    if (a.thriller) out.push(['😱', '<b class="num">' + hi(a.thriller.match) + '</b>, ' + (a.thriller.value === 1 ? '한 점 차 혈투' : a.thriller.value + '점 차 접전'), vsOf(a.thriller.match)]);
+    if (a.bigwin && (!a.thriller || a.bigwin.match !== a.thriller.match)) out.push(['💥', '<b class="num">' + hi(a.bigwin.match) + '</b> 대승', winOf(a.bigwin.match) + ', ' + a.bigwin.value + '점 차로 눌렀다']);
+    var gold = (s.matches || []).filter(function (m) { var x = L(m.id), tg = +m.target || 21; return x && x.status === 'done' && Math.max(x.score_a, x.score_b) === tg && Math.min(x.score_a, x.score_b) === tg - 1; });
+    if (gold.length) out.push(['⚡', '골든 포인트 <b class="num">' + gold.length + '</b>번', '동점에서 마지막 한 점으로 끝난 경기']);   // 21점·25점 조가 섞여 있어 점수는 안 씀
+    if (a.streak) out.push(['🔥', a.streak.teams.slice(0, 2).map(function (id) { return tnH(s, id, pm); }).join(', ') + ' <b class="num">' + a.streak.value + '</b>연승 질주', '오늘 가장 긴 연승']);
+    if (a.longest) out.push(['⏱️', '<b class="num">' + a.longest.value + '</b>분 마라톤', vsOf(a.longest.match)]);
+    var pw = predWinners(s, live, st);
+    if (pw && pw.hit) out.push(['🔮', '예측왕 ' + pw.who.slice(0, 3).map(function (p) { return esc((pm[p] && pm[p].name) || '?'); }).join(', ') + (pw.who.length > 3 ? ' 외 ' + (pw.who.length - 3) + '명' : ''),
+      pw.hit === pw.n ? pw.n + '개 조 우승 모두 맞힘' : pw.n + '개 조 중 ' + pw.hit + '개 맞힘']);
+    if (!out.length) return '';
+    return '<section class="card tv-rv-scenes"><div class="tv-h"><h2>명장면</h2></div><ul>' + out.map(function (x) {
+      return '<li class="tv-rv-scene"><i aria-hidden="true">' + x[0] + '</i><div><b>' + x[1] + '</b><span>' + x[2] + '</span></div></li>';
+    }).join('') + '</ul></section>';
+  }
   function awMatch(s, live, mid, pm) {   // 상 카드의 경기: 점수 한 줄 + "가·나 vs 다·라"(좁은 2칸에서 이름 중간이 안 끊기게)
     var m = (s.matches || []).filter(function (x) { return x.id === mid; })[0], L = live[mid]; if (!m || !L) return '';
     return '<b class="num tv-rv-sc">' + L.score_a + ':' + L.score_b + '</b><span class="tv-rv-vs"><span class="tv-tn">' + tnH(s, m.a, pm) + '</span> vs <span class="tv-tn">' + tnH(s, m.b, pm) + '</span></span>';
@@ -761,6 +821,7 @@ var TView = (function () {
     out += '<section class="card tv-rv-hero">' + TApp.YE_FLAGS + '<h2>대회 리뷰</h2><p class="tv-rv-sub">' + esc(t.name) + '</p>' +
       '<div class="tv-rv-big"><span><b class="num">' + R.played + '</b>경기</span><span><b class="num">' + comma(R.points) + '</b>점</span>' +
       (R.spanMin != null ? '<span><b class="num">' + esc(hmLen(R.spanMin)) + '</b>동안</span>' : '') + '</div></section>';
+    out += storiesHtml(ctx, s, live, st.pred);   // 12/18 조마다 헤드라인
     // 내 대회
     var mine = teamOf(s, me);
     if (mine) {
@@ -783,16 +844,8 @@ var TView = (function () {
         '<ol>' + top.map(function (id, i) { var r = by[id] || {};
           return '<li' + (mine && id === mine.id ? ' class="me"' : '') + '><span class="tv-rk ' + MED[i] + '">' + (i + 1) + '</span><span class="tv-tn">' + tnH(s, id, pm) + '</span><small class="num">' + (r.w || 0) + '승 ' + (r.l || 0) + '패 · ' + fmtDiff((r.pf || 0) - (r.pa || 0)) + '</small></li>'; }).join('') + '</ol></div>';
     }).join('') + '</section>';
-    // 오늘의 상
-    var cards = AW.map(function (x) {
-      var a = R.awards[x[0]]; if (!a) return '';
-      var who = a.teams ? a.teams.slice(0, 2).map(function (id) { return tnH(s, id, pm); }).join(', ') + (a.teams.length > 2 ? ' 외 ' + (a.teams.length - 2) + '팀' : '') : awMatch(s, live, a.match, pm);
-      return '<li class="tv-rv-aw"><i aria-hidden="true">' + x[1] + '</i><div><b>' + x[2] + '</b><span class="tv-rv-who">' + who + '</span><small>' + esc(x[3](a)) + '</small></div></li>';
-    }).join('');
-    var pw = predWinners(s, live, st);
-    if (pw && pw.hit) cards += '<li class="tv-rv-aw"><i aria-hidden="true">🔮</i><div><b>예측왕</b><span class="tv-rv-who">' + pw.who.slice(0, 3).map(function (p) { return esc((pm[p] && pm[p].name) || '?'); }).join(', ') + (pw.who.length > 3 ? ' 외 ' + (pw.who.length - 3) + '명' : '') + '</span><small>' +
-      (pw.hit === pw.n ? pw.n + '개 조 우승 모두 맞힘' : pw.n + '개 조 중 ' + pw.hit + '개 맞힘') + '</small></div></li>';
-    out += '<section class="card tv-rv-awards"><div class="tv-h"><h2>오늘의 상</h2></div><ul>' + cards + '</ul></section>';
+    // 12/18 '오늘의 상' 칸 → 명장면(한 줄 제목). 전승·압도는 위 헤드라인에. 밴드 글(AW)은 그대로
+    out += scenesHtml(ctx, s, live, st, R);
     // 숫자로 본 대회
     var cs = Object.keys(R.courts).sort(function (a, b) { return a - b; }).map(function (c) { return c + '코트 ' + R.courts[c]; }).join(' · ');
     out += '<section class="card tv-rv-nums"><div class="tv-h"><h2>숫자로 본 대회</h2></div><ul class="tv-rv-list">' +
@@ -881,7 +934,7 @@ var TView = (function () {
   }
 
   return {
-    _state: S, TEAM_CHANGED: TEAM_CHANGED, entName: entName, teamName: teamName, dateLabel: dateLabel, dday: dday, ddayLabel: ddayLabel, groupFace: groupFace, splitGroupName: splitGroupName,
+    _state: S, groupStory: groupStory, TEAM_CHANGED: TEAM_CHANGED, entName: entName, teamName: teamName, dateLabel: dateLabel, dday: dday, ddayLabel: ddayLabel, groupFace: groupFace, splitGroupName: splitGroupName,
     formatText: formatText, fmtDiff: fmtDiff, hhmm: hhmm, mState: mState, noLabel: noLabel, teamOf: teamOf, myMatches: myMatches, myLine: myLine,
     courtsNow: courtsNow, teamSummary: teamSummary, matrix: matrix, leagueList: leagueList, poTree: poTree, tieLabel: tieLabel, podium: podium, pickGroup: pickGroup, reviewText: reviewText, reviewReady: reviewReady,
   };
