@@ -295,9 +295,12 @@ var TView = (function () {
     var pm = ctx.pm(), multi = xs.some(function (x) { return x.tid && x.tid !== xs[0].tid; });
     clash = clash || {};
     return '<ol class="tv-mq-l">' + xs.map(function (x, i) {
-      var me = x.tid || tid, opp = tnH(s, x.m.a === me ? x.m.b : x.m.a, pm);
+      var me = x.tid || tid, oid = x.m.a === me ? x.m.b : x.m.a, opp = tnH(s, oid, pm);
+      // 12/18 10:41 김형준 "코트는 작게, 상대 누군지와 상대 지금 순위를 크게, 작은 글자 몇 번째는 지워(왼쪽에 있으니)"
+      var ork = '';
+      if (TT().groupStarted(s, TApp.st.live || {}, x.m.group)) stand(s, TApp.st.live || {}, x.m.group).forEach(function (r) { if (r.team === oid) ork = ' <span class="tv-mq-rk num">' + r.rank + '위</span>'; });
       return '<li class="tv-mq ' + x.kind + (i === 0 ? ' first' : '') + (clash[x.m.id] ? ' tv-mq-clash' : '') + '"' + (multi ? ' style="--g:' + gColor(s, x.m.group) + '"' : '') + '><span class="tv-mq-at">' + mqWhen(x, pre) + '</span>' +
-        '<span class="tv-mq-b"><b>' + (x.kind === 'playing' ? mqHead(x) : '<b class="num">' + x.court + '</b>코트') + '</b><small>' + (multi ? seedTag(ctx, s, x.m.group) + ' ' : '') + 'vs ' + opp + ' · ' + ctx.esc(noLabel(x.m)) + '</small></span></li>';
+        '<span class="tv-mq-b"><b>vs ' + opp + ork + '</b><small>' + (multi ? seedTag(ctx, s, x.m.group) + ' ' : '') + (x.kind === 'playing' ? mqHead(x) : '<b class="num">' + x.court + '</b>코트') + '</small></span></li>';
     }).join('') + '</ol>';
   }
   // 대진 탭 맨 위: 이 조에서 내 경기만
@@ -323,7 +326,7 @@ var TView = (function () {
         var sc = x.kind === 'playing' && L ? ' <b class="num">' + L.score_a + ':' + L.score_b + '</b>' : '';
         var hd = head(x) + sc;
         return '<li class="tv-mq ' + x.kind + (mine ? ' first' : '') + '"><span class="tv-mq-at">' + mqWhen(x, pre) + '</span>' +
-          '<span class="tv-mq-b">' + (hd ? '<b>' + hd + '</b>' : '') + '<small>' + tnH(s, x.m.a, pm) + ' vs ' + tnH(s, x.m.b, pm) + ' · ' + ctx.esc(noLabel(x.m)) + '</small></span></li>';
+          '<span class="tv-mq-b">' + (hd ? '<b>' + hd + '</b>' : '') + '<small>' + tnH(s, x.m.a, pm) + ' vs ' + tnH(s, x.m.b, pm) + '</small></span></li>';   // 12/18 번째는 왼쪽 칸에
       }).join('') + '</ol></section>';
   }
   // 12/17 22:22 김형준 "그냥 늦음을 도우미와 각 개인이 누를 수 있게 하고 도착하면 ×로 제거": 대회 날 본인 '늦어요' / '도착했어요 ×'
