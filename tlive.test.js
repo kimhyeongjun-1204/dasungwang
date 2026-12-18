@@ -252,7 +252,9 @@ test('40경기 모양(4시드×5팀, 코트 3): 빈 3코트 다음은 3시드 2�
   TA.st.list = [T]; TA.st.tid = 't1'; TA.st.live = live; TA.st.away = {};
   const html = TL.views.tv(c, TA.st);
   assert.strictEqual((html.match(/class="tlv-st\b/g) || []).length, 4);
-  assert.strictEqual((html.match(/<tr><td class="num">/g) || []).length, 20, '시드마다 5팀');
+  // 12/18 빔은 상위만: 3위 안(동률 포함)만 보임
+  const rks = [...html.matchAll(/<tr><td class="num">([^<]+)<\/td>/g)].map(x => x[1]);
+  assert.ok(rks.length >= 12 && rks.length <= 20 && rks.every(r => +r <= 3), '시드마다 3위 안: ' + JSON.stringify(rks));
   assert.ok(/1\/10 경기 끝/.test(html));
 });
 
@@ -935,9 +937,9 @@ test('빔 마감 전: "우승 예측 · 첫 경기 시작에 마감"(참여 인�
   assert.ok(/우승 예측/.test(p) && !/명 참여/.test(p) && /12\/18\(금\) 17:30 마감/.test(p) && !/첫 경기/.test(p), '12/16 참여 인원 숨김, 마감은 대회 날 17:30: ' + p);
   assert.ok(!/tlv-pr-row/.test(p));
 });
-test('빔 마감 뒤, 리그 절반 전: 순위 없이 "절반이 끝나면" 안내', () => {
+test('빔 마감 뒤, 리그 절반 전: 순위 없이 한 줄 안내(12/18 "리그 절반 끝나면 공개")', () => {
   const p = tvPred({ closed: true, n: 3, counts: {}, list: PRED_L }, { '1-1': D2(21, 10), '2-1': D2(21, 12) });
-  assert.ok(/절반이 끝나면/.test(p), p);
+  assert.ok(/<p class="tlv-pr-msg">리그 절반 끝나면 공개<\/p>/.test(p) && !/<br>/.test(p), p);
   assert.ok(!/tlv-pr-row/.test(p));
 });
 test('빔 리그 절반 넘음: 예측 성공 유력 순서(이름 가림 "강**" + 고른 팀 지금 순위 상자), 전부 맞힐 수 있는 사람 수', () => {
@@ -957,6 +959,36 @@ test('빔 리그 다 끝남: 다 맞힌 사람 이름 공개, 없으면 "아무�
   assert.ok(/다 맞힌 사람/.test(p) && /강하나/.test(p) && !/김둘/.test(p), p);
   p = tvPred({ closed: true, n: 1, counts: {}, list: [PRED_L[2]] }, live);
   assert.ok(/아무도 다 맞히지 못했어요/.test(p), p);
+});
+
+// ---- 12/18 10:10 김형준 "빔은 순위 상위만, 실시간 점수 크게, 예측도 상위 몇 명만" ----
+test('12/18 빔 순위: 리그 조는 상위 3팀(3위 동률이면 같이), 계단식은 플레이오프 가는 팀까지 + "상위 N팀 플레이오프", 나머지는 "외 N팀"', () => {
+  const c = open({ ui: { me: null }, live: {} });
+  const st = TA.st.list[0].setup;
+  for (let i = 13; i <= 16; i++) st.entrants.push({ id: 'e' + i, player_id: null, guest: '손님' + i, arrive: null });
+  st.teams.push({ id: '1t4', group: '1', e: ['e13', 'e14'], name: null }, { id: '1t5', group: '1', e: ['e15', 'e16'], name: null });
+  const g2 = st.groups.find(g => g.id === '2'); g2.format = 'ladder'; g2.poTeams = 2;
+  const box = (html, k) => (html.split('<div class="tlv-st" ')[k] || '').split('</aside>')[0];   // k번째 조(1부터)
+  let html = TL.views.tv(c, TA.st);
+  let b1 = box(html, 1), b2 = box(html, 2);
+  assert.strictEqual((b1.match(/<tr><td/g) || []).length, 3, '경기 전 리그 조: 3줄 ' + b1.slice(0, 200));
+  assert.ok(/외 <b class="num">2<\/b>팀/.test(b1), '나머지 수 ' + b1.slice(-200));
+  assert.strictEqual((b2.match(/<tr><td/g) || []).length, 2, '계단식: 플레이오프 2팀까지');
+  assert.ok(/상위 <b class="num">2<\/b>팀 플레이오프/.test(b2) && /외 <b class="num">1<\/b>팀/.test(b2), b2.slice(0, 300));
+  // 1시드: 1-1만 끝(1t1 1승, 1t2 1패) → 1t3·1t4·1t5는 0승 0패 동률 → 공동 순위면 3줄을 넘어도 같이
+  TA.st.live = { '1-1': D2(21, 10) };
+  const want = Tourney.standings(TA.st.list[0].setup, TA.st.live, '1').filter(r => r.rank <= 3).length;
+  html = TL.views.tv(c, TA.st); b1 = box(html, 1);
+  const rk = [...b1.matchAll(/<tr><td class="num">([^<]+)<\/td>/g)].map(x => x[1]);
+  assert.ok(want > 3, '픽스처에 3위 동률이 있어야 의미 있음: ' + want);
+  assert.ok(rk.length === want && rk.every(r => +r <= 3), '3위 안(동률 포함)만: ' + JSON.stringify(rk));
+});
+test('12/18 빔 예측: 유력 후보는 3명까지', () => {
+  const list = ['p1', 'p2', 'p3', 'p4', 'p5'].map(p => ({ p, picks: { 1: '1t1', 2: '2t1' } }));
+  const live = { '1-1': D2(21, 10), '1-2': D2(21, 12), '1-3': D2(21, 19), '2-1': D2(21, 12), '2-2': D2(21, 15) };
+  const p = tvPred({ closed: true, n: 5, counts: {}, list }, live);
+  assert.strictEqual((p.match(/class="tlv-pr-row/g) || []).length, 3, p.slice(0, 300));
+  assert.ok(/전부 맞힐 수 있는 사람 <b[^>]*>5<\/b>명/.test(p), '수는 전체');
 });
 
 test('빔(12/16): 위 제목 줄(대회 이름·리본·실시간·날짜) 없음, 대회 이름은 화면 읽기용 h1만', () => {
