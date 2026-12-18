@@ -282,11 +282,6 @@ var TApp = (function () {
     return '<button class="card tq-homecard" data-act="tab" data-v="ddb"><b>' + ctx.esc(t.name) + '</b> <span class="small muted">' + ctx.md(t.date) + ' ›</span></button>';
   }
   // 12/17 앱 내 정보 탭 '내 뚱뚱배 경기' 카드 (대회 기간, 참가자만)
-  // 12/18 19:02 앱 내 정보 탭 '내 뚱뚱배' 카드(내 경기가 끝난 뒤, 참가자만)
-  function myReviewCard() {
-    if (canLoad()) load();
-    return views.myReviewCard ? call('myReviewCard') : '';
-  }
   function myCard() {
     if (canLoad()) load();
     return views.myCard ? call('myCard') : '';
@@ -361,7 +356,7 @@ var TApp = (function () {
     load: load, refreshLive: refreshLive, cur: cur, liveMap: liveMap, resMap: resMap, awayMap: awayMap, pick: pick,
     tablet: tablet, tabletLogin: tabletLogin, tabletOpen: tabletOpen, tabletCourt: tabletCourt, tabletOut: tabletOut,
     isAdmin: isAdmin, isStaff: isStaff, me: me, isEntrant: isEntrant, action: action, errText: errText, ERR: ERR,
-    predSubmit: predSubmit, predMineLoad: predMineLoad, predOn: predOn, navOn: navOn, page: page, homeCard: homeCard, myCard: myCard, myReviewCard: myReviewCard, predDeadline: predDeadline, YE_DECO: YE_DECO, YE_FLAGS: YE_FLAGS, go: go, standalone: standalone, standalonePage: standalonePage,
+    predSubmit: predSubmit, predMineLoad: predMineLoad, predOn: predOn, navOn: navOn, page: page, homeCard: homeCard, myCard: myCard, predDeadline: predDeadline, YE_DECO: YE_DECO, YE_FLAGS: YE_FLAGS, go: go, standalone: standalone, standalonePage: standalonePage,
     onAct: onAct, onInput: onInput, ctx: function () { return ctx; },
   };
 })();
