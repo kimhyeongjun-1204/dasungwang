@@ -16,11 +16,14 @@ var TLive = (function () {
   // ================= 순수 함수 =================
   function stageLabel(m) { return TT().stageName(m); }
   function byId(list, id) { return (list || []).filter(function (x) { return x.id === id; })[0] || null; }
-  function playerName(pm, pid) { return (pm && pm[pid] && pm[pid].name) || pid || '?'; }
+  // 12/18 08:58 김형준 "경기 진행 탭에서는 전부 성 빼고 이름으로": 진행 탭을 그리는 동안만 GIVEN=true (세 글자 이상이면 첫 글자 뺌)
+  var GIVEN = false;
+  function givenOf(n) { return GIVEN && n && n.length >= 3 ? n.slice(1) : n; }
+  function playerName(pm, pid) { return givenOf((pm && pm[pid] && pm[pid].name) || '') || pid || '?'; }
   function entName(setup, pm, eid) {
     var e = byId(setup.entrants, eid);
     if (!e) return '?';
-    return e.player_id ? playerName(pm, e.player_id) : (e.guest || '게스트');
+    return e.player_id ? playerName(pm, e.player_id) : (givenOf(e.guest) || '게스트');   // 게스트도 진행 탭에선 성 빼고
   }
   function teamName(setup, pm, tid, sep) {
     var t = byId(setup.teams, tid);
@@ -217,6 +220,10 @@ var TLive = (function () {
 
   // ---------- 1. 경기 진행 ----------
   view('progress', function (ctx, st) {
+    GIVEN = true;
+    try { return progressView(ctx, st); } finally { GIVEN = false; }
+  });
+  function progressView(ctx, st) {
     if (!TApp.isStaff()) return staffOnly();
     var t = cur(), s = t.setup, pm = ctx.pm(), esc = ctx.esc, now = api.clock();
     tickOn(ctx);
@@ -284,7 +291,7 @@ var TLive = (function () {
           '<button class="btn sm" data-act="t-l-edit" data-m="' + esc(m.id) + '">점수 고치기</button></div>';
       }).join('') || '<p class="small muted">아직 끝난 경기가 없어요.</p>' : '') + '</section>';
     return out + '</div>';
-  });
+  }
   // 담당 조: A.focus(누른 칩) → 없으면 도우미가 뛰는 조 → 참가자 아니면 전체
   function groupById(s, gid) { return (s.groups || []).filter(function (g) { return g.id === gid; })[0] || null; }
   function focusOf(s, ctx) {
