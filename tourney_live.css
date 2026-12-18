@@ -369,3 +369,9 @@ button.tl-row:hover { background: var(--surface-2); }
 .tl-skip-r { display: flex; align-items: center; gap: 8px; }
 .tl-skip-t { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; word-break: keep-all; }
 .tl-skip-t i { font-style: normal; color: var(--text-2); margin: 0 3px; }
+
+/* 12/18 점수판 가운데 코트 바꾸기(두 팀 칸 경계 한가운데) */
+.tl-halves { position: relative; }
+.tl-swapc { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; display: grid; place-items: center; gap: 2px; width: 84px; height: 84px; border-radius: 50%; border: 3px solid #fff; background: #141414; color: #fff; font: inherit; font-size: 26px; font-weight: 900; line-height: 1; box-shadow: 0 4px 14px rgb(0 0 0 / .35); cursor: pointer; }
+.tl-swapc small { font-size: 11px; font-weight: 700; line-height: 1.15; color: rgb(255 255 255 / .85); }
+.tl-ref.view .tl-swapc { width: 64px; height: 64px; font-size: 20px; }

@@ -586,9 +586,10 @@ var TLive = (function () {
       : r.mode === 'claim' ? (r.auto ? '심판으로 들어가는 중…' : '심판이 아직 없어요 · 맡으려면 오른쪽 버튼')
       : r.referee ? '심판: ' + esc(playerName(pm, r.referee)) + ' · 보기만 해요' : '심판이 아직 없어요 · 보기만 해요';
     return '<div class="tl-ref ' + r.mode + '"' + (L ? ' data-court="' + L.court + '"' : '') + '>' +
-      '<div class="tl-halves">' + halves + '</div>' +
+      // 12/18 11:33 김형준 "중간에 코트 바꾸니 코트 스위치 버튼도 중앙에": 두 팀 칸 사이 가운데(아래 막대에선 뺌)
+      '<div class="tl-halves">' + halves + '<button class="tl-swapc" data-act="t-l-swap" aria-pressed="' + A.swap + '" aria-label="코트 바꾸기">⇄<small>코트<br>바꾸기</small></button></div>' +
       '<p class="tl-rot" aria-hidden="true">폰을 가로로 돌려 주세요</p>' + (function (pop) { return pop ? '<div class="tl-dim" aria-hidden="true"></div>' + pop : ''; })(tab && mine && !tLeft(ctx, m.id) ? posAsk : ask) +
-      '<div class="tl-rbar">' + close + '<button class="tl-tb" data-act="t-l-swap" aria-pressed="' + A.swap + '">⇄ 코트 바꾸기</button>' +
+      '<div class="tl-rbar">' + close +
       '<span class="tl-who">' + (L ? L.court + '코트 · ' : '') + info + ' · ' + who + '</span>' +
       (staff && !mine && r.referee && r.referee !== me ? '<button class="tl-tb" data-act="t-l-claim" data-m="' + esc(m.id) + '">내가 이어서 맡기</button>' : '') +
       (tab ? '' : mine ? '<button class="tl-tb" data-act="t-l-release" data-m="' + esc(m.id) + '">심판 놓기</button>'

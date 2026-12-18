@@ -444,6 +444,9 @@ test('심판 점수판: 목표 점수면 끝낼지 묻기(−1·취소·끝내�
   html = TL.views.ref(c, TA.st);
   assert.ok(!/class="tl-ask/.test(html), '취소하면 묻는 줄 닫힘');
   assert.ok(/data-act="t-l-fin-ask" data-m="1-1"/.test(html), '아래 막대 경기 끝내기는 그대로');
+  // 12/18 11:33 김형준 "중간에 코트 바꾸니 태블릿에 코트 스위치 버튼도 중앙에": 두 팀 칸 사이 가운데 동그란 버튼(아래 막대에선 뺌)
+  assert.ok(/<div class="tl-halves">[\s\S]*?<\/div><button class="tl-swapc" data-act="t-l-swap"[^>]*>⇄<small>코트<br>바꾸기<\/small><\/button><\/div>/.test(html), '가운데 코트 바꾸기');
+  assert.ok(!/<div class="tl-rbar">[\s\S]*data-act="t-l-swap"/.test(html), '아래 막대엔 없음');
   // 코트 바꾸기: 빨강(b)이 왼쪽으로, 서버 요청 없음
   const n = c.calls.filter(x => x[0] === 'tAction').length;
   TA.onAct('t-l-swap', el({}), {});

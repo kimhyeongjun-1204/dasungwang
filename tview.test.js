@@ -1123,7 +1123,7 @@ test('12/18 중복 정리: 홈 맨 아래 조 순위·남은 경기 머리 숫�
   assert.ok(!/코트 경기 중/.test(stn), '순위엔 지금 경기 중 줄 없음');
   const pr = draw('pred', { live: {}, ui: { me: 'p99' }, pred: Object.assign(OPEN(3), { counts: { 1: { '1t1': 2 } } }) }).html;
   const pc = (pr.match(/<section class="card tv-pcnt"[\s\S]*?<\/section>/) || [''])[0];
-  assert.ok(pc && !/명 참여/.test(pc) && (pr.match(/명 참여/g) || []).length === 1, '참여 인원은 예측 칸 머리에 한 번만');
+  assert.ok(pc && /<b class="num">\d+<\/b>명 참여/.test(pc), '12/18 11:31 김형준 "N명 참여는 넣어": 시드별 예측에도');
 });
 
 // ---- 12/18 08:35 김형준 "상대 간단히 형준·진호 / 내 팀 랍스터 문구 필요없, 색 줄이고 형광펜 없어도 됨, 한 경기 15분 예상 지우고" ----
