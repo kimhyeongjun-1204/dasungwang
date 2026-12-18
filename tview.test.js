@@ -1188,3 +1188,27 @@ test('12/18 대진 전체 순서: 코트가 둘인 조는 대기 줄에 "N코트
   const one = draw('bracket', { live: {}, g: '1' }).html;
   assert.ok(/<span class="tv-ls wait">대기<\/span>/.test(one) && !/코트 대기/.test(one), '한 코트 조는 그대로');
 });
+
+// 12/18 19:02 김형준 "내 정보 리뷰도" + "예측 데이터도 리뷰에": 내 정보 탭에 '내 뚱뚱배' 카드(전적·득실·베스트·아쉬운 경기 + 내 예측)
+test('12/18 내 정보 "내 뚱뚱배" 카드(TApp.myReviewCard): 끝난 경기 있으면 순위·전적·득실·베스트 + 내 예측(지금 1위 N조), 진행 중엔 "진행 중", 다 끝나면 "적중"', () => {
+  const { s, live } = fullDone();
+  let c = fakeCtx({ today: '2026-12-18', ui: { me: 'p01' } }); TA.init(c);
+  TA.st.list = [TOUR(s)]; TA.st.tid = 't1'; TA.st.live = live; TA.st.predMine = { '1': '1t1', '2': '2t2', '3': '3t1' };
+  let html = TA.myReviewCard();
+  assert.ok(/^<section class="card tv-rv-me tv-my-rv"/.test(html), html.slice(0, 200));
+  assert.ok(/<h2>내 뚱뚱배<\/h2>/.test(html) && /승 \d+패/.test(html) && /베스트 경기/.test(html), '전적·베스트');
+  assert.ok(/<li class="tv-rv-pred"><span>내 우승 예측<\/span><b>3조 중 <b class="num">\d<\/b>조 적중<\/b><\/li>/.test(html), '다 끝나면 적중 ' + html);
+  // 진행 중(1시드 리그 일부만 끝)
+  const mid = {}; Object.keys(live).filter(k => k === '1-1' || k === '1-2').forEach(k => { mid[k] = live[k]; });
+  TA.st.live = mid;
+  html = TA.myReviewCard();
+  assert.ok(/진행 중/.test(html) && /<span>내 우승 예측<\/span><b>3조 중 지금 1위 <b class="num">\d<\/b>조<\/b>/.test(html), '진행 중 ' + html.slice(0, 600));
+  // 예측 안 했으면 예측 줄 없음, 경기 전이면 카드 없음, 참가자 아니면 없음
+  TA.st.predMine = null; assert.ok(!/tv-rv-pred/.test(TA.myReviewCard()));
+  TA.st.live = {}; assert.strictEqual(TA.myReviewCard(), '', '끝난 경기 없으면 없음');
+  c = fakeCtx({ today: '2026-12-18', ui: { me: 'p99' } }); TA.init(c); TA.st.list = [TOUR(s)]; TA.st.tid = 't1'; TA.st.live = live;
+  assert.strictEqual(TA.myReviewCard(), '', '참가자 아니면 없음');
+  const app = require('fs').readFileSync(require('path').join(__dirname, 'app.js'), 'utf8');
+  assert.ok(/TApp\.myReviewCard\(\)/.test(app.match(/function viewMy\(\) \{[\s\S]*?\n  \}\n/)[0]), '내 정보 탭에 붙음');
+});
+
