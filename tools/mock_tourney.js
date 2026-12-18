@@ -57,6 +57,20 @@ function create(ctx) {
       t.rev += 1; t.updated_at = iso();
       ctx.send(res, 200, JSON.stringify(t.rev));
     },
+    // 12/18 schema.sql t_staff_result 흉내: 도우미가 수기 점수판 결과를 바로 '끝'으로
+    t_staff_result: (a, res) => {
+      const role = ctx.roleOf(a.token); if (role !== 'admin' && role !== 'operator') return ctx.fail(res, 'unauthorized');
+      const t = tour(a.p_tid); if (!t || !['published', 'live'].includes(t.status)) return ctx.fail(res, 'not_open');
+      const m = t.setup.matches.find(x => x.id === a.p_match); if (!m) return ctx.fail(res, 'no_match');
+      if (T.finalScoreError(m, a.p_a, a.p_b)) return ctx.fail(res, 'bad_score');
+      if (a.p_court != null && !t.courts.includes(a.p_court)) return ctx.fail(res, 'bad_court');
+      let l = liveOf(t.id, m.id); if (l && l.status === 'done') return ctx.fail(res, 'already_done');
+      if (!l) { l = { tournament_id: t.id, match_id: m.id, status: 'done', court: null, played_court: a.p_court == null ? null : a.p_court, score_a: a.p_a, score_b: a.p_b, referee: null, version: 1, started_at: iso(), finished_at: iso(), updated_at: iso() }; S.live.push(l); }
+      else Object.assign(l, { status: 'done', played_court: l.played_court || l.court || a.p_court, court: null, score_a: a.p_a, score_b: a.p_b, finished_at: iso(), version: l.version + 1, updated_at: iso() });
+      S.log.push({ tournament_id: t.id, match_id: m.id, action: 'finish', score_a: a.p_a, score_b: a.p_b, by_player: ctx.memberOf(a.token) || ctx.staffPid(a.token), by_role: role, at: iso() });
+      if (t.status === 'published') t.status = 'live';
+      ctx.send(res, 200, JSON.stringify(row(l)));
+    },
     t_staff_queue: (a, res) => {
       const role = ctx.roleOf(a.token); if (!role) return ctx.fail(res, 'unauthorized');
       const t = tour(a.p_tid); if (!t || !['published', 'live'].includes(t.status)) return ctx.fail(res, 'not_open');

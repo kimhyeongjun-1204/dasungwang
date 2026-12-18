@@ -755,6 +755,14 @@ test('12/18 도우미 플레이오프 붙이기: schema.sql에 t_staff_po(운영
   assert.ok(/grant execute on function public\.t_staff_po\(uuid, text, jsonb, int\) to anon, authenticated/.test(sql));
   assert.ok(/tStaffPo: function \(token, tid, matches, rev\) \{ return rpc\('t_staff_po'/.test(fs.readFileSync(path.join(__dirname, 'remote.js'), 'utf8')));
 });
+test('12/18 수기 결과 넣기: schema.sql에 t_staff_result(운영자·돼장, 잠금, 점수 규칙, 끝난 경기는 막음, 기록), 앱 remote.tStaffResult', () => {
+  const sql = fs.readFileSync(path.join(__dirname, 'supabase', 'schema.sql'), 'utf8');
+  const f = (sql.match(/create or replace function public\.t_staff_result\([\s\S]*?\nend \$\$;/) || [''])[0];
+  assert.ok(/r not in \('admin', 'operator'\)/.test(f) && /pg_advisory_xact_lock\(hashtext\('t_live:' \|\| p_tid\)\)/.test(f), '권한·잠금');
+  assert.ok(/\(p_a = tgt\) = \(p_b = tgt\)/.test(f) && /raise exception 'already_done'/.test(f) && /insert into public\.t_score_log/.test(f), '점수 규칙·끝난 경기·기록');
+  assert.ok(/grant execute on function public\.t_staff_result\(uuid, text, text, int, int, int\) to anon, authenticated/.test(sql));
+  assert.ok(/tStaffResult: function \(token, tid, match, a, b, court\) \{ return rpc\('t_staff_result'/.test(fs.readFileSync(path.join(__dirname, 'remote.js'), 'utf8')));
+});
 test('12/18 외부 검토 "당일엔 뚱뚱배가 4번 나옴": 대회 상자가 뜨는 날엔 그날 행사 카드·다가오는 일정에서 대회 날을 뺌', () => {
   const h = appSrc.match(/function viewHome\(\) \{[\s\S]*?\n  \}\n/)[0];
   assert.ok(/var hc = TApp\.homeCard\(\), tday = hc && TApp\.cur\(\) && TApp\.cur\(\)\.date === t \? t : null;/.test(h), '대회 상자가 뜨고 오늘이 대회 날이면 tday');

@@ -1165,4 +1165,37 @@ test('12/18 경기 진행: 다음 줄에 조 이름 없음("다음 1번째"), �
   assert.ok(/<div class="tl-focus-all">/.test(bar), '전체는 따로 윗줄');
 });
 
+
+// 12/18 14:10 김형준 "태블릿·인터넷이 안 되면 예전처럼 수기 점수판 → 끝나면 도우미에게 몇 대 몇 → 도우미가 결과 입력"
+test('12/18 수기 결과 넣기: 빈 코트 다음 경기·진행 중 경기에 "결과 넣기" → 결과 넣기 화면 → 저장하면 tStaffResult(토큰, 대회, 경기, 점수, 코트)', async () => {
+  const c = open({ ui: { op: true, me: 'p99' }, token: 'op', away: {} });
+  let html = TL.views.progress(c, TA.st);
+  const res = [...html.matchAll(/<button class="tl-lnk" data-act="t-l-paper" data-m="([^"]+)" data-c="(\d+)">([^<]+)<\/button>/g)].map(x => x[1] + '@' + x[2] + ':' + x[3]);
+  assert.deepStrictEqual(res, ['1-1@1:결과 넣기', '2-2@2:수기 결과 넣기'], JSON.stringify(res) + html.slice(0, 200));
+  TA.onAct('t-l-paper', el({ 'data-m': '2-2', 'data-c': '2' }), {});
+  assert.strictEqual(TA.st.view, 'score');
+  html = TL.views.score(c, TA.st);
+  assert.ok(/<h2>결과 넣기<\/h2>/.test(html) && /수기 점수판/.test(html) && /data-act="t-l-ed-save"/.test(html), html.slice(0, 500));
+  TA.onAct('t-l-ed-win', el({ 'data-side': 'b' }), {});
+  assert.ok(TL.A.ea === 0 && TL.A.eb === 21, TL.A.ea + ':' + TL.A.eb);
+  for (let k = 0; k < 3; k++) TA.onAct('t-l-ed-step', el({ 'data-side': 'a', 'data-d': '1' }), {});   // 진 팀 점수 맞추기
+  const saved = []; c.remote().tStaffResult = (...a) => { saved.push(a); return Promise.resolve({ match_id: '2-2', status: 'done' }); };
+  c.remote().tournaments = () => Promise.resolve([TOUR()]);
+  TA.onAct('t-l-ed-save', el({}), {});
+  await tick(); await tick();
+  assert.deepStrictEqual(saved, [['op', 't1', '2-2', 3, 21, 2]]);
+  assert.ok(!c.calls.some(x => x[0] === 'tAction'), '점수 고치기(edit)로 안 감');
+  assert.ok(c.toasts.some(x => /결과를 넣었어요/.test(x)), c.toasts.join('|'));
+  // 끝난 경기는 그대로 점수 고치기
+  TA.onAct('t-l-edit', el({ 'data-m': '2-1' }), {});
+  assert.ok(/<h2>점수 고치기<\/h2>/.test(TL.views.score(c, TA.st)), '끝난 경기는 점수 고치기');
+  // 서버 거절(이미 끝남) → 안내
+  TA.onAct('t-l-paper', el({ 'data-m': '1-1', 'data-c': '1' }), {});
+  c.remote().tStaffResult = () => Promise.reject({ code: 'already_done' });
+  TA.onAct('t-l-ed-win', el({ 'data-side': 'a' }), {});
+  TA.onAct('t-l-ed-save', el({}), {});
+  await tick(); await tick();
+  assert.ok(c.toasts.some(x => /이미 끝난 경기/.test(x)), c.toasts.join('|'));
+});
+
 Promise.all(pending).then(() => { console.log(`\n${passed} passed` + (failed ? `, ${failed} failed` : '')); process.exit(); });
