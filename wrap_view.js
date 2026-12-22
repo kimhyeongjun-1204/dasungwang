@@ -103,19 +103,35 @@ var WrapView = (function () {
     var cs = wr.cards || [], i = Math.max(0, Math.min(wr.i || 0, cs.length - 1)), c = cs[i];
     var segs = cs.map(function (x, k) { return '<span class="wr-seg' + (k <= i ? ' on' : '') + '"></span>'; }).join('');
     return '<div class="wr-back" aria-hidden="true"></div><section class="wr-sheet wr-s-' + c.id + ' wr-g-' + (chOf(ctx, wr.pid) || 'no') + '" role="dialog" aria-modal="true" aria-label="' + nm(ctx, wr.pid) + '님의 결산">' +
-      '<div class="wr-top"><div class="wr-segs">' + segs + '</div><div class="wr-top-row"><button class="wr-who-btn" data-act="wr-pick">' + face(ctx, wr.pid) + nm(ctx, wr.pid) + ' ▾</button>' +
+      '<div class="wr-top"><div class="wr-segs">' + segs + '</div><div class="wr-top-row"><button class="wr-who-btn" data-act="wr-pick">' + face(ctx, wr.pid) + nm(ctx, wr.pid) + ' ▾</button><button class="wr-vsb" data-act="wr-vs">VS 비교</button>' +
       '<button class="wr-x" data-act="wr-close" aria-label="닫기">✕</button></div></div>' +
       '<div class="wr-card wr-c-' + c.id + '">' + card(ctx, c, wr.pid, cs) + '</div>' +
       '<div class="wr-nav"><button class="wr-prev" data-act="wr-prev" aria-label="이전"' + (i === 0 ? ' disabled' : '') + '>‹</button><span class="num">' + (i + 1) + ' / ' + cs.length + '</span>' +
       '<button class="wr-next" data-act="wr-next" aria-label="다음"' + (i === cs.length - 1 ? ' disabled' : '') + '>›</button></div></section>' + (wr.pick ? picker(ctx, wr, wr.people || []) : '');
   }
 
+  // VS: 위는 두 사람 급수 색으로 나눈 대진표, 아래는 항목마다 앞선 쪽만 빨강
+  function versus(ctx, wr) {
+    var v = wr.vsData, num = function (r, s) { var n = r[s]; return '<b class="' + (r.win === s ? 'wr-vw ' : '') + 'num">' + (n == null || (n === 0 && r.u === '위') ? '-' : n + '<small>' + r.u + '</small>') + '</b>'; };
+    var side = function (pid, act) { return '<' + (act ? 'button data-act="wr-vs-pick"' : 'div') + ' class="wr-vside wr-g-' + (chOf(ctx, pid) || 'no') + '">' + big(ctx, pid) + '<strong>' + nm(ctx, pid) + '</strong>' + (act ? '<small>상대 바꾸기</small>' : '<small>나</small>') + '</' + (act ? 'button' : 'div') + '>'; };
+    var rec = function (t) { return t.g ? '<span class="num">' + t.g + '경기 ' + t.w + '승 ' + t.l + '패</span>' : '아직 없어요'; };
+    var na = v.rows.filter(function (r) { return r.win === 'a'; }).length, nb = v.rows.filter(function (r) { return r.win === 'b'; }).length;
+    return '<div class="wr-back" aria-hidden="true"></div><section class="wr-sheet wr-vs" role="dialog" aria-modal="true" aria-label="' + nm(ctx, v.a) + ' 대 ' + nm(ctx, v.b) + '">' +
+      '<div class="wr-top"><div class="wr-top-row"><button class="wr-who-btn" data-act="wr-vs-close">‹ 결산으로</button><button class="wr-x" data-act="wr-close" aria-label="닫기">✕</button></div></div>' +
+      '<div class="wr-card"><div class="wr-vtop">' + side(v.a, false) + side(v.b, true) + '<i aria-hidden="true">VS</i></div>' +
+      '<ul class="wr-rows">' + row(nm(ctx, v.a) + ' 맞대결 전적', rec(v.h2h)) + row('같은 편일 때', rec(v.pair)) + row('같이 나온 날', '<span class="num">' + v.together + '일</span>') + '</ul>' +
+      (v.rows.length ? '<p class="wr-vsum num" aria-label="앞선 항목 ' + na + ' 대 ' + nb + '">' + na + ' : ' + nb + '</p><ul class="wr-vrows">' + v.rows.map(function (r) { return '<li>' + num(r, 'a') + '<span>' + r.k + '</span>' + num(r, 'b') + '</li>'; }).join('') + '</ul>' : '<p class="wr-sub">아직 비교할 기록이 없어요.</p>') +
+      '</div></section>' + (wr.pick ? picker(ctx, wr, wr.people || []) : '');
+  }
+
   function picker(ctx, wr, people) {
-    return '<div class="wr-pback" data-act="wr-pick-close" aria-hidden="true"></div><section class="wr-picker" role="dialog" aria-modal="true" aria-label="결산 볼 회원 고르기"><h3>누구 결산을 볼까요?</h3>' +
+    var vs = wr.pick === 'vs', cur = vs ? wr.vs : wr.pid;
+    if (vs) people = people.filter(function (p) { return p.id !== wr.me; });
+    return '<div class="wr-pback" data-act="wr-pick-close" aria-hidden="true"></div><section class="wr-picker" role="dialog" aria-modal="true" aria-label="' + (vs ? '비교할 회원 고르기' : '결산 볼 회원 고르기') + '"><h3>' + (vs ? '누구랑 비교할까요?' : '누구 결산을 볼까요?') + '</h3>' +
       (ctx.groups || []).map(function (g) {
         var ps = people.filter(function (p) { return p.group === g.id; }); if (!ps.length) return '';
         return '<h4>' + ctx.esc(g.name) + '조</h4><div class="wr-pk">' + ps.map(function (p) {
-          return '<button data-act="wr-who" data-v="' + ctx.esc(p.id) + '"' + (p.id === wr.pid ? ' aria-pressed="true"' : '') + '>' + face(ctx, p.id) + nm(ctx, p.id) + '</button>';
+          return '<button data-act="' + (vs ? 'wr-vs-who' : 'wr-who') + '" data-v="' + ctx.esc(p.id) + '"' + (p.id === cur ? ' aria-pressed="true"' : '') + '>' + face(ctx, p.id) + nm(ctx, p.id) + '</button>';
         }).join('') + '</div>';
       }).join('') + '<button class="btn" data-act="wr-pick-close">닫기</button></section>';
   }
@@ -156,6 +172,6 @@ var WrapView = (function () {
     g.restore();
   }
 
-  return { homeCard: homeCard, myRow: myRow, overlay: overlay, picker: picker, card: card, drawSummary: drawSummary, bigSrc: bigSrc, chOf: chOf };
+  return { homeCard: homeCard, myRow: myRow, overlay: overlay, versus: versus, picker: picker, card: card, drawSummary: drawSummary, bigSrc: bigSrc, chOf: chOf };
 })();
 if (typeof module !== 'undefined') module.exports = WrapView;

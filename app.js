@@ -1380,7 +1380,7 @@
   // ---- 라뚱 연말 결산 (2026-12-22 김형준 "연말정산 느낌으로 각 회원 2026년 돌아보기 — 밴드 기록 이용", 다른 회원 것도 보기) ----
   // 데이터: DB year_wrap(밴드 참가신청서·행사·대회·찬조). 계산 wrap.js, 화면 wrap_view.js
   var WRAP_YEAR = 2026;
-  var wr = { data: null, open: false, pid: null, i: 0, pick: false, cards: [], people: [], tour: null, tlive: null, tourAsked: false };
+  var wr = { data: null, open: false, pid: null, i: 0, pick: false, cards: [], people: [], tour: null, tlive: null, tourAsked: false, vs: null, vsData: null, me: null };
   function wrapCtx() { return { esc: esc, md: md, pm: pm, gradeCh: GRADE_CH, groupCh: GROUP_FACE, groups: work.settings.groups, year: wr.data ? wr.data.year : WRAP_YEAR }; }
   function wrapCup(pid) {   // 12/18 아듀 뚱뚱배(앱 대회) 내 팀 결과
     if (!wr.tour) return null;
@@ -1390,12 +1390,14 @@
     } catch (e) { return null; }
   }
   function wrapBuild() { wr.cards = Wrap.cards({ data: wr.data, state: work, preds: pred.all, pid: wr.pid, appCup: wrapCup(wr.pid) }); if (wr.i >= wr.cards.length) wr.i = wr.cards.length - 1; }
+  function wrapVs(pid) { wr.me = ui.me; wr.vs = pid; wr.pick = false; wr.vsData = Wrap.versus({ data: wr.data, state: work, a: ui.me, b: pid, cupA: wrapCup(ui.me), cupB: wrapCup(pid) }); }   // 12/22 VS: 늘 나와 비교
+  function wrapPeople() { return work.players.filter(function (p) { return p.active !== false; }); }
   function wrapTour() {   // 결산을 처음 열 때 그해 앱 대회(공개된 것) 한 번 읽기
     if (wr.tourAsked) return; wr.tourAsked = true;
     remote.tournaments().then(function (list) {
       var t = (list || []).filter(function (x) { return String(x.date).slice(0, 4) === String(WRAP_YEAR) && x.setup; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0];
       if (!t) return;
-      return remote.tLive(t.id).then(function (rows) { wr.tour = t; wr.tlive = TApp.liveMap(rows); if (wr.open) { wrapBuild(); render(); } });
+      return remote.tLive(t.id).then(function (rows) { wr.tour = t; wr.tlive = TApp.liveMap(rows); if (wr.open) { wrapBuild(); if (wr.vs) wrapVs(wr.vs); render(); } });
     }).catch(function () { });
   }
   // 주문서 그림: 마지막 장 canvas와 저장 이미지가 같은 함수. 얼굴 그림·글꼴을 기다렸다 그림(못 불러와도 그림은 나옴)
@@ -2062,7 +2064,7 @@
         (ui.busy ? '' : '<span class="row"><button class="btn sm" data-act="revert">되돌리기</button><button class="btn sm primary" data-act="save">저장</button></span>') + '</div></div>';
     }
     html += reportOverlay() + (dirty() ? '' : verDialog());   // 저장 안 한 변경이 있으면 새 버전 알림은 뒤로
-    if (wr.open) html += WrapView.overlay(wrapCtx(), wr);   // 12/22 연말 결산(가운데 창)
+    if (wr.open) html += wr.vs ? WrapView.versus(wrapCtx(), wr) : WrapView.overlay(wrapCtx(), wr);   // 12/22 연말 결산(가운데 창)
     if (ui.toast) html += '<div class="toast" role="status">' + esc(ui.toast) + '</div>';
     app.innerHTML = html;
     wrapPaint();   // 결산 마지막 장 주문서
@@ -2226,11 +2228,15 @@
       case 'push-done': push.help = false; render(); break;
       case 'push-test': pushTest().then(function (ok) { toast(ok ? '시험 알림을 보냈어요. 화면 위에 떴는지 확인해 보세요.' : '시험 알림을 못 보냈어요. 알림 허용을 확인해 주세요.'); }); break;
       case 'wview': ui.wview = v === 'all' ? 'all' : 'mine'; LS.set(KEY.wview, ui.wview); render(); break;
-      case 'wr-open': wr.open = true; wr.pid = ui.me; wr.i = 0; wr.pick = false; wrapBuild(); wrapTour(); navPush('wr'); render(); break;
-      case 'wr-close': wr.open = false; wr.pick = false; navBack('wr'); render(); break;
+      case 'wr-open': wr.open = true; wr.pid = ui.me; wr.i = 0; wr.pick = false; wr.vs = null; wr.me = ui.me; wrapBuild(); wrapTour(); navPush('wr'); render(); break;
+      case 'wr-close': wr.open = false; wr.pick = false; wr.vs = null; navBack('wr'); render(); break;
       case 'wr-next': if (wr.i < wr.cards.length - 1) { wr.i++; render(); } break;
       case 'wr-prev': if (wr.i > 0) { wr.i--; render(); } break;
-      case 'wr-pick': wr.people = work.players.filter(function (p) { return p.active !== false; }); wr.pick = true; render(); break;
+      case 'wr-pick': wr.people = wrapPeople(); wr.pick = true; render(); break;
+      case 'wr-vs': if (wr.pid !== ui.me) wrapVs(wr.pid); else { wr.people = wrapPeople(); wr.pick = 'vs'; } render(); break;   // 남의 결산이면 바로, 내 결산이면 상대 고르기
+      case 'wr-vs-pick': wr.people = wrapPeople(); wr.pick = 'vs'; render(); break;
+      case 'wr-vs-who': wrapVs(v); render(); break;
+      case 'wr-vs-close': wr.vs = null; wr.pick = false; render(); break;
       case 'wr-pick-close': wr.pick = false; render(); break;
       case 'wr-who': wr.pid = v; wr.i = 0; wr.pick = false; wrapBuild(); render(); break;
       case 'wr-save': wrapSave(); break;
@@ -2498,6 +2504,7 @@
     if (ui.tab !== 'home' && navTop() === 'base') navPush('tab');
     window.addEventListener('popstate', function () {
       if (navSkip) { navSkip--; return; }
+      if (wr.vs) { wr.vs = null; wr.pick = false; navPush('wr'); render(); return; }   // VS에서 뒤로 = 결산으로
       if (wr.open) { wr.open = false; wr.pick = false; render(); return; }   // 12/22 폰 뒤로 가기 = 결산 닫기
       var st = L.backStep(ui);
       if (st === 'modal') { ui.sgList = null; ui.sgGuest = null; }
@@ -2541,11 +2548,11 @@
     var wrX = null;
     document.addEventListener('touchstart', function (e) { wrX = wr.open && e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
     document.addEventListener('touchend', function (e) {
-      if (!wr.open || wr.pick || wrX === null) return; var dx = e.changedTouches[0].clientX - wrX; wrX = null;
+      if (!wr.open || wr.pick || wr.vs || wrX === null) return; var dx = e.changedTouches[0].clientX - wrX; wrX = null;
       if (Math.abs(dx) > 50) { if (dx < 0 && wr.i < wr.cards.length - 1) wr.i++; else if (dx > 0 && wr.i > 0) wr.i--; else return; render(); }
     }, { passive: true });
     document.addEventListener('keydown', function (e) {
-      if (!wr.open || wr.pick) return;
+      if (!wr.open || wr.pick || wr.vs) return;
       if (e.key === 'ArrowRight' && wr.i < wr.cards.length - 1) { wr.i++; render(); } else if (e.key === 'ArrowLeft' && wr.i > 0) { wr.i--; render(); } else if (e.key === 'Escape') { wr.open = false; navBack('wr'); render(); }
     });
     setInterval(predTick, 1000);

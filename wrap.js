@@ -171,6 +171,33 @@ var Wrap = (function () {
     return out;
   }
 
-  return { sheet: sheet, appCup: appCup, attendance: attendance, mates: mates, club: club, mine: mine, treatRank: treatRank, dsw: dsw, preds: preds, cards: cards, weekNo: weekNo };
+  // 두 사람 비교 (12/22 17:58). x = { data, state, a, b, cupA, cupB }. 맞대결·같은 편은 다승왕전 공식 경기, 승패는 a 기준
+  function versus(x) {
+    var a = x.a, b = x.b, rows = [];
+    var one = function (pid, cup) {
+      var at = attendance(x.data, pid), m = mine(x.data, pid), d = dsw(x.state, pid);
+      var pl = m.cups.concat(cup ? [cup] : []).map(function (c) { return c.place; }).filter(Boolean).sort(function (p, q) { return p - q; })[0] || null;
+      return [at.days, at.streak, d.wins, pl, m.tours.length, m.tourMedals[1] + m.tourMedals[2] + m.tourMedals[3], m.treats.length];
+    };
+    var A = one(a, x.cupA), B = one(b, x.cupB);
+    [['운동', '일'], ['최장 연속 출석', '주'], ['다승왕전', '승'], ['뚱뚱배 최고', '위'], ['외부 대회', '종목'], ['대회 입상', '번'], ['찬조', '번']].forEach(function (k, i) {
+      var p = A[i], q = B[i]; if (!p && !q) return;
+      var win = p === q ? null : k[1] === '위' ? (!q || (p && p < q) ? 'a' : 'b') : p > q ? 'a' : 'b';
+      rows.push({ k: k[0], u: k[1], a: p, b: q, win: win });
+    });
+    var out = { a: a, b: b, rows: rows, together: 0, h2h: { g: 0, w: 0, l: 0 }, pair: { g: 0, w: 0, l: 0 } };
+    runDays(x.data).forEach(function (d) { if (d.p.indexOf(a) >= 0 && d.p.indexOf(b) >= 0) out.together++; });
+    ((x.state && x.state.weeks) || []).forEach(function (w) {
+      (w.matches || []).forEach(function (m) {
+        if (!m.win || !L.isOfficial(m, a) || !L.isOfficial(m, b)) return;
+        var sa = m.a.indexOf(a) >= 0 ? 'a' : m.b.indexOf(a) >= 0 ? 'b' : null, sb = m.a.indexOf(b) >= 0 ? 'a' : m.b.indexOf(b) >= 0 ? 'b' : null;
+        if (!sa || !sb) return;
+        var t = sa === sb ? out.pair : out.h2h; t.g++; if (m.win === sa) t.w++; else t.l++;
+      });
+    });
+    return out;
+  }
+
+  return { versus: versus, sheet: sheet, appCup: appCup, attendance: attendance, mates: mates, club: club, mine: mine, treatRank: treatRank, dsw: dsw, preds: preds, cards: cards, weekNo: weekNo };
 })();
 if (typeof module !== 'undefined') module.exports = Wrap;

@@ -768,10 +768,11 @@ test('12/22 연말 결산: year_wrap(읽기만) · remote.yearWrap · 빌드 · 
   const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
   assert.ok(/remote\.yearWrap\(WRAP_YEAR\)/.test(app), '앱 시작 때 결산 데이터 읽기');
   assert.ok(/WrapView\.homeCard\(wrapCtx\(\), wr\.data\)/.test(app) && /WrapView\.myRow\(wrapCtx\(\), wr\.data\)/.test(app), '홈 카드·내 정보 줄');
-  assert.ok(/if \(wr\.open\) html \+= WrapView\.overlay\(wrapCtx\(\), wr\)/.test(app), '열면 가운데 창');
-  ['wr-open', 'wr-next', 'wr-prev', 'wr-close', 'wr-pick', 'wr-pick-close', 'wr-who', 'wr-save'].forEach(a => assert.ok(app.indexOf("case '" + a + "'") >= 0, a));
+  assert.ok(/if \(wr\.open\) html \+= wr\.vs \? WrapView\.versus\(wrapCtx\(\), wr\) : WrapView\.overlay\(wrapCtx\(\), wr\)/.test(app), '열면 가운데 창');
+  ['wr-open', 'wr-next', 'wr-prev', 'wr-close', 'wr-pick', 'wr-pick-close', 'wr-who', 'wr-save', 'wr-vs', 'wr-vs-pick', 'wr-vs-who', 'wr-vs-close'].forEach(a => assert.ok(app.indexOf("case '" + a + "'") >= 0, a));
   assert.ok(/Wrap\.cards\(\{ data: wr\.data, state: work, preds: pred\.all, pid: wr\.pid, appCup: wrapCup\(wr\.pid\) \}\)/.test(app), '카드 = wrap.js cards');
   assert.ok(/if \(wr\.open\) \{ wr\.open = false; wr\.pick = false; render\(\); return; \}/.test(app), '폰 뒤로 가기 = 결산 닫기');
+  assert.ok(/Wrap\.versus\(\{ data: wr\.data, state: work, a: ui\.me, b: pid, cupA: wrapCup\(ui\.me\), cupB: wrapCup\(pid\) \}\)/.test(app) && /if \(wr\.vs\) \{ wr\.vs = null; wr\.pick = false; navPush\('wr'\); render\(\); return; \}/.test(app), 'VS: 늘 나와 비교, 폰 뒤로 가기는 결산으로');
   assert.ok(/WrapView\.drawSummary\(/.test(app) && /toBlob/.test(app), '이미지 저장 = canvas');
   const tv = fs.readFileSync(path.join(__dirname, 'tourney_view.js'), 'utf8');
   assert.ok(/placeOf: placeOf/.test(tv) && /groupLabel: function/.test(tv), 'TView가 순위·조 이름을 내줌');

@@ -296,6 +296,46 @@ test('주문서: 운동 0일이면 큰 합계를 안 그림', () => {
   V.drawSummary(g, VCTX, { pid: 'a' }, { days: [], total: 0, extra: [{ name: '다승왕전', n: 8, note: '6승 2패' }] }, null);
   assert.ok(said.indexOf('다승왕전') >= 0 && said.indexOf('올해 운동') < 0 && said.indexOf('0') < 0);
 });
+// ---- VS (12/22 17:58 김형준 "VS 상대(비교)도 되나?") ----
+test('versus: 항목마다 두 사람 값과 앞선 쪽, 순위는 작은 쪽이 앞섬, 둘 다 기록 없으면 줄 뺌', () => {
+  const v = W.versus({ data: DATA, state: STATE, a: 'a', b: 'b' });
+  const r = k => v.rows.filter(x => x.k === k)[0];
+  assert.deepStrictEqual(r('운동'), { k: '운동', u: '일', a: 6, b: 4, win: 'a' });
+  assert.deepStrictEqual(r('최장 연속 출석'), { k: '최장 연속 출석', u: '주', a: 2, b: 2, win: null });
+  assert.deepStrictEqual(r('뚱뚱배 최고'), { k: '뚱뚱배 최고', u: '위', a: 2, b: 1, win: 'b' });
+  assert.deepStrictEqual(r('찬조'), { k: '찬조', u: '번', a: 1, b: 2, win: 'b' });
+  const z = W.versus({ data: DATA, state: STATE, a: 'a', b: 'zz' });
+  assert.deepStrictEqual(z.rows.filter(x => x.k === '뚱뚱배 최고')[0], { k: '뚱뚱배 최고', u: '위', a: 2, b: null, win: 'a' }, '기록 없는 쪽은 null');
+  assert.deepStrictEqual(W.versus({ data: { days: [], events: [] }, state: null, a: 'y', b: 'zz' }).rows, []);
+});
+test('versus: 같이 나온 날 · 다승왕전 맞대결(a 기준 승패) · 같은 편 전적, 기록 제외 경기는 뺌', () => {
+  const v = W.versus({ data: DATA, state: STATE, a: 'a', b: 'b' });
+  assert.strictEqual(v.together, 4);
+  assert.deepStrictEqual(v.h2h, { g: 1, w: 1, l: 0 }, 'm2만 상대');
+  assert.deepStrictEqual(v.pair, { g: 2, w: 1, l: 1 }, 'm1 승, m5 패');
+  const bd = W.versus({ data: DATA, state: STATE, a: 'd', b: 'b' });
+  assert.deepStrictEqual(bd.pair, { g: 0, w: 0, l: 0 }, 'm3는 b가 기록 제외');
+  assert.deepStrictEqual(bd.h2h, { g: 2, w: 1, l: 1 }, 'm1 패, m5 승');
+  const rev = W.versus({ data: DATA, state: STATE, a: 'b', b: 'a' });
+  assert.deepStrictEqual(rev.h2h, { g: 1, w: 0, l: 1 }, '뒤집으면 승패도 뒤집힘');
+});
+test('versus: 12/18 앱 대회 순위도 뚱뚱배 최고에 들어감', () => {
+  const v = W.versus({ data: DATA, state: STATE, a: 'c', b: 'b', cupA: { d: '2026-12-18', title: 'x', place: 3 } });
+  assert.strictEqual(v.rows.filter(x => x.k === '뚱뚱배 최고')[0].a, 3);
+});
+test('view.versus: 두 캐릭터·이름, 앞선 쪽만 강조, 맞대결 줄, 상대 바꾸기·돌아가기', () => {
+  const wr = { pid: 'a', vs: 'c', me: 'a', vsData: W.versus({ data: DATA, state: STATE, a: 'a', b: 'c' }), cards: [], people: [] };
+  const h = V.versus(VCTX, wr);
+  assert.ok(/role="dialog" aria-modal="true"/.test(h) && /가가/.test(h) && /다&lt;다/.test(h) && h.indexOf('다<다') < 0);
+  assert.strictEqual((h.match(/class="wr-vw/g) || []).length, wr.vsData.rows.filter(r => r.win).length, '앞선 쪽 표시 = 이긴 항목 수');
+  assert.ok(h.indexOf('맞대결') < h.indexOf('class="wr-vrows"'), '맞대결이 항목 비교보다 위');
+  assert.ok(/data-act="wr-vs-pick"/.test(h) && /data-act="wr-vs-close"/.test(h) && /data-act="wr-close"/.test(h));
+  assert.ok(/data-act="wr-vs"/.test(V.overlay(VCTX, { pid: 'a', i: 0, cards: W.cards({ data: DATA, state: STATE, preds: [], pid: 'a' }) })), '결산 위에 VS 버튼');
+});
+test('view.picker: VS 상대 고를 땐 나를 빼고 wr-vs-who', () => {
+  const h = V.picker(VCTX, { pid: 'a', me: 'a', pick: 'vs' }, Object.values(PM));
+  assert.strictEqual((h.match(/data-act="wr-vs-who"/g) || []).length, 4); assert.ok(!/data-v="a"/.test(h));
+});
 test('build.sql: year_wrap upsert 한 줄, 작은따옴표는 두 번', () => {
   const sql = B.toSql({ year: 2026, asOf: '2026-12-23', days: [], events: [{ d: '2026-01-01', kind: 'treat', p: [], what: "it's" }] });
   assert.ok(/^insert into public\.year_wrap \(year, data\) values \(2026, '/.test(sql));

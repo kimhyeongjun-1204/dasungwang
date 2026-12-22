@@ -99,7 +99,29 @@
 .wr-mas img { display: none; }
 @container (min-height: 130px) { .wr-mas img { display: block; width: 100%; height: 100%; max-height: 210px; margin-top: max(0px, calc(100cqh - 210px)); object-fit: contain; object-position: center bottom; } }
 
+/* VS 대진표 */
+.wr-vsb { margin-left: auto; min-height: 32px; padding: 0 12px; border: 0; border-radius: 6px; background: #20264F; color: #fff; font: 400 15px 'Jua', var(--font-brand); cursor: pointer; }
+.wr-s-outro .wr-vsb { background: #fff; color: #20264F; }
+.wr-vs { grid-template-rows: auto minmax(0, 1fr); }
+.wr-vtop { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin: 4px -20px 0; }
+.wr-vside { display: block; padding: 10px 8px 10px; border: 0; background: var(--gb, #F6B91C); color: var(--gt, #20264F); font: inherit; text-align: center; }
+.wr-vs button.wr-vside { cursor: pointer; }
+.wr-vside img { display: block; width: 108px; height: 108px; margin: 0 auto 4px; object-fit: contain; }
+.wr-vside strong { display: block; font-family: var(--font-brand); font-weight: 400; font-size: 33px; line-height: 1.1; }
+.wr-vside small { font-size: 13px; font-weight: 700; }
+.wr-vside + .wr-vside { border-left: 5px solid #fff; }
+.wr-vtop i { position: absolute; left: 50%; top: 50px; transform: translate(-50%, 0) rotate(-6deg); padding: 3px 9px; background: #C8202F; color: #fff; font: 400 27px/1.1 var(--font-brand); }
+.wr-vsum { margin: 12px 0 4px; text-align: center; font-family: var(--font-brand); font-size: 36px; line-height: 1; }
+.wr-vrows { list-style: none; margin: 0 0 14px; padding: 0; }
+.wr-vrows li { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; padding: 4px 0; border-bottom: 1px solid #DFE3EA; text-align: center; }
+.wr-vrows span { min-width: 116px; font-size: 14px; color: #5A6274; }
+.wr-vrows b { font-family: 'Jua', var(--font-brand); font-weight: 400; font-size: 22px; color: #6B7386; }
+.wr-vrows small { margin-left: 2px; font-size: 14px; }
+.wr-vrows .wr-vw { color: #C8202F; }
+.wr-vs .wr-rows { margin: 0; border-top: 0; } .wr-vs .wr-rows li { padding: 7px 0; }
+
 @media (max-height: 740px) {
+  .wr-vside img { width: 84px; height: 84px; } .wr-vside { padding: 8px 8px 8px; } .wr-vside strong { font-size: 27px; } .wr-vtop i { top: 36px; } .wr-vsum { margin-top: 8px; font-size: 28px; } .wr-vrows li { padding: 4px 0; } .wr-vrows b { font-size: 19px; }
   .wr-band { height: 20px; margin-bottom: 10px; background: linear-gradient(#C8202F 0 8px, #fff 8px 12px, #20264F 12px 17px, transparent 17px); }
   .wr-top-row { margin-top: 0; }
   .wr-card h2 { font-size: 26px; margin-bottom: 4px; } .wr-sub { margin-bottom: 4px; }
