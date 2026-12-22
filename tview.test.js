@@ -764,16 +764,16 @@ test('12/17 김형준 "대회 리뷰는 경기 다 끝나면 바로": 끝나기 
   assert.ok(/<button class="card tv-rvban" data-act="t-go" data-v="review">/.test(html), '홈 맨 위 배너');
   assert.ok(html.indexOf('tv-rvban') < html.indexOf('tv-me'), '배너가 내 팀 카드보다 위');
 });
-test('12/17 리뷰 화면: 머리(금빛 밤·트로피 돼지·숫자) → 헤드라인(12/18) → 내 대회 → 조별 시상대(금·은·동) → 명장면(12/18, 예전 오늘의 상) → 숫자 → 결과 글 복사', () => {
+test('12/17 리뷰 화면: 머리(금빛 밤·트로피 돼지·숫자) → 헤드라인(12/18) → 조별 시상대(금·은·동) → 명장면(12/18, 예전 오늘의 상) → 숫자 → 결과 글 복사', () => {
   const f = fullDone();
   const { html } = draw('review', { setup: f.s, live: f.live, ui: { me: 'p01' } });
   assert.ok(/<section class="card tv-rv-hero">/.test(html) && /대회 리뷰/.test(html), '머리');
   assert.ok(/<b class="num">\d+<\/b>경기/.test(html) && /<b class="num">[\d,]+<\/b>점/.test(html), '경기 수·점수 합');
-  const order = ['tv-rv-hero', 'tv-rv-heads', 'tv-rv-me', 'tv-rv-pods', 'tv-rv-scenes', 'tv-rv-nums', 'data-act="t-v-rvcopy"'].map(k => html.indexOf(k));
+  const order = ['tv-rv-hero', 'tv-rv-heads', 'tv-rv-pods', 'tv-rv-scenes', 'tv-rv-nums', 'data-act="t-v-rvcopy"'].map(k => html.indexOf(k));
   assert.ok(order.every(x => x >= 0) && order.every((x, i) => !i || x > order[i - 1]), '순서: ' + order);
   assert.strictEqual((html.match(/class="tv-rv-pod"/g) || []).length, 3, '조 3개 시상대');
   assert.ok(/class="tv-rk r1"/.test(html) && /class="tv-rk r2"/.test(html) && /class="tv-rk r3"/.test(html), '금·은·동');
-  assert.ok(/<section class="card tv-rv-me"[^>]*>[\s\S]*?<b class="num">1위<\/b>/.test(html), '내 대회: 1시드 우승(플레이오프 결승 이김)');
+  assert.ok(!/tv-rv-me/.test(html), '내 대회는 12/22부터 내 뚱뚱배 탭에만');
   assert.ok(/대승/.test(html) && /(한 점 차 혈투|점 차 접전)/.test(html) && /분 마라톤/.test(html), '명장면');
 });
 test('12/17 리뷰: 다 안 끝났는데 view=review면 홈으로, 참가 안 한 사람은 "내 대회" 없이', () => {
@@ -1080,7 +1080,7 @@ test('12/18 리뷰 헤드라인: 우승 예측 몇 명이 맞혔나(0명이면 "
   const sec = (html.match(/<section class="tv-rv-heads">[\s\S]*?<\/section>/) || [''])[0];
   assert.strictEqual((sec.match(/<article class="tv-rv-story/g) || []).length, 3, '조 3개: ' + sec.slice(0, 300));
   assert.ok(/<i class="face face-/.test(sec) && /class="tv-rv-story [a-z]+ pig-[a-z]+"/.test(sec), '조 얼굴 + 돼지 그림 클래스');
-  assert.ok(html.indexOf('tv-rv-heads') < html.indexOf('tv-rv-me') && html.indexOf('tv-rv-hero') < html.indexOf('tv-rv-heads'), '대회 리뷰 머리 바로 아래');
+  assert.ok(html.indexOf('tv-rv-heads') < html.indexOf('tv-rv-pods') && html.indexOf('tv-rv-hero') < html.indexOf('tv-rv-heads'), '대회 리뷰 머리 바로 아래');
 });
 test('12/18 리뷰 명장면: 접전·대승·골든 포인트(20:20 뒤 21:20)·연승을 한 줄 제목 카드로, 오늘의 상 칸 대신', () => {
   const f = fullDone();
@@ -1187,4 +1187,73 @@ test('12/18 대진 전체 순서: 코트가 둘인 조는 대기 줄에 "N코트
   assert.deepStrictEqual(rows, ['wait:3코트 대기', 'playing:지금 4코트 5:3', 'wait:3코트 대기', 'wait:4코트 대기', 'wait:3코트 대기', 'wait:3코트 대기'], JSON.stringify(rows));
   const one = draw('bracket', { live: {}, g: '1' }).html;
   assert.ok(/<span class="tv-ls wait">대기<\/span>/.test(one) && !/코트 대기/.test(one), '한 코트 조는 그대로');
+});
+
+// ---- 12/22 18:26 김형준 "홈 화면에 뚱뚱배 리뷰 카드 → 전체 리뷰 및 내 뚱뚱배 탭 두 개" ----
+test('12/22 홈 리뷰 카드: 대회가 지나 뚱뚱배 탭이 없어져도 남음(대회 상자·늦음 버튼은 없음), 덜 끝난 대회면 없음', () => {
+  const f = fullDone();
+  const after = draw('homeCard', { setup: f.s, live: f.live, today: '2026-12-22', ui: { me: 'p01' } }).html;
+  assert.ok(/^<button class="ev-card tv-hpred tv-hrev" data-act="t-review">/.test(after), after.slice(0, 200));
+  assert.ok(/12\/18/.test(after) && /전체 리뷰/.test(after) && /내 뚱뚱배/.test(after), '언제 대회인지 + 탭 두 개 안내');
+  assert.ok(!/tv-hgo|tv-late/.test(after));
+  assert.strictEqual(draw('homeCard', { live: LIVE_MID, today: '2026-12-22', ui: { me: 'p01' } }).html, '');
+});
+test('12/22 리뷰 화면: 탭 두 개(전체 리뷰 | 내 뚱뚱배), 대회가 지나면 대진·순위 탭줄은 없고 대회 중엔 그대로', () => {
+  const f = fullDone(), o = { setup: f.s, live: f.live, ui: { me: 'p01' } };
+  const sw = h => (h.match(/<nav class="tabs tq-tabs tv-rvtabs"[\s\S]*?<\/nav>/) || [''])[0];
+  const all = draw('review', Object.assign({ today: '2026-12-22' }, o)).html;
+  assert.ok(/data-v="review" aria-selected="true">전체 리뷰<\/button><button role="tab" data-act="t-go" data-v="myreview" aria-selected="false">내 뚱뚱배</.test(sw(all)), sw(all));
+  assert.ok(!/data-v="bracket"|data-v="standings"/.test(all), '지난 대회엔 두 탭만');
+  const me = draw('myreview', Object.assign({ today: '2026-12-22' }, o)).html;
+  assert.ok(/data-v="myreview" aria-selected="true"/.test(sw(me)) && !/tv-rv-hero|tv-rv-pods/.test(me) && /tv-rv-me/.test(me));
+  const during = draw('myreview', Object.assign({ today: '2026-12-18' }, o)).html;
+  assert.ok(/data-v="bracket"/.test(during) && /data-v="review" aria-selected="true">리뷰</.test(during) && sw(during), '대회 중엔 큰 탭줄의 리뷰가 켜진 채 + 두 탭');
+  assert.ok(!/tv-rvtabs/.test(draw('myreview', { live: LIVE_MID, ui: { me: 'p01' } }).html), '덜 끝났으면 못 들어감');
+});
+test('12/22 내 뚱뚱배: 순위·전적 + 내 경기 전부(내 점수가 앞, 승패) + 내 우승 예측 조별 적중(최종 우승 기준)', () => {
+  const f = fullDone();
+  const html = draw('myreview', { setup: f.s, live: f.live, today: '2026-12-22', ui: { me: 'p01' }, predMine: { '1': '1t1', '2': '2t3', '3': '3t1' } }).html;
+  assert.ok(/<section class="card tv-rv-me"[^>]*>[\s\S]*?<b class="num">1위<\/b>/.test(html), '플레이오프 결승 이김 = 1위');
+  const mine = f.s.matches.filter(m => m.a === '1t1' || m.b === '1t1');
+  const rows = html.match(/<li class="tv-rv-gm (win|lose)">[\s\S]*?<\/li>/g) || [];
+  assert.strictEqual(rows.length, mine.length, '내 경기 전부');
+  const wins = mine.filter(m => { const L = f.live[m.id]; return (L.score_a > L.score_b) === (m.a === '1t1'); }).length;
+  assert.strictEqual(rows.filter(r => /tv-rv-gm win/.test(r)).length, wins);
+  rows.forEach(r => { const x = r.match(/<b class="num">(\d+):(\d+)<\/b>/); assert.strictEqual(+x[1] > +x[2], /gm win/.test(r), '내 점수가 앞: ' + r); });
+  assert.ok(/결승/.test(rows[rows.length - 1]), '순서: 리그 → 플레이오프');
+  // 내 팀이 오른쪽(b)인 경기가 섞인 팀으로도: 내 점수가 앞
+  const h7 = draw('myreview', { setup: f.s, live: f.live, today: '2026-12-22', ui: { me: 'p07' } }).html, r7 = h7.match(/<li class="tv-rv-gm (win|lose)">[\s\S]*?<\/li>/g) || [];
+  const m7 = f.s.matches.filter(m => m.a === '1t4' || m.b === '1t4'); assert.ok(m7.some(m => m.b === '1t4') && r7.length === m7.length);
+  const w7 = m7.filter(m => { const L = f.live[m.id]; return (L.score_a > L.score_b) === (m.a === '1t4'); }).length;
+  assert.strictEqual(r7.filter(r => /gm win/.test(r)).length, w7, '승 수 ' + w7);
+  const pr = (html.match(/<section class="card tv-rv-mypred">[\s\S]*?<\/section>/) || [''])[0];
+  const champ = g => need('podium')(f.s, f.live, g).top[0], hit = [['1', '1t1'], ['2', '2t3'], ['3', '3t1']].filter(x => champ(x[0]) === x[1]).length;
+  assert.ok(hit > 0 && hit < 3 && new RegExp('3개 조 중 <b class="num">' + hit + '</b>개 적중').test(pr), pr);
+  assert.strictEqual((pr.match(/class="tv-rv-hit"/g) || []).length, hit);
+});
+test('12/22 내 뚱뚱배: 두 팀으로 나간 사람은 팀마다, 안 나간 사람은 안내(예측은 냈으면 보임)', () => {
+  const f = fullDone();
+  f.s.entrants.filter(e => e.player_id === 'p15')[0].player_id = 'p01';
+  let html = draw('myreview', { setup: f.s, live: f.live, today: '2026-12-22', ui: { me: 'p01' } }).html;
+  assert.strictEqual((html.match(/<section class="card tv-rv-me"/g) || []).length, 2);
+  html = draw('myreview', { setup: f.s, live: f.live, today: '2026-12-22', ui: { me: 'p99' }, pred: { closed: true, n: 1, counts: {}, list: [{ p: 'p99', picks: { '1': '1t1', '2': '2t1', '3': '3t1' } }] } }).html;
+  assert.ok(!/tv-rv-me"/.test(html) && /이번 대회에는 안 나갔어요/.test(html) && /tv-rv-mypred/.test(html), '마감 뒤 공개된 예측 목록에서도 찾음');
+});
+test('12/22 예측왕: 리그 순위가 아니라 최종 우승(플레이오프 포함)을 맞힌 사람 — 헤드라인 칩과 같은 기준', () => {
+  const f = fullDone(), champ = need('podium')(f.s, f.live, '1').top[0];
+  // 결승을 뒤집어 리그 1위가 아닌 팀이 우승하게
+  const L = f.live[f.s.matches.filter(m => m.stage === 'final')[0].id], t = L.score_a; L.score_a = L.score_b; L.score_b = t;
+  const champ2 = need('podium')(f.s, f.live, '1').top[0]; assert.notStrictEqual(champ2, champ);
+  const list = [{ p: 'p01', picks: { '1': champ, '2': 'x', '3': 'x' } }, { p: 'p03', picks: { '1': champ2, '2': 'x', '3': 'x' } }];
+  const html = draw('review', { setup: f.s, live: f.live, ui: { me: 'p01' }, pred: { closed: true, n: 2, counts: { '1': { [champ]: 1, [champ2]: 1 } }, list } }).html;
+  const king = (html.match(/예측왕 ([^<]*)</) || [])[1];
+  assert.strictEqual(king.trim(), PM.p03.name, king);
+});
+test('12/22 최종 순위(placeOf): 6강 준결승 진 두 팀은 둘 다 3위', () => {
+  const s = { groups: [{ id: 'q', name: '소갈비', format: 'q6', target: 21 }], entrants: [], teams: [1, 2, 3, 4, 5, 6].map(i => ({ id: 'q' + i, group: 'q', e: [], name: '팀' + i })), matches: [] }, live = {};
+  let no = 0; const put = (id, stage, a, b) => { s.matches.push({ id, group: 'q', stage, no: ++no, a, b, start_a: 0, start_b: 0, target: 21 }); live[id] = D(21, 10 + no % 5); };
+  for (let i = 1; i <= 6; i++) for (let j = i + 1; j <= 6; j++) put('m' + i + j, 'league', 'q' + i, 'q' + j);
+  put('a', 'qf1', 'q4', 'q5'); put('b', 'qf2', 'q3', 'q6'); put('c', 'sf1', 'q1', 'q4'); put('d', 'sf2', 'q2', 'q3'); put('e', 'final', 'q1', 'q2');
+  const pd = need('podium')(s, live, 'q'); assert.strictEqual(pd.state, 'po_done', JSON.stringify(pd));
+  assert.deepStrictEqual(pd.top.map(id => need('placeOf')(s, live, id)), [1, 2, 3, 3]);
 });
