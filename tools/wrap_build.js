@@ -29,6 +29,16 @@ function applyFull(days, full, players, year) {
   });
   return { days, unknown };
 }
+// 같은 날 정기 운동 신청이 둘이면(1/9 투표 + 오후 신청서) 하루로 합침. n은 큰 쪽
+function mergeDays(days) {
+  const at = {}, out = [];
+  days.forEach(x => {
+    if (!x.run) { out.push(x); return; }
+    const y = at[x.d]; if (!y) { out.push(at[x.d] = Object.assign({}, x, { p: x.p.slice() })); return; }
+    y.p = uniq(y.p.concat(x.p)); y.n = Math.max(y.n, x.n);
+  });
+  return out;
+}
 // 신청 2명 미만(민턴이 안 됨)이거나 취소가 확인된 날은 운동일에서 뺌 (2026-12-22: 취소된 날까지 '운동한 날'로 세던 것)
 function dropCancelled(days, cancelled) {
   (cancelled || []).forEach(d => { if (!days.some(x => x.d === d && x.run)) throw new Error('없는 날 ' + d); });
@@ -75,6 +85,7 @@ if (require.main === module) {
   let days = parseDays(fs.readFileSync(a.days, 'utf8'), players, year);
   let unknown = 0;
   if (a.full) { const r = applyFull(days, JSON.parse(fs.readFileSync(a.full, 'utf8')), players, year); days = r.days; unknown = r.unknown; }
+  days = mergeDays(days);
   days = dropCancelled(days, a.cancel ? a.cancel.split(',') : []);
   const events = buildEvents(JSON.parse(fs.readFileSync(a.events, 'utf8')), days, players);
   const data = { year, asOf: a.asof, days: days.filter(d => d.d >= year + '-01-01' && (!a.asof || d.d <= a.asof)), events };
@@ -82,4 +93,4 @@ if (require.main === module) {
   if (a.json) fs.writeFileSync(a.json, JSON.stringify(data));
   console.log('days', data.days.length, 'run', data.days.filter(d => d.run).length, 'events', events.length, 'full-unknown', unknown, 'bytes', fs.statSync(a.out).size);
 }
-module.exports = { dropCancelled, parseDays, applyFull, buildEvents, toSql };
+module.exports = { mergeDays, dropCancelled, parseDays, applyFull, buildEvents, toSql };
