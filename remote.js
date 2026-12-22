@@ -178,6 +178,15 @@ var Remote = (function () {
       availability: function (d) { return call(client.from('availability').select('player_id,status,until,by_admin,updated_at').eq('week_date', d)); },
       setAvailability: function (d, pid, status, minutes) { return rpc('set_availability', { p_week: d, p_player: pid, p_status: status, p_minutes: minutes }); },
       adminSetAvailability: function (token, d, pid, status, minutes) { return rpc('admin_set_availability', { token: token, p_week: d, p_player: pid, p_status: status, p_minutes: minutes }); },
+      // 12/22 돼장 저장(app_state)이 바뀌면 onChange() — 경기 날이 아니어도 늘(새로고침 안 해도 반영)
+      watchState: function (onChange) {
+        var live = false, ch = null;
+        if (opts.realtime !== false && client.channel) {
+          ch = client.channel('state').on('postgres_changes', { event: '*', schema: 'public', table: 'app_state' }, function () { onChange(); });
+          ch.subscribe(function (status) { live = status === 'SUBSCRIBED'; });
+        }
+        return { live: function () { return live; }, stop: function () { if (ch && client.removeChannel) { try { client.removeChannel(ch); } catch (e) { } } ch = null; live = false; } };
+      },
       // 돼장 저장(app_state)과 그 주 자리 비움이 바뀌면 onChange(table). live(): 구독 중인지(아니면 앱이 주기적으로 다시 읽음)
       watchLive: function (d, onChange) {
         var live = false, ch = null;
