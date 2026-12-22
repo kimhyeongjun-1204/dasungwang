@@ -631,7 +631,7 @@ test('알림 카드 "카톡처럼 화면 위에 뜨게 하려면?" → 안드로
 test('앱을 열 때: 늘 홈(2026-11-27), 경기날이면 다승왕 들어갔을 때 그날 주가 보이게, 다승왕 왼쪽 위 ‹ 홈', () => {
   const st = appSrc.match(/function start\(state\) \{[\s\S]*?\n  \}\n/);
   assert.ok(st, 'start 없음');
-  assert.ok(/ui\.tab = L\.startTab\(LS\.get\(KEY\.tab\), todayKST\(\), seasonDates\(\)\)/.test(st[0]), 'start에서 첫 화면을 startTab으로 정하지 않음');
+  assert.ok(/ui\.tab = L\.startTab\(LS\.get\(KEY\.tab\), todayKST\(\), seasonDates\(\), SS\.get\(KEY\.tabS\)\)/.test(st[0]), 'start에서 첫 화면을 startTab으로 정하지 않음');
   assert.ok(/if \(seasonDates\(\)\.indexOf\(todayKST\(\)\) >= 0\) ui\.week = todayKST\(\)/.test(st[0]), '경기날 다승왕 주가 오늘 날짜가 아님');
   assert.ok(/class="back-home" data-act="tab" data-v="home"/.test(appSrc), '다승왕 화면 왼쪽 위 ‹ 홈 없음');
 });
@@ -755,6 +755,16 @@ test('12/18 도우미 플레이오프 붙이기: schema.sql에 t_staff_po(운영
   assert.ok(/not in \('league_po', 'ladder', 'q6'\)/.test(f) && /tm->>'group' = x->>'group'/.test(f) && /t_setup_ok/.test(f), '플레이오프 조·그 조 팀·판 검사');
   assert.ok(/grant execute on function public\.t_staff_po\(uuid, text, jsonb, int\) to anon, authenticated/.test(sql));
   assert.ok(/tStaffPo: function \(token, tid, matches, rev\) \{ return rpc\('t_staff_po'/.test(fs.readFileSync(path.join(__dirname, 'remote.js'), 'utf8')));
+});
+// 12/22 15:33 김형준 "새로고침하면 홈으로 튕김 · 새로고침 안 해도 반영될 방법? 아님 새로고침 알림"
+test('12/22 새로고침해도 보던 탭 · 돼장 저장 바로 반영 · 새 버전 알림', () => {
+  const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8'), rem = fs.readFileSync(path.join(__dirname, 'remote.js'), 'utf8'), bld = fs.readFileSync(path.join(__dirname, 'build.js'), 'utf8');
+  assert.ok(/ui\.tab = L\.startTab\(LS\.get\(KEY\.tab\), todayKST\(\), seasonDates\(\), SS\.get\(KEY\.tabS\)\);/.test(app), '시작 탭에 세션 탭');
+  assert.ok((app.match(/LS\.set\(KEY\.tab, /g) || []).length === 1 && /function saveTab\(v\) \{ LS\.set\(KEY\.tab, v\); SS\.set\(KEY\.tabS, v\); \}/.test(app) && (app.match(/saveTab\(/g) || []).length >= 4, '탭 바꿀 때 saveTab(로컬+세션)');
+  assert.ok(/watchState: function \(onChange\)[\s\S]{0,300}table: 'app_state'/.test(rem), 'remote.watchState: app_state 구독');
+  assert.ok(/remote\.watchState\(function \(\)/.test(app) && /visibilitychange[\s\S]{0,200}reloadState\(\)/.test(app), '앱: 늘 구독 + 다시 볼 때 다시 읽기');
+  assert.ok(/version\.json/.test(bld) && /window\.DDW_BUILD = /.test(bld), '빌드: version.json + DDW_BUILD');
+  assert.ok(/fetch\('version\.json\?t=' \+ Date\.now\(\), \{ cache: 'no-store' \}\)/.test(app) && /j\.v !== window\.DDW_BUILD\) \{ ui\.newVer = true; render\(\);/.test(app) && /새 버전이 나왔어요/.test(app) && /data-act="ver-reload"/.test(app), '앱: 새 버전 알림');
 });
 test('12/18 수기 결과 넣기: schema.sql에 t_staff_result(운영자·돼장, 잠금, 점수 규칙, 끝난 경기는 막음, 기록), 앱 remote.tStaffResult', () => {
   const sql = fs.readFileSync(path.join(__dirname, 'supabase', 'schema.sql'), 'utf8');
