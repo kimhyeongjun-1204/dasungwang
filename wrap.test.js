@@ -1,0 +1,261 @@
+// 라뚱 2026 결산 (wrap.js) 테스트 — 구현 전에 작성. 데이터는 전부 가짜
+const assert = require('assert');
+let W = {};
+try { W = require('./wrap.js'); } catch (e) { }
+const L = require('./logic.js');
+
+let passed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ok  ' + name); }
+  catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
+}
+
+// 가짜 결산 데이터: 운동일 7일(1월 3주 + 2월 1주), 행사 몇 개
+const DATA = {
+  year: 2026, asOf: '2026-02-04',
+  days: [
+    { d: '2026-01-05', t: '월요민턴', run: 1, n: 5, p: ['a', 'b', 'c'] },      // 1주 월
+    { d: '2026-01-07', t: '수요민턴', run: 1, n: 4, p: ['a', 'b', 'd'] },      // 1주 수
+    { d: '2026-01-07', t: '적마대제전', run: 0, n: 3, p: ['a', 'c'] },          // 행사(운동일로 안 셈)
+    { d: '2026-01-14', t: '수요민턴', run: 1, n: 3, p: ['a', 'b', 'b'] },      // 2주 수 (같은 사람 두 번 → 한 번)
+    { d: '2026-01-28', t: '수요민턴', run: 1, n: 2, p: ['a', 'c'] },           // 4주 (3주는 빔)
+    { d: '2026-02-02', t: '월요민턴', run: 1, n: 2, p: ['a', 'b'] },           // 5주 월
+    { d: '2026-02-04', t: '수요민턴', run: 1, n: 1, p: ['a'] },                // 5주 수
+    { d: '2026-02-06', t: '금요민턴', run: 1, n: 0, p: [] },
+  ],
+  events: [
+    { d: '2026-01-07', kind: 'club', title: '적마대제전', p: ['a', 'c'], win: ['c'] },
+    { d: '2026-01-20', kind: 'tour', title: '용인시 협회장기', entries: [
+      { div: '혼복 30D', p: ['a', 'b'], res: 1 },
+      { div: '남복 30초심', p: ['c'], x: ['외부'], res: null },
+      { div: '여복 40D', p: ['b'], x: ['외부2'], res: 3 },
+    ] },
+    { d: '2026-01-25', kind: 'cup', title: '뚱뚱배', teams: [
+      { g: '랍스터', p: ['a', 'd'], place: 2 }, { g: '랍스터', p: ['b'], x: ['외부3'], place: 1 }, { g: '랍스터', p: ['c', 'e'], place: null },
+    ] },
+    { d: '2026-01-09', kind: 'treat', p: ['b'], what: '포카리' },
+    { d: '2026-01-30', kind: 'treat', p: ['b', 'c'], what: '내기 포카리' },
+    { d: '2026-01-31', kind: 'treat', p: ['a'], what: '간식' },
+    { d: '2026-02-01', kind: 'badge', title: '용인시 C조 승급', p: ['c'] },
+  ],
+};
+
+test('attendance: 운동일(run)만, 같은 날 같은 사람은 한 번, 월·요일·첫날·마지막 날', () => {
+  const a = W.attendance(DATA, 'a');
+  assert.strictEqual(a.days, 6, '운동일 6일 (행사·같은 날 두 번 제외)');
+  assert.strictEqual(a.of, 7, '클럽 운동일 7일');
+  assert.deepStrictEqual(a.months.slice(0, 3), [4, 2, 0]);
+  assert.strictEqual(a.dow[3], 4, '수요일 4번');
+  assert.strictEqual(a.topDow, 3);
+  assert.strictEqual(a.first, '2026-01-05');
+  assert.strictEqual(a.last, '2026-02-04');
+  const b = W.attendance(DATA, 'b');
+  assert.strictEqual(b.days, 4, 'b: 1/5 1/7 1/14 2/2 (1/14 두 번 → 한 번)');
+  const z = W.attendance(DATA, 'zz');
+  assert.strictEqual(z.days, 0); assert.strictEqual(z.first, null); assert.strictEqual(z.rank, null);
+});
+
+test('attendance: 순위(같은 일수는 같은 순위)와 참여 인원, 연속 출석 주(월요일 시작 주)', () => {
+  assert.strictEqual(W.attendance(DATA, 'a').rank, 1);
+  assert.strictEqual(W.attendance(DATA, 'b').rank, 2);
+  const c = W.attendance(DATA, 'c'), d = W.attendance(DATA, 'd');
+  assert.strictEqual(c.days, 2); assert.strictEqual(c.rank, 3);
+  assert.strictEqual(d.days, 1); assert.strictEqual(d.rank, 4);
+  assert.strictEqual(W.attendance(DATA, 'a').people, 4, '운동일에 한 번이라도 나온 사람 4명');
+  assert.strictEqual(W.attendance(DATA, 'a').streak, 2, 'a: 1주·2주 연속, 3주 빔, 4주·5주 연속 → 2');
+  assert.strictEqual(W.attendance(DATA, 'b').streak, 2, 'b: 1·2주');
+  assert.strictEqual(W.attendance(DATA, 'd').streak, 1);
+});
+
+test('mates: 같은 운동일에 겹친 횟수 많은 순, 같으면 이름(pid) 순, 나 빼고', () => {
+  assert.deepStrictEqual(W.mates(DATA, 'a', 3), [{ p: 'b', n: 4 }, { p: 'c', n: 2 }, { p: 'd', n: 1 }]);
+  assert.deepStrictEqual(W.mates(DATA, 'd', 5), [{ p: 'a', n: 1 }, { p: 'b', n: 1 }]);
+  assert.deepStrictEqual(W.mates(DATA, 'zz', 3), []);
+});
+
+test('club: 운동일·신청 수(같은 날 중복 빼고)·가장 붐빈 날(n 기준)·출석 상위', () => {
+  const c = W.club(DATA);
+  assert.strictEqual(c.runDays, 7);
+  assert.strictEqual(c.signups, 13, '3+3+2+2+2+1+0');
+  assert.deepStrictEqual(c.busiest, { d: '2026-01-05', t: '월요민턴', n: 5 });
+  assert.deepStrictEqual(c.top.slice(0, 2), [{ p: 'a', n: 6 }, { p: 'b', n: 4 }]);
+  assert.strictEqual(c.tours, 1); assert.strictEqual(c.medals, 2, '대회 입상 2개(1위·3위)');
+});
+
+test('mine: 행사 참가·대회 출전(파트너·성적)·뚱뚱배 순위·찬조·배지', () => {
+  const a = W.mine(DATA, 'a');
+  assert.deepStrictEqual(a.club.map(x => x.title), ['적마대제전']);
+  assert.deepStrictEqual(a.tours, [{ d: '2026-01-20', title: '용인시 협회장기', div: '혼복 30D', mates: ['b'], x: [], res: 1 }]);
+  assert.deepStrictEqual(a.cups, [{ d: '2026-01-25', title: '뚱뚱배', g: '랍스터', mates: ['d'], x: [], place: 2 }]);
+  assert.deepStrictEqual(a.medals, { 1: 1, 2: 1, 3: 0 }, '대회 1위 + 뚱뚱배 2위');
+  assert.strictEqual(a.treats.length, 1);
+  const b = W.mine(DATA, 'b');
+  assert.strictEqual(b.treats.length, 2);
+  assert.deepStrictEqual(b.medals, { 1: 2, 2: 0, 3: 1 });
+  const c = W.mine(DATA, 'c');
+  assert.deepStrictEqual(c.wins.map(x => x.title), ['적마대제전'], '행사 우승(win)');
+  assert.deepStrictEqual(c.badges.map(x => x.title), ['용인시 C조 승급']);
+  assert.deepStrictEqual(c.tours[0].x, ['외부'], '외부 파트너 이름');
+  assert.deepStrictEqual(c.cups[0].mates, ['e']);
+});
+
+test('mine: 뚱뚱배 참가 명단(p)만 있고 입상 팀에 없으면 순위 없이 한 줄', () => {
+  const D2 = { days: [], events: [{ d: '2026-06-12', kind: 'cup', title: '뚱뚱배', p: ['a', 'z'], teams: [{ g: '랍스터', p: ['a', 'b'], place: 1 }] }] };
+  assert.deepStrictEqual(W.mine(D2, 'z').cups, [{ d: '2026-06-12', title: '뚱뚱배', g: '', mates: [], x: [], place: null }]);
+  assert.strictEqual(W.mine(D2, 'a').cups.length, 1, '팀에 있으면 팀 줄 하나만');
+});
+test('treatRank: 찬조 횟수 순위(같은 횟수는 같은 순위)', () => {
+  assert.deepStrictEqual(W.treatRank(DATA), [{ p: 'b', n: 2, rank: 1 }, { p: 'a', n: 1, rank: 2 }, { p: 'c', n: 1, rank: 2 }]);
+});
+
+// 다승왕전(앱 기록) — logic.js standings와 같은 기준(공식 경기만, 공개 전 편성 제외)
+const STATE = {
+  settings: { countBy: 'registered', seasonStart: '2026-10-07', seasonEnd: '2026-10-21', groups: [{ id: 'A', name: '캐비어·랍스터', winners: 1 }] },
+  players: [{ id: 'a', name: '가가', group: 'A' }, { id: 'b', name: '나나', group: 'A' }, { id: 'c', name: '다다', group: 'A' }, { id: 'd', name: '라라', group: 'A' }, { id: 'e', name: '마마', group: 'A' }],
+  weeks: [
+    { date: '2026-10-07', matches: [
+      { id: 'm1', pool: 'A', a: ['a', 'b'], b: ['c', 'd'], win: 'a' },
+      { id: 'm2', pool: 'A', a: ['a', 'c'], b: ['b', 'e'], win: 'a' },
+      { id: 'm3', pool: 'A', a: ['b', 'd'], b: ['e', 'c'], win: 'b', off: ['b'] },
+    ] },
+    { date: '2026-10-14', matches: [
+      { id: 'm4', pool: 'A', a: ['a', 'd'], b: ['c', 'e'], win: 'b' },
+      { id: 'm5', pool: 'A', a: ['a', 'b'], b: ['c', 'd'], win: 'b' },
+    ] },
+    { date: '2026-10-21', published: false, matches: [{ id: 'm6', pool: 'A', a: ['a', 'b'], b: ['c', 'd'], win: null }] },
+  ],
+};
+test('dsw: 공식 승패·순위·제일 많이 이긴 파트너·제일 많이 만난 상대·최고의 주', () => {
+  const r = W.dsw(STATE, 'a');
+  assert.strictEqual(r.games, 4); assert.strictEqual(r.wins, 2); assert.strictEqual(r.losses, 2);
+  assert.strictEqual(r.rank, L.standings(STATE).A.filter(x => x.id === 'a')[0].rank);
+  assert.strictEqual(r.weeks, 2);
+  assert.deepStrictEqual(r.partner, { p: 'b', w: 1, g: 2 }, 'b와 2번 같은 편, 1번 이김 (c와도 1승 1경기 → 승 같으면 경기 많은 쪽)');
+  assert.deepStrictEqual(r.rival, { p: 'c', w: 1, l: 2, g: 3 }, 'c를 3번 상대(m1 승, m4·m5 패)');
+  assert.deepStrictEqual(r.bestWeek, { date: '2026-10-07', w: 2, l: 0 });
+  const e = W.dsw(STATE, 'e');
+  assert.strictEqual(e.games, 3, 'm2·m3·m4 (m3는 b만 기록 제외 → e는 공식)');
+  assert.strictEqual(W.dsw(STATE, 'zz').games, 0);
+});
+
+test('dswPreds: 돼블스플랜 적중·보너스는 logic.predictionRecord 그대로', () => {
+  const preds = [{ player_id: 'a', week_date: '2026-10-07', mode: 'safe', picks: [{ match: 'm1', side: 'a' }, { match: 'm2', side: 'a' }] }];
+  assert.deepStrictEqual(W.preds(STATE, preds, 'a'), L.predictionRecord(STATE, preds, 'a'));
+});
+
+test('cards: 기록 있는 카드만, 정해진 순서 (출석 → 메이트 → 다승왕전 → 뚱뚱배 → 대회 → 행사 → 찬조 → 클럽)', () => {
+  const ids = W.cards({ data: DATA, state: STATE, preds: [], pid: 'a' }).map(c => c.id);
+  assert.deepStrictEqual(ids, ['intro', 'attend', 'mates', 'dsw', 'cup', 'tour', 'club', 'treat', 'club-total', 'outro']);
+  const d = W.cards({ data: DATA, state: STATE, preds: [], pid: 'd' }).map(c => c.id);
+  assert.ok(d.indexOf('tour') < 0 && d.indexOf('treat') < 0, '기록 없는 카드는 빠짐');
+  const none = W.cards({ data: DATA, state: { settings: STATE.settings, players: STATE.players, weeks: [] }, preds: [], pid: 'zz' }).map(c => c.id);
+  assert.deepStrictEqual(none, ['intro', 'club-total', 'outro'], '기록이 하나도 없으면 클럽 카드만');
+});
+
+test('cards: 숫자는 계산 결과 그대로 (출석 카드 big = 일수, 다승왕 카드 = 승패)', () => {
+  const cs = W.cards({ data: DATA, state: STATE, preds: [], pid: 'a' });
+  const at = cs.filter(c => c.id === 'attend')[0], dw = cs.filter(c => c.id === 'dsw')[0];
+  assert.strictEqual(at.big, 6); assert.strictEqual(at.rank, 1);
+  assert.strictEqual(dw.w, 2); assert.strictEqual(dw.l, 2);
+});
+
+test('cards: 외부 대회 카드의 메달은 외부 대회만(뚱뚱배 순위는 빼고)', () => {
+  const t = W.cards({ data: DATA, state: STATE, preds: [], pid: 'a' }).filter(c => c.id === 'tour')[0];
+  assert.deepStrictEqual(t.medals, { 1: 1, 2: 0, 3: 0 });
+});
+test('cards: 12/18 뚱뚱배(앱 대회 결과)를 주면 뚱뚱배 카드에 같이', () => {
+  const cup = { title: '아듀 뚱뚱배', d: '2026-12-18', g: '랍스터', place: 1, w: 7, l: 1, of: 5, mates: ['b'] };
+  const cs = W.cards({ data: DATA, state: STATE, preds: [], pid: 'a', appCup: cup });
+  const c = cs.filter(x => x.id === 'cup')[0];
+  assert.strictEqual(c.list.length, 2); assert.strictEqual(c.list[1].title, '아듀 뚱뚱배');
+  assert.strictEqual(c.list[1].place, 1);
+});
+
+test('appCup: 앱 대회(12/18)에서 내 팀 순위·전적·파트너(회원 pid, 게스트는 이름)', () => {
+  const t = { id: 't1', name: '아듀 뚱뚱배', date: '2026-12-18', setup: {
+    groups: [{ id: 'g1', name: '1시드 캐비어·랍스터' }],
+    entrants: [{ id: 'e1', player_id: 'a' }, { id: 'e2', player_id: 'b' }, { id: 'e3', name: '손님' }, { id: 'e4', player_id: 'c' }],
+    teams: [{ id: 't1a', group: 'g1', e: ['e1', 'e2'] }, { id: 't1b', group: 'g1', e: ['e3', 'e4'] }] } };
+  const deps = { myReview: (s, live, tid) => ({ w: 3, l: 1, of: 5, group: 'g1' }), place: (s, live, tid) => (tid === 't1a' ? 2 : 4), groupName: g => '캐비어·랍스터' };
+  assert.deepStrictEqual(W.appCup(t, {}, 'a', deps), { d: '2026-12-18', title: '아듀 뚱뚱배', g: '캐비어·랍스터', place: 2, w: 3, l: 1, of: 5, mates: ['b'], x: [] });
+  assert.deepStrictEqual(W.appCup(t, {}, 'c', deps).x, ['손님']);
+  assert.strictEqual(W.appCup(t, {}, 'zz', deps), null);
+  assert.strictEqual(W.appCup(null, {}, 'a', deps), null);
+});
+
+// ---- 화면 (wrap_view.js): 문자열만 확인 ----
+let V = {};
+try { V = require('./wrap_view.js'); } catch (e) { }
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const PM = { a: { id: 'a', name: '가가', group: 'A', grade: '랍스터' }, b: { id: 'b', name: '나나', group: 'A', grade: '소갈비' }, c: { id: 'c', name: '다<다', group: 'A' }, d: { id: 'd', name: '라라', group: 'A' }, e: { id: 'e', name: '마마', group: 'A' } };
+const VCTX = { esc, md: d => (+d.slice(5, 7)) + '/' + (+d.slice(8)), pm: () => PM, gradeCh: { '랍스터': 'lb', '소갈비': 'bf' }, groups: STATE.settings.groups };
+test('view.overlay: 위 진행 막대 = 카드 수, 지금 카드만 보임, 이전·다음·닫기 버튼, 가운데 대화상자', () => {
+  const cs = W.cards({ data: DATA, state: STATE, preds: [], pid: 'a' });
+  const h = V.overlay(VCTX, { pid: 'a', i: 1, cards: cs });
+  assert.strictEqual((h.match(/class="wr-seg[ "]/g) || []).length, cs.length);
+  assert.ok(/role="dialog" aria-modal="true"/.test(h));
+  assert.ok(/data-act="wr-prev"/.test(h) && /data-act="wr-next"/.test(h) && /data-act="wr-close"/.test(h));
+  assert.ok(/wr-c-attend/.test(h) && !/wr-c-mates/.test(h), '지금(1번) 카드만');
+  assert.ok(/<b class="wr-big num">6<\/b>/.test(h), '출석 6일');
+});
+test('view: 이름은 이스케이프, 외부 파트너 이름도', () => {
+  const cs = W.cards({ data: DATA, state: STATE, preds: [], pid: 'c' });
+  const all = cs.map((c, i) => V.overlay(VCTX, { pid: 'c', i, cards: cs })).join('');
+  assert.ok(all.indexOf('다<다') < 0 && all.indexOf('다&lt;다') >= 0);
+  assert.ok(all.indexOf('외부') >= 0);
+});
+test('view.picker: 다른 회원 고르기 — 조마다 이름 버튼(wr-who), 가운데 창', () => {
+  const h = V.picker(VCTX, { pid: 'a' }, Object.values(PM));
+  assert.ok(/role="dialog"/.test(h));
+  assert.strictEqual((h.match(/data-act="wr-who"/g) || []).length, 5);
+  assert.ok(/data-v="b"/.test(h));
+});
+test('view.homeCard: 결산 데이터가 있을 때만', () => {
+  assert.strictEqual(V.homeCard(VCTX, null), '');
+  assert.ok(/data-act="wr-open"/.test(V.homeCard(VCTX, DATA)));
+  assert.ok(/2026/.test(V.homeCard(VCTX, DATA)));
+});
+
+// ---- 결산 데이터 만들기 (tools/wrap_build.js): 밴드에서 모은 파일 → DB에 넣을 JSON. 이름은 가짜 ----
+let B = {};
+try { B = require('./tools/wrap_build.js'); } catch (e) { }
+const PL = [{ id: 'q1', name: '가나' }, { id: 'q2', name: '다라' }, { id: 'q3', name: '마바' }];
+test('build.parseDays: "월-일|제목|인원|정원|밖|번호.번호;" → 날짜·운동일 여부·pid (번호 = players 순서, 같은 날 중복 제거)', () => {
+  const days = B.parseDays('01-05|월요민턴|5|24|1|0.2;01-07|적마대제전 1부|3|20|0|1;\n01-08|화요민텈|0|20|0|;02-02|마루운동|2|16|0|2.2', PL, 2026);
+  assert.deepStrictEqual(days, [
+    { d: '2026-01-05', t: '월요민턴', run: 1, n: 5, p: ['q1', 'q3'] },
+    { d: '2026-01-07', t: '적마대제전 1부', run: 0, n: 3, p: ['q2'] },
+    { d: '2026-01-08', t: '화요민텈', run: 1, n: 0, p: [] },
+    { d: '2026-02-02', t: '마루운동', run: 1, n: 2, p: ['q3'] },
+  ]);
+});
+test('build.applyFull: 20명에서 잘린 명단은 전체 명단(참가자 창)으로 바꿈, 모르는 이름은 버리고 셈', () => {
+  const days = [{ d: '2026-01-05', t: '월요민턴', run: 1, n: 5, p: ['q1'] }];
+  const r = B.applyFull(days, [{ d: '2026-01-05', t: '월요민턴', names: ['가나(랍스터)', '다라 (소갈비)', '외부(닭갈비)'] }], PL);
+  assert.deepStrictEqual(r.days[0].p, ['q1', 'q2']);
+  assert.strictEqual(r.unknown, 1);
+  assert.throws(() => B.applyFull(days, [{ d: '2026-01-06', t: '월요민턴', names: [] }], PL), /없는 신청서/);
+});
+test('build.events: 이름 → pid, fromDay는 그날 신청 명단, 모르는 이름은 오류(x = 외부 이름은 그대로)', () => {
+  const days = [{ d: '2026-01-07', t: '적마대제전 1부', run: 0, n: 3, p: ['q2', 'q3'] }];
+  const ev = B.buildEvents([
+    { d: '2026-01-07', kind: 'club', title: '적마', fromDay: '01-07|적마대제전 1부', win: ['다라'] },
+    { d: '2026-06-12', kind: 'cup', title: '뚱뚱배', teams: [{ g: '랍', p: ['가나'], x: ['외부'], place: 1 }] },
+    { d: '2026-06-21', kind: 'tour', title: '대회', entries: [{ div: '혼복', p: ['가나', '마바'], res: 1 }] },
+    { d: '2026-06-22', kind: 'treat', p: ['마바'], what: '포카리', post: 1 },
+  ], days, PL);
+  assert.deepStrictEqual(ev[0], { d: '2026-01-07', kind: 'club', title: '적마', p: ['q2', 'q3'], win: ['q2'] });
+  assert.deepStrictEqual(ev[1].teams[0], { g: '랍', p: ['q1'], x: ['외부'], place: 1 });
+  assert.deepStrictEqual(ev[2].entries[0], { div: '혼복', p: ['q1', 'q3'], res: 1 });
+  assert.deepStrictEqual(ev[3], { d: '2026-06-22', kind: 'treat', p: ['q3'], what: '포카리', post: 1 });
+  assert.throws(() => B.buildEvents([{ d: '2026-01-01', kind: 'treat', p: ['없는사람'] }], days, PL), /없는사람/);
+  assert.deepStrictEqual(B.buildEvents([{ d: '2026-06-12', kind: 'cup', title: 'x', p: ['가나', '외부(닭갈비)'], teams: [] }], days, PL, { loose: true })[0].p, ['q1'], 'cup 참가 명단: 앱 회원만(loose)');
+});
+test('build.sql: year_wrap upsert 한 줄, 작은따옴표는 두 번', () => {
+  const sql = B.toSql({ year: 2026, asOf: '2026-12-23', days: [], events: [{ d: '2026-01-01', kind: 'treat', p: [], what: "it's" }] });
+  assert.ok(/^insert into public\.year_wrap \(year, data\) values \(2026, '/.test(sql));
+  assert.ok(sql.indexOf("it''s") > 0);
+  assert.ok(/on conflict \(year\) do update set data = excluded\.data, updated_at = now\(\);\s*$/.test(sql));
+});
+
+console.log(`\n${passed} passed`);

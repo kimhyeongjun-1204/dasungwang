@@ -756,6 +756,28 @@ test('12/18 도우미 플레이오프 붙이기: schema.sql에 t_staff_po(운영
   assert.ok(/grant execute on function public\.t_staff_po\(uuid, text, jsonb, int\) to anon, authenticated/.test(sql));
   assert.ok(/tStaffPo: function \(token, tid, matches, rev\) \{ return rpc\('t_staff_po'/.test(fs.readFileSync(path.join(__dirname, 'remote.js'), 'utf8')));
 });
+// 12/22 15:43 김형준 "연말정산 느낌으로 각 회원 2026년을 돌아보는 기록 — 밴드 기록 이용"
+test('12/22 연말 결산: year_wrap(읽기만) · remote.yearWrap · 빌드 · 홈 카드/내 정보/가운데 창 · 다른 회원 · 이미지 저장 · 폰 뒤로 가기', () => {
+  const sql = fs.readFileSync(path.join(__dirname, 'supabase', 'schema.sql'), 'utf8'), mig = fs.readFileSync(path.join(__dirname, 'supabase', 'migrations_2026-12-22_year_wrap.sql'), 'utf8');
+  assert.ok(sql.indexOf(mig.trim()) >= 0, '마이그레이션 = schema.sql 그대로');
+  assert.ok(/create table if not exists public\.year_wrap/.test(mig) && /grant select on public\.year_wrap to anon, authenticated/.test(mig) && /for select to anon, authenticated using \(true\)/.test(mig), '읽기만 공개');
+  assert.ok(!/grant (insert|update|delete)[^;]*year_wrap/.test(mig), '쓰기 권한 없음');
+  const rem = fs.readFileSync(path.join(__dirname, 'remote.js'), 'utf8'), bld = fs.readFileSync(path.join(__dirname, 'build.js'), 'utf8');
+  assert.ok(/yearWrap: function \(year\) \{ return call\(client\.from\('year_wrap'\)\.select\('data'\)\.eq\('year', year\)\)/.test(rem));
+  assert.ok(/read\('wrap\.js'\)/.test(bld) && /read\('wrap_view\.js'\)/.test(bld) && /read\('wrap\.css'\)/.test(bld) && /id="app-wrap"/.test(bld));
+  const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  assert.ok(/remote\.yearWrap\(WRAP_YEAR\)/.test(app), '앱 시작 때 결산 데이터 읽기');
+  assert.ok(/WrapView\.homeCard\(wrapCtx\(\), wr\.data\)/.test(app) && /WrapView\.myRow\(wrapCtx\(\), wr\.data\)/.test(app), '홈 카드·내 정보 줄');
+  assert.ok(/if \(wr\.open\) html \+= WrapView\.overlay\(wrapCtx\(\), wr\)/.test(app), '열면 가운데 창');
+  ['wr-open', 'wr-next', 'wr-prev', 'wr-close', 'wr-pick', 'wr-pick-close', 'wr-who', 'wr-save'].forEach(a => assert.ok(app.indexOf("case '" + a + "'") >= 0, a));
+  assert.ok(/Wrap\.cards\(\{ data: wr\.data, state: work, preds: pred\.all, pid: wr\.pid, appCup: wrapCup\(wr\.pid\) \}\)/.test(app), '카드 = wrap.js cards');
+  assert.ok(/if \(wr\.open\) \{ wr\.open = false; wr\.pick = false; render\(\); return; \}/.test(app), '폰 뒤로 가기 = 결산 닫기');
+  assert.ok(/WrapView\.drawSummary\(/.test(app) && /toBlob/.test(app), '이미지 저장 = canvas');
+  const tv = fs.readFileSync(path.join(__dirname, 'tourney_view.js'), 'utf8');
+  assert.ok(/placeOf: placeOf/.test(tv) && /groupLabel: function/.test(tv), 'TView가 순위·조 이름을 내줌');
+  const mock = fs.readFileSync(path.join(__dirname, 'tools', 'mock_supabase.js'), 'utf8');
+  assert.ok(/MOCK_WRAP/.test(mock) && /year_wrap/.test(mock), '가짜 서버에 결산 데이터');
+});
 test('12/18 수기 결과 넣기: schema.sql에 t_staff_result(운영자·돼장, 잠금, 점수 규칙, 끝난 경기는 막음, 기록), 앱 remote.tStaffResult', () => {
   const sql = fs.readFileSync(path.join(__dirname, 'supabase', 'schema.sql'), 'utf8');
   const f = (sql.match(/create or replace function public\.t_staff_result\([\s\S]*?\nend \$\$;/) || [''])[0];

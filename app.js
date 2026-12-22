@@ -229,6 +229,7 @@
     var hero = Club.heroEvent(t), dswOff = Club.dswPaused(t);   // 12/17 김형준: 토요일(12/19)까지 다승왕 상자 내림, 뚱뚱배 상자가 메인
     // 12/18 외부 검토 "당일엔 뚱뚱배가 4번 나옴": 대회 상자가 뜨는 대회 날엔 행사 카드·다가오는 일정에서 그날을 뺌(상자가 입구)
     var hc = TApp.homeCard(), tday = hc && TApp.cur() && TApp.cur().date === t ? t : null;
+    out += WrapView.homeCard(wrapCtx(), wr.data);   // 12/22 연말 결산 카드 (데이터가 있을 때만)
     out += hc;   // 뚱뚱배 대회 카드 (대회 기간에만, tourney_view.js)
     if (hero || !dswOff) out += '<h2 class="home-h">진행 중</h2>';
     if (hero) out += '<a class="ev-card cb" href="' + esc(hero.live) + '" target="_blank" rel="noopener"><span class="cb-tags"><span class="ev-tag">D-DAY · 오늘</span><span class="cb-vs"><i class="cb-blue">청팀</i><b>VS</b><i class="cb-white">백팀</i></span></span>' +
@@ -1375,6 +1376,40 @@
   }
   // ---------- 내 정보 (2026-11-27 김형준): 달력(운동함·신청·대기) · 다가오는 신청 · 다승왕전 기록 ----------
   var my = { ym: null, rows: {}, busy: {} };
+  // ---- 라뚱 연말 결산 (2026-12-22 김형준 "연말정산 느낌으로 각 회원 2026년 돌아보기 — 밴드 기록 이용", 다른 회원 것도 보기) ----
+  // 데이터: DB year_wrap(밴드 참가신청서·행사·대회·찬조). 계산 wrap.js, 화면 wrap_view.js
+  var WRAP_YEAR = 2026;
+  var wr = { data: null, open: false, pid: null, i: 0, pick: false, cards: [], people: [], tour: null, tlive: null, tourAsked: false };
+  function wrapCtx() { return { esc: esc, md: md, pm: pm, gradeCh: GRADE_CH, groups: work.settings.groups, year: wr.data ? wr.data.year : WRAP_YEAR }; }
+  function wrapCup(pid) {   // 12/18 아듀 뚱뚱배(앱 대회) 내 팀 결과
+    if (!wr.tour) return null;
+    try {
+      return Wrap.appCup(wr.tour, wr.tlive || {}, pid, { myReview: Tourney.myReview, place: TView.placeOf,
+        groupName: function (gid) { return TView.groupLabel(wr.tour.setup, gid); } });
+    } catch (e) { return null; }
+  }
+  function wrapBuild() { wr.cards = Wrap.cards({ data: wr.data, state: work, preds: pred.all, pid: wr.pid, appCup: wrapCup(wr.pid) }); if (wr.i >= wr.cards.length) wr.i = wr.cards.length - 1; }
+  function wrapTour() {   // 결산을 처음 열 때 그해 앱 대회(공개된 것) 한 번 읽기
+    if (wr.tourAsked) return; wr.tourAsked = true;
+    remote.tournaments().then(function (list) {
+      var t = (list || []).filter(function (x) { return String(x.date).slice(0, 4) === String(WRAP_YEAR) && x.setup; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0];
+      if (!t) return;
+      return remote.tLive(t.id).then(function (rows) { wr.tour = t; wr.tlive = TApp.liveMap(rows); if (wr.open) { wrapBuild(); render(); } });
+    }).catch(function () { });
+  }
+  function wrapSave() {
+    var c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+    var go = function () {
+      WrapView.drawSummary(c.getContext('2d'), wrapCtx(), wr);
+      c.toBlob(function (b) {
+        if (!b) { toast('이미지를 만들지 못했어요.'); return; }
+        var a = document.createElement('a'), p = pm()[wr.pid];
+        a.href = URL.createObjectURL(b); a.download = 'ratung' + WRAP_YEAR + '_' + (p ? p.name : 'wrap') + '.png';
+        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      }, 'image/png');
+    };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); else go();
+  }
   function loadMyMonth(ym) {
     if (my.busy[ym]) return; my.busy[ym] = true;
     var g = L.monthGrid(ym), last = g[g.length - 1].filter(Boolean).pop();
@@ -1431,6 +1466,7 @@
       '<p class="small muted">뚱뚱배는 앱에서 열리면 여기에 기록이 모여요.</p></section>';
     // 비밀번호 바꾸기·로그아웃 (2026-11-27 김형준 "내정보에서 로그아웃")
     if (TApp.navOn(t)) out += '<button class="card my-rec" data-act="tab" data-v="records">🏆 기록 보관소 <span class="muted">›</span></button>';
+    out += WrapView.myRow(wrapCtx(), wr.data);   // 12/22 연말 결산
     out += mePinCard() + myOutCard();
     return out;
   }
@@ -2004,6 +2040,7 @@
         (ui.busy ? '' : '<span class="row"><button class="btn sm" data-act="revert">되돌리기</button><button class="btn sm primary" data-act="save">저장</button></span>') + '</div></div>';
     }
     html += reportOverlay();
+    if (wr.open) html += WrapView.overlay(wrapCtx(), wr);   // 12/22 연말 결산(가운데 창)
     if (ui.toast) html += '<div class="toast" role="status">' + esc(ui.toast) + '</div>';
     app.innerHTML = html;
     if (focusId) { var f = document.getElementById(focusId); if (f && f.focus) try { f.focus({ preventScroll: true }); } catch (e) { } }
@@ -2166,6 +2203,14 @@
       case 'push-done': push.help = false; render(); break;
       case 'push-test': pushTest().then(function (ok) { toast(ok ? '시험 알림을 보냈어요. 화면 위에 떴는지 확인해 보세요.' : '시험 알림을 못 보냈어요. 알림 허용을 확인해 주세요.'); }); break;
       case 'wview': ui.wview = v === 'all' ? 'all' : 'mine'; LS.set(KEY.wview, ui.wview); render(); break;
+      case 'wr-open': wr.open = true; wr.pid = ui.me; wr.i = 0; wr.pick = false; wrapBuild(); wrapTour(); navPush('wr'); render(); break;
+      case 'wr-close': wr.open = false; wr.pick = false; navBack('wr'); render(); break;
+      case 'wr-next': if (wr.i < wr.cards.length - 1) { wr.i++; render(); } break;
+      case 'wr-prev': if (wr.i > 0) { wr.i--; render(); } break;
+      case 'wr-pick': wr.people = work.players.filter(function (p) { return p.active !== false; }); wr.pick = true; render(); break;
+      case 'wr-pick-close': wr.pick = false; render(); break;
+      case 'wr-who': wr.pid = v; wr.i = 0; wr.pick = false; wrapBuild(); render(); break;
+      case 'wr-save': wrapSave(); break;
       case 'tab': if (v === 'my' || v === 'records') { my.rows = {}; my.ym = null; rec.ym = null; }   // 내 정보는 들어올 때마다 새로
         if (v === 'home' && ui.tab !== 'home') navBack(); else if (v !== 'home' && ui.tab === 'home') navPush('tab'); ui.tab = v; LS.set(KEY.tab, v); ui.notice = null; ui.pred.edit = false; ui.pred.full = false; ui.pred.confirm = false; render(); window.scrollTo(0, 0); break;
       case 'week': ui.week = v; SS.set(SKEY.week, v); ui.confirm = null; ui.notice = null; ui.ai.res = null; ui.ai.err = ''; ui.shiftSel = { p: '', dir: 'up' }; ui.pred.edit = false; ui.pred.more = false; ui.pred.adm = null; ui.pred.admDel = ''; render(); break;
@@ -2428,6 +2473,7 @@
     if (ui.tab !== 'home' && navTop() === 'base') navPush('tab');
     window.addEventListener('popstate', function () {
       if (navSkip) { navSkip--; return; }
+      if (wr.open) { wr.open = false; wr.pick = false; render(); return; }   // 12/22 폰 뒤로 가기 = 결산 닫기
       var st = L.backStep(ui);
       if (st === 'modal') { ui.sgList = null; ui.sgGuest = null; }
       else if (st === 'home') { ui.tab = 'home'; LS.set(KEY.tab, 'home'); ui.sgList = null; ui.sgGuest = null; window.scrollTo(0, 0); }
@@ -2465,6 +2511,18 @@
     }, function () { });
     // 돼블스플랜: 마감된 주의 예측(보너스 계산용), 카운트다운·다시 읽기 타이머
     loadAllPreds().then(render);
+    remote.yearWrap(WRAP_YEAR).then(function (d) { wr.data = d && d.days ? d : null; if (wr.data) render(); }, function () { });   // 12/22 연말 결산
+    // 결산 창: 좌우로 밀기·화살표 키로 넘기기
+    var wrX = null;
+    document.addEventListener('touchstart', function (e) { wrX = wr.open && e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+    document.addEventListener('touchend', function (e) {
+      if (!wr.open || wr.pick || wrX === null) return; var dx = e.changedTouches[0].clientX - wrX; wrX = null;
+      if (Math.abs(dx) > 50) { if (dx < 0 && wr.i < wr.cards.length - 1) wr.i++; else if (dx > 0 && wr.i > 0) wr.i--; else return; render(); }
+    }, { passive: true });
+    document.addEventListener('keydown', function (e) {
+      if (!wr.open || wr.pick) return;
+      if (e.key === 'ArrowRight' && wr.i < wr.cards.length - 1) { wr.i++; render(); } else if (e.key === 'ArrowLeft' && wr.i > 0) { wr.i--; render(); } else if (e.key === 'Escape') { wr.open = false; navBack('wr'); render(); }
+    });
     setInterval(predTick, 1000);
     // 참가 탭·홈을 보고 있으면 30초마다 명단 새로 (다른 사람 신청·취소 반영)
     setInterval(function () { if (member.ok && ui.tab === 'signup' && document.visibilityState === 'visible' && !sg.busy) loadSignups(); }, 30000);

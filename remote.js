@@ -129,6 +129,8 @@ var Remote = (function () {
       adminDeletePrediction: function (token, d, pid) { return rpc('admin_delete_prediction', { token: token, week_date: d, player_id: pid }); },
       // ---- 뚱뚱배 대회 (schema.sql tournaments / t_live / admin_tournament_save / admin_tournament_status / t_action) ----
       // 초안은 DB가 숨김. 진행 상태(t_live)는 공개된 대회만
+      // 12/22 라뚱 연말 결산 (schema.sql year_wrap, 읽기만). 없으면 null
+      yearWrap: function (year) { return call(client.from('year_wrap').select('data').eq('year', year)).then(function (rows) { return rows && rows[0] ? rows[0].data : null; }); },
       tournaments: function () { return call(client.from('tournaments').select('id,name,date,venue,courts,status,setup,rev,updated_at').order('date', { ascending: false })); },
       tLive: function (tid) { return call(client.from('t_live').select('match_id,status,court,played_court,score_a,score_b,referee,version,started_at,finished_at,updated_at').eq('tournament_id', tid)); },
       // 돼장만. 새 대회는 expectedRev 0 → 1, 그다음부터 rev+1 (옛 rev면 conflict, 진행 중·끝난 경기를 빼거나 팀을 바꾸면 match_in_play)

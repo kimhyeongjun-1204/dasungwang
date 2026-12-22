@@ -4,10 +4,10 @@ const fs = require('fs');
 const path = require('path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 // 뚱뚱배(2026-12-01): 화면 틀(tourney_app.js) + 화면 파일 3개(관리·회원 보기·경기 진행), css도 파일마다
-const css = read('images.css') + read('app.css') + read('tourney.css') + read('tourney_admin.css') + read('tourney_view.css') + read('tourney_live.css');
+const css = read('images.css') + read('app.css') + read('tourney.css') + read('tourney_admin.css') + read('tourney_view.css') + read('tourney_live.css') + read('wrap.css');
 const logic = read('logic.js'), remote = read('remote.js'), club = read('club.js'), app = read('app.js');
-const tourney = read('tourney.js'), tapp = read('tourney_app.js'), tadmin = read('tourney_admin.js'), tview = read('tourney_view.js'), tlive = read('tourney_live.js');
-for (const [n, s] of [['css', css], ['logic', logic], ['remote', remote], ['club', club], ['app', app], ['tourney', tourney], ['tapp', tapp], ['tadmin', tadmin], ['tview', tview], ['tlive', tlive]]) if (/<\/script|<\/style/i.test(s)) throw new Error(n + '에 닫는 태그 문자열이 있음');
+const tourney = read('tourney.js'), tapp = read('tourney_app.js'), tadmin = read('tourney_admin.js'), tview = read('tourney_view.js'), tlive = read('tourney_live.js'), wrap = read('wrap.js'), wrapv = read('wrap_view.js');
+for (const [n, s] of [['css', css], ['logic', logic], ['remote', remote], ['club', club], ['app', app], ['tourney', tourney], ['tapp', tapp], ['tadmin', tadmin], ['tview', tview], ['tlive', tlive], ['wrap', wrap], ['wrapv', wrapv]]) if (/<\/script|<\/style/i.test(s)) throw new Error(n + '에 닫는 태그 문자열이 있음');
 
 const TITLE = '라켓뚱보단';
 const THEME = '#20264F';
@@ -43,6 +43,8 @@ const html = '<!doctype html>\n<html lang="ko"><head>' +
   '<script id="app-tadmin">' + tadmin + '</script>' +
   '<script id="app-tview">' + tview + '</script>' +
   '<script id="app-tlive">' + tlive + '</script>' +
+  '<script id="app-wrap">' + wrap + '</script>' +
+  '<script id="app-wrapv">' + wrapv + '</script>' +
   '<script id="app-js">' + app + '</script>' +
   "<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });</script>" +
   '</body></html>\n';

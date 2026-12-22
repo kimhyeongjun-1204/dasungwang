@@ -64,6 +64,10 @@ const memberOf = t => { const pid = members.sessions.get(t); return pid && activ
 
 // ---- 돼블스플랜: schema.sql의 테이블·함수를 메모리에서 흉내 ----
 const P = { predictions: [], prediction_counts: [], prediction_events: [], prediction_close: [], availability: [], eventId: 0 };
+// 12/22 연말 결산: MOCK_WRAP=1 이면 가짜 결산 데이터(tools/mock_wrap.js, 이름은 가짜 명단) · year_wrap 읽기만
+// MOCK_WRAP_FILE=경로: 저장소 밖에 둔 결산 JSON(tools/wrap_build.js --json)으로 화면 확인
+P.year_wrap = process.env.MOCK_WRAP_FILE ? [{ year: 2026, data: JSON.parse(fs.readFileSync(process.env.MOCK_WRAP_FILE, 'utf8')) }]
+  : process.env.MOCK_WRAP ? [{ year: 2026, data: require('./mock_wrap.js').fakeWrap(state, 2026, process.env.MOCK_WRAP_ASOF || '2026-12-23') }] : [];
 const deadline = d => Date.parse(d + 'T17:30:00+09:00');
 const testWeeks = {}; // prediction_test_weeks (verify_db.js 전용, 2000·2099년만)
 const isTestDate = d => /^(2000|2099)-/.test(String(d));
