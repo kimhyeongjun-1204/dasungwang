@@ -1,7 +1,8 @@
 (function () {
   'use strict';
   var L = window.Logic, R = window.Remote;
-  var KEY = { me: 'ddw-me', draft: 'ddw-draft', tab: 'ddw-tab', wview: 'ddw-wview', pushFor: 'ddw-push-for' };
+  var KEY = { me: 'ddw-me', draft: 'ddw-draft', tab: 'ddw-tab', tabS: 'ddw-tab-s', wview: 'ddw-wview', pushFor: 'ddw-push-for' };
+  function saveTab(v) { LS.set(KEY.tab, v); SS.set(KEY.tabS, v); }   // 12/22 세션에도: 새로고침이면 그 탭으로
   var SKEY = { week: 'ddw-week', sec: 'ddw-sec' };
   // 회원 로그인 (2026-11-26): 조 → 이름 → 비밀번호 4자리. 서버가 준 회원 토큰을 이 기기에 기억(1년), 이름 바꾸기는 없음
   var MKEY = 'ddw-mtok';
@@ -1380,7 +1381,7 @@
   // 데이터: DB year_wrap(밴드 참가신청서·행사·대회·찬조). 계산 wrap.js, 화면 wrap_view.js
   var WRAP_YEAR = 2026;
   var wr = { data: null, open: false, pid: null, i: 0, pick: false, cards: [], people: [], tour: null, tlive: null, tourAsked: false };
-  function wrapCtx() { return { esc: esc, md: md, pm: pm, gradeCh: GRADE_CH, groups: work.settings.groups, year: wr.data ? wr.data.year : WRAP_YEAR }; }
+  function wrapCtx() { return { esc: esc, md: md, pm: pm, gradeCh: GRADE_CH, groupCh: GROUP_FACE, groups: work.settings.groups, year: wr.data ? wr.data.year : WRAP_YEAR }; }
   function wrapCup(pid) {   // 12/18 아듀 뚱뚱배(앱 대회) 내 팀 결과
     if (!wr.tour) return null;
     try {
@@ -1397,18 +1398,26 @@
       return remote.tLive(t.id).then(function (rows) { wr.tour = t; wr.tlive = TApp.liveMap(rows); if (wr.open) { wrapBuild(); render(); } });
     }).catch(function () { });
   }
+  // 주문서 그림: 마지막 장 canvas와 저장 이미지가 같은 함수. 얼굴 그림·글꼴을 기다렸다 그림(못 불러와도 그림은 나옴)
+  function wrapDraw(c) {
+    var src = WrapView.bigSrc(WrapView.chOf(wrapCtx(), wr.pid)), name = (pm()[wr.pid] || {}).name || '';
+    var pic = new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = src; });
+    var fonts = document.fonts && document.fonts.load ? Promise.all(["84px 'Black Han Sans'", "46px 'Jua'", "500 30px 'Noto Sans KR'", "700 30px 'Noto Sans KR'", "900 30px 'Noto Sans KR'"].map(function (f) {
+      return document.fonts.load(f, '주문서 0123456789 요일민턴합계 ' + name).catch(function () { }); })) : Promise.resolve();
+    var slow = new Promise(function (ok) { setTimeout(ok, 4000); });
+    return Promise.all([pic, Promise.race([fonts, slow])]).then(function (r) { WrapView.drawSummary(c.getContext('2d'), wrapCtx(), wr, Wrap.sheet(wr.cards), r[0]); });
+  }
+  function wrapPaint() { var c = wr.open && document.querySelector('.wr-cv'); if (c) wrapDraw(c); }
   function wrapSave() {
     var c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
-    var go = function () {
-      WrapView.drawSummary(c.getContext('2d'), wrapCtx(), wr);
+    wrapDraw(c).then(function () {
       c.toBlob(function (b) {
         if (!b) { toast('이미지를 만들지 못했어요.'); return; }
         var a = document.createElement('a'), p = pm()[wr.pid];
-        a.href = URL.createObjectURL(b); a.download = 'ratung' + WRAP_YEAR + '_' + (p ? p.name : 'wrap') + '.png';
+        a.href = URL.createObjectURL(b); a.download = '라뚱' + WRAP_YEAR + '_' + (p ? p.name : '결산') + '.png';
         document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
       }, 'image/png');
-    };
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); else go();
+    }, function () { toast('이미지를 만들지 못했어요.'); });
   }
   function loadMyMonth(ym) {
     if (my.busy[ym]) return; my.busy[ym] = true;
@@ -2025,6 +2034,19 @@
   function mainView() {
     return ui.tab === 'ddb' ? TApp.page() : ui.tab === 'home' ? viewHome() : ui.tab === 'signup' ? viewSignup() : ui.tab === 'records' ? viewRecords() : ui.tab === 'my' ? viewMy() : ui.tab === 'rank' ? viewRank() : ui.tab === 'plan' ? viewPredict() : ui.tab === 'me' ? viewMe() : ui.tab === 'admin' ? viewAdmin() : viewWeek();
   }
+  // 12/22 새 버전 알림: 빌드할 때 넣은 DDW_BUILD와 서버의 version.json이 다르면
+  function checkVersion() {
+    if (!window.DDW_BUILD || ui.newVer || !window.fetch) return;
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (j && j.v && j.v !== window.DDW_BUILD) { ui.newVer = true; render(); }
+    }, function () { });
+  }
+  function verDialog() {
+    if (!ui.newVer || ui.newVerLater) return '';
+    return '<div class="pc-back" aria-hidden="true"></div><section class="pc-sheet ver-sheet" role="dialog" aria-modal="true" aria-labelledby="ver-h"><h3 id="ver-h">새 버전이 나왔어요</h3>' +
+      '<p class="small muted">새로고침하면 바로 바뀌어요. 보던 화면은 그대로예요.</p>' +
+      '<div class="pc-btns"><button class="btn primary" data-act="ver-reload">새로고침</button><button class="btn" data-act="ver-later">나중에</button></div></section>';
+  }
   function render() {
     if (!work) return; // 데이터 받기 전(알림 초기화 등)에는 그리지 않음
     var app = document.getElementById('app');
@@ -2039,10 +2061,11 @@
       html += '<div class="savebar" role="region" aria-label="저장"><div class="in"><span>' + esc(ui.busy || '저장 안 된 변경이 있어요') + '</span>' +
         (ui.busy ? '' : '<span class="row"><button class="btn sm" data-act="revert">되돌리기</button><button class="btn sm primary" data-act="save">저장</button></span>') + '</div></div>';
     }
-    html += reportOverlay();
+    html += reportOverlay() + (dirty() ? '' : verDialog());   // 저장 안 한 변경이 있으면 새 버전 알림은 뒤로
     if (wr.open) html += WrapView.overlay(wrapCtx(), wr);   // 12/22 연말 결산(가운데 창)
     if (ui.toast) html += '<div class="toast" role="status">' + esc(ui.toast) + '</div>';
     app.innerHTML = html;
+    wrapPaint();   // 결산 마지막 장 주문서
     if (focusId) { var f = document.getElementById(focusId); if (f && f.focus) try { f.focus({ preventScroll: true }); } catch (e) { } }
   }
 
@@ -2211,8 +2234,10 @@
       case 'wr-pick-close': wr.pick = false; render(); break;
       case 'wr-who': wr.pid = v; wr.i = 0; wr.pick = false; wrapBuild(); render(); break;
       case 'wr-save': wrapSave(); break;
+      case 'ver-reload': location.reload(); break;
+      case 'ver-later': ui.newVerLater = true; render(); break;
       case 'tab': if (v === 'my' || v === 'records') { my.rows = {}; my.ym = null; rec.ym = null; }   // 내 정보는 들어올 때마다 새로
-        if (v === 'home' && ui.tab !== 'home') navBack(); else if (v !== 'home' && ui.tab === 'home') navPush('tab'); ui.tab = v; LS.set(KEY.tab, v); ui.notice = null; ui.pred.edit = false; ui.pred.full = false; ui.pred.confirm = false; render(); window.scrollTo(0, 0); break;
+        if (v === 'home' && ui.tab !== 'home') navBack(); else if (v !== 'home' && ui.tab === 'home') navPush('tab'); ui.tab = v; saveTab(v); ui.notice = null; ui.pred.edit = false; ui.pred.full = false; ui.pred.confirm = false; render(); window.scrollTo(0, 0); break;
       case 'week': ui.week = v; SS.set(SKEY.week, v); ui.confirm = null; ui.notice = null; ui.ai.res = null; ui.ai.err = ''; ui.shiftSel = { p: '', dir: 'up' }; ui.pred.edit = false; ui.pred.more = false; ui.pred.adm = null; ui.pred.admDel = ''; render(); break;
       case 'rankg': ui.rankGroup = v; render(); break;
       case 'sec':
@@ -2476,7 +2501,7 @@
       if (wr.open) { wr.open = false; wr.pick = false; render(); return; }   // 12/22 폰 뒤로 가기 = 결산 닫기
       var st = L.backStep(ui);
       if (st === 'modal') { ui.sgList = null; ui.sgGuest = null; }
-      else if (st === 'home') { ui.tab = 'home'; LS.set(KEY.tab, 'home'); ui.sgList = null; ui.sgGuest = null; window.scrollTo(0, 0); }
+      else if (st === 'home') { ui.tab = 'home'; saveTab('home'); ui.sgList = null; ui.sgGuest = null; window.scrollTo(0, 0); }
       render();
     });
   }
@@ -2484,14 +2509,14 @@
     saved = state; work = clone(saved);
     // 뚱뚱배 화면 파일이 쓰는 app.js 안쪽 (tourney_app.js)
     TApp.init({ ui: ui, remote: function () { return remote; }, token: function () { return token; }, member: function () { return member; },
-      tabTo: function (v) { if (v !== 'home' && ui.tab === 'home') navPush('tab'); ui.tab = v; LS.set(KEY.tab, v); },   // 12/16 예측 박스 → 폰 뒤로 가기가 앱 홈으로
+      tabTo: function (v) { if (v !== 'home' && ui.tab === 'home') navPush('tab'); ui.tab = v; saveTab(v); },   // 12/16 예측 박스 → 폰 뒤로 가기가 앱 홈으로
       render: render, toast: toast, adminExpired: adminExpired, esc: esc, md: md, pm: pm, today: todayKST, ls: LS, gradeCh: GRADE_CH });
     TApp.load();
     window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
     restoreDraft();
     if (!ui.week || seasonDates().indexOf(ui.week) < 0) ui.week = defaultWeek();
     // 첫 화면: 늘 홈 (2026-11-27). 경기날이면 다승왕에 들어갔을 때 바로 그날 주가 보이게
-    ui.tab = L.startTab(LS.get(KEY.tab), todayKST(), seasonDates());
+    ui.tab = L.startTab(LS.get(KEY.tab), todayKST(), seasonDates(), SS.get(KEY.tabS));   // 12/22 새로고침이면 보던 탭
     if (!navInit.done) { navInit.done = true; navInit(); }
     if (seasonDates().indexOf(todayKST()) >= 0) ui.week = todayKST();
     var sess = R.loadSession(LS, Date.now());
@@ -2527,6 +2552,12 @@
     // 참가 탭·홈을 보고 있으면 30초마다 명단 새로 (다른 사람 신청·취소 반영)
     setInterval(function () { if (member.ok && ui.tab === 'signup' && document.visibilityState === 'visible' && !sg.busy) loadSignups(); }, 30000);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && pred.week) { refreshPred(); loadAllPreds().then(render); } });
+    // 12/22 김형준 "새로고침 안 해도 반영될 방법": 돼장 저장을 늘 구독 + 다시 볼 때 다시 읽기 · 새 버전이면 가운데 알림
+    var stT = null;
+    remote.watchState(function () { clearTimeout(stT); stT = setTimeout(function () { reloadState().then(function (ch) { if (ch) render(); }); }, 400); });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { reloadState().then(function (ch) { if (ch) render(); }); checkVersion(); } });
+    setInterval(function () { if (document.visibilityState === 'visible') checkVersion(); }, 5 * 60000);
+    setTimeout(checkVersion, 15000);
   }
   try { remote = R.connect(window.DDW_CONFIG, window.supabase); }
   catch (e) { bootView(e.code === 'config' ? 'config.js에 Supabase 주소와 키를 넣어 주세요.' : '데이터를 불러오지 못했어요.', e.code !== 'config'); return; }

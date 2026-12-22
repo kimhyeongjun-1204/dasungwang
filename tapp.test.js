@@ -455,7 +455,7 @@ test('12/16 t-pred·t-admin: 앱이 준 tabTo로 탭을 바꿈(뒤로 가기 기
   T.onAct('t-pred', { getAttribute: () => null }, {});
   assert.deepStrictEqual(got, ['ddb']); assert.strictEqual(T.st.view, 'pred');
   const src = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
-  assert.ok(/tabTo: function \(v\) \{ if \(v !== 'home' && ui\.tab === 'home'\) navPush\('tab'\); ui\.tab = v; LS\.set\(KEY\.tab, v\); \}/.test(src), 'app.js ctx.tabTo = 탭 버튼과 같은 기록');
+  assert.ok(/tabTo: function \(v\) \{ if \(v !== 'home' && ui\.tab === 'home'\) navPush\('tab'\); ui\.tab = v; saveTab\(v\); \}/.test(src), 'app.js ctx.tabTo = 탭 버튼과 같은 기록(12/22 saveTab)');
 });
 
 test('12/17 t-review(앱 홈 리뷰 상자): 뚱뚱배 탭으로 바꾸고 리뷰 화면', async () => {

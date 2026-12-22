@@ -196,13 +196,37 @@ test('view.overlay: 위 진행 막대 = 카드 수, 지금 카드만 보임, 이
   assert.ok(/role="dialog" aria-modal="true"/.test(h));
   assert.ok(/data-act="wr-prev"/.test(h) && /data-act="wr-next"/.test(h) && /data-act="wr-close"/.test(h));
   assert.ok(/wr-c-attend/.test(h) && !/wr-c-mates/.test(h), '지금(1번) 카드만');
-  assert.ok(/<b class="wr-big num">6<\/b>/.test(h), '출석 6일');
+  assert.ok(/6번/.test(h), '출석 6일');
+  assert.strictEqual((h.match(/class="wr-stamp/g) || []).length, 6, '도장 하나 = 운동 하루');
+  assert.ok((h.match(/class="wr-stamp face-lb"/g) || []).length === 6, '도장은 내 급수 캐릭터');
 });
 test('view: 이름은 이스케이프, 외부 파트너 이름도', () => {
   const cs = W.cards({ data: DATA, state: STATE, preds: [], pid: 'c' });
   const all = cs.map((c, i) => V.overlay(VCTX, { pid: 'c', i, cards: cs })).join('');
   assert.ok(all.indexOf('다<다') < 0 && all.indexOf('다&lt;다') >= 0);
   assert.ok(all.indexOf('외부') >= 0);
+});
+test('view: 첫 장은 선수 카드(급수 캐릭터·이름·급수), 모든 장에 머리띠 줄', () => {
+  const cs = W.cards({ data: DATA, state: STATE, preds: [], pid: 'a' });
+  const h = V.overlay(VCTX, { pid: 'a', i: 0, cards: cs });
+  assert.ok(/icons\/face-lb\.webp/.test(h) && /랍스터/.test(h) && /가가/.test(h));
+  assert.ok(/<b class="num">6<\/b><small>일<\/small>/.test(h), '운동 6일');
+  cs.forEach((c, i) => assert.ok(/class="wr-band"/.test(V.overlay(VCTX, { pid: 'a', i, cards: cs })), c.id + ' 머리띠'));
+  assert.ok(/icons\/face-bf\.webp/.test(V.overlay(Object.assign({ groupCh: { A: 'bf' } }, VCTX), { pid: 'c', i: 0, cards: W.cards({ data: DATA, state: STATE, preds: [], pid: 'c' }) })), '급수 없으면 조 캐릭터');
+});
+test('view: 처음 나오기 전 달은 비워 두고, 나온 뒤 쉰 달만 "쉬었어요"', () => {
+  const D3 = { year: 2026, asOf: '2026-05-31', days: [{ d: '2026-03-02', t: '월요민턴', run: 1, n: 2, p: ['a', 'b'] }, { d: '2026-05-04', t: '월요민턴', run: 1, n: 2, p: ['a', 'b'] }], events: [] };
+  const cs = W.cards({ data: D3, state: null, preds: [], pid: 'a' });
+  const h = V.overlay(VCTX, { pid: 'a', i: cs.findIndex(c => c.id === 'attend'), cards: cs });
+  assert.strictEqual((h.match(/쉬었어요/g) || []).length, 1, '4월만(1·2월은 나오기 전, 6월~은 아직)');
+});
+test('sheet: 주문서 줄 — 요일별 수량 합 = 합계, 제일 많은 요일 비고, 기록 있는 품목만', () => {
+  const sh = W.sheet(W.cards({ data: DATA, state: STATE, preds: [], pid: 'a' }));
+  assert.strictEqual(sh.days.reduce((s, r) => s + r.n, 0), sh.total); assert.strictEqual(sh.total, 6);
+  assert.deepStrictEqual(sh.days.filter(r => r.note), [{ name: '수요 민턴', n: 4, note: '제일 많이 시킴' }]);
+  assert.deepStrictEqual(sh.extra.map(r => [r.name, r.n, r.note]), [['다승왕전', 4, '2승 2패'], ['뚱뚱배', 1, '최고 2위'], ['외부 대회', 1, '금 1'], ['라뚱 행사', 1, ''], ['찬조', 1, '잘 먹었습니다']]);
+  const z = W.sheet(W.cards({ data: DATA, state: null, preds: [], pid: 'zz' }));
+  assert.strictEqual(z.total, 0); assert.deepStrictEqual(z.extra, []);
 });
 test('view.picker: 다른 회원 고르기 — 조마다 이름 버튼(wr-who), 가운데 창', () => {
   const h = V.picker(VCTX, { pid: 'a' }, Object.values(PM));
@@ -229,6 +253,11 @@ test('build.parseDays: "월-일|제목|인원|정원|밖|번호.번호;" → 날
     { d: '2026-02-02', t: '마루운동', run: 1, n: 2, p: ['q3'] },
   ]);
 });
+test('build.dropCancelled: 신청 2명 미만이거나 취소가 확인된 날은 운동일이 아님', () => {
+  const ds = [{ d: '2026-01-05', run: 1, n: 5 }, { d: '2026-01-06', run: 1, n: 1 }, { d: '2026-01-07', run: 1, n: 0 }, { d: '2026-01-08', run: 1, n: 3 }];
+  assert.deepStrictEqual(B.dropCancelled(ds, ['2026-01-08']).map(x => x.run), [1, 0, 0, 0]);
+  assert.throws(() => B.dropCancelled(ds, ['2026-01-09']), /없는 날/);
+});
 test('build.applyFull: 20명에서 잘린 명단은 전체 명단(참가자 창)으로 바꿈, 모르는 이름은 버리고 셈', () => {
   const days = [{ d: '2026-01-05', t: '월요민턴', run: 1, n: 5, p: ['q1'] }];
   const r = B.applyFull(days, [{ d: '2026-01-05', t: '월요민턴', names: ['가나(랍스터)', '다라 (소갈비)', '외부(닭갈비)'] }], PL);
@@ -250,6 +279,18 @@ test('build.events: 이름 → pid, fromDay는 그날 신청 명단, 모르는 �
   assert.deepStrictEqual(ev[3], { d: '2026-06-22', kind: 'treat', p: ['q3'], what: '포카리', post: 1 });
   assert.throws(() => B.buildEvents([{ d: '2026-01-01', kind: 'treat', p: ['없는사람'] }], days, PL), /없는사람/);
   assert.deepStrictEqual(B.buildEvents([{ d: '2026-06-12', kind: 'cup', title: 'x', p: ['가나', '외부(닭갈비)'], teams: [] }], days, PL, { loose: true })[0].p, ['q1'], 'cup 참가 명단: 앱 회원만(loose)');
+});
+test('요일 공동 1위면 다 적음 (도장판 아래·주문서 비고)', () => {
+  const D4 = { year: 2026, days: ['2026-01-05', '2026-01-07', '2026-01-09'].map(d => ({ d, t: 'x', run: 1, n: 2, p: d === '2026-01-09' ? ['b'] : ['a', 'b'] })), events: [] };
+  const cs = W.cards({ data: D4, state: null, preds: [], pid: 'a' });
+  assert.deepStrictEqual(W.attendance(D4, 'a').topDows, [1, 3]);
+  assert.strictEqual(W.sheet(cs).days.filter(r => r.note).length, 2);
+  assert.ok(/월·수요일 단골/.test(V.overlay(VCTX, { pid: 'a', i: 1, cards: cs })));
+});
+test('주문서: 운동 0일이면 큰 합계를 안 그림', () => {
+  const said = [], g = new Proxy({}, { get: (t, k) => k in t ? t[k] : (...a) => { if (k === 'fillText') said.push(a[0]); }, set: (t, k, v) => { t[k] = v; return true; } });
+  V.drawSummary(g, VCTX, { pid: 'a' }, { days: [], total: 0, extra: [{ name: '다승왕전', n: 8, note: '6승 2패' }] }, null);
+  assert.ok(said.indexOf('다승왕전') >= 0 && said.indexOf('올해 운동') < 0 && said.indexOf('0') < 0);
 });
 test('build.sql: year_wrap upsert 한 줄, 작은따옴표는 두 번', () => {
   const sql = B.toSql({ year: 2026, asOf: '2026-12-23', days: [], events: [{ d: '2026-01-01', kind: 'treat', p: [], what: "it's" }] });

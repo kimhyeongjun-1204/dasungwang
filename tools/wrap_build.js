@@ -29,6 +29,11 @@ function applyFull(days, full, players, year) {
   });
   return { days, unknown };
 }
+// 신청 2명 미만(민턴이 안 됨)이거나 취소가 확인된 날은 운동일에서 뺌 (2026-12-22: 취소된 날까지 '운동한 날'로 세던 것)
+function dropCancelled(days, cancelled) {
+  (cancelled || []).forEach(d => { if (!days.some(x => x.d === d && x.run)) throw new Error('없는 날 ' + d); });
+  return days.map(x => (x.run && (x.n < 2 || (cancelled || []).indexOf(x.d) >= 0) ? Object.assign({}, x, { run: 0 }) : x));
+}
 function buildEvents(events, days, players, opt) {
   const nm = nameMap(players);
   const loose = (list) => (list || []).map(n => nm[stripGrade(n)]).filter(Boolean);
@@ -70,10 +75,11 @@ if (require.main === module) {
   let days = parseDays(fs.readFileSync(a.days, 'utf8'), players, year);
   let unknown = 0;
   if (a.full) { const r = applyFull(days, JSON.parse(fs.readFileSync(a.full, 'utf8')), players, year); days = r.days; unknown = r.unknown; }
+  days = dropCancelled(days, a.cancel ? a.cancel.split(',') : []);
   const events = buildEvents(JSON.parse(fs.readFileSync(a.events, 'utf8')), days, players);
   const data = { year, asOf: a.asof, days: days.filter(d => d.d >= year + '-01-01' && (!a.asof || d.d <= a.asof)), events };
   fs.writeFileSync(a.out, toSql(data));
   if (a.json) fs.writeFileSync(a.json, JSON.stringify(data));
   console.log('days', data.days.length, 'run', data.days.filter(d => d.run).length, 'events', events.length, 'full-unknown', unknown, 'bytes', fs.statSync(a.out).size);
 }
-module.exports = { parseDays, applyFull, buildEvents, toSql };
+module.exports = { dropCancelled, parseDays, applyFull, buildEvents, toSql };

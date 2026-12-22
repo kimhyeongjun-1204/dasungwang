@@ -1113,3 +1113,6 @@ button.lv-row:disabled { cursor: default; opacity: .7; }
 .pq-row:first-child { border-top: 0; }
 .pq-ctl { display: inline-flex; align-items: center; gap: 10px; }
 .pq-ctl b { min-width: 1.5em; text-align: center; font-size: 1.1em; }
+/* 12/22 새 버전 알림(가운데) */
+.pc-sheet.ver-sheet { top: 50%; bottom: auto; left: 16px; right: 16px; transform: translateY(-50%); border-radius: 20px; text-align: center; }
+.ver-sheet h3 { margin: 0; }

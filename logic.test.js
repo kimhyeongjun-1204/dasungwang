@@ -1084,6 +1084,16 @@ test('startTab: 앱을 열면 늘 홈 (2026-11-27, 경기날 다승왕으로 열
   assert.strictEqual(L.startTab(null, '2026-11-26', ds), 'home');
   assert.strictEqual(L.startTab('admin', '2026-11-25', ds), 'admin', '관리 화면에서 새로 고침하면 그대로');
 });
+// 12/22 15:33 김형준 "다승왕·뚱뚱배에서 새로고침하면 홈 탭으로 튕긴다": 같은 창에서 새로고침(세션에 남은 탭)이면 그 탭, 새로 열면 홈
+test('startTab: 새로고침이면 보던 탭(세션), 새로 열면 홈 (2026-12-22)', () => {
+  const ds = ['2026-12-23', '2026-12-30'];
+  assert.strictEqual(L.startTab('week', '2026-12-22', ds, 'week'), 'week', '다승왕에서 새로고침');
+  assert.strictEqual(L.startTab('ddb', '2026-12-22', ds, 'ddb'), 'ddb', '뚱뚱배에서 새로고침');
+  assert.strictEqual(L.startTab('plan', '2026-12-22', ds, 'plan'), 'plan');
+  assert.strictEqual(L.startTab('week', '2026-12-22', ds, null), 'home', '새로 열면 홈');
+  assert.strictEqual(L.startTab('week', '2026-12-22', ds, ''), 'home');
+  assert.strictEqual(L.startTab('admin', '2026-12-22', ds, null), 'admin');
+});
 
 // ---- 클럽 홈 밴드 정보 (2026-11-25): 진행 중 공지·행사·참가신청서 (club.js, 밴드 원문 링크) ----
 let CL = {};

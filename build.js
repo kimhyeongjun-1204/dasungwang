@@ -16,6 +16,8 @@ const FONT_LINK = '<link rel="stylesheet" href="https://fonts.googleapis.com/css
 const SUPABASE_JS = '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0/dist/umd/supabase.js" integrity="sha384-xPW3QHswsICVC2mW6BFNwMbhpLkbZ133fKOhxNx3QGGgAOJfL3O9t8r2aWn1aez6" crossorigin="anonymous"></script>';
 const LOADING = '<main><div class="card empty"><div class="pig" aria-hidden="true"></div><b>불러오는 중…</b></div></main>';
 
+// 12/22 새 버전 알림: 앱 코드·스타일 내용으로 만든 빌드 번호(같은 코드면 같은 번호)
+const BUILD = require('crypto').createHash('sha1').update([css, logic, remote, club, tourney, tapp, tadmin, tview, tlive, wrap, wrapv, app].join('\n')).digest('hex').slice(0, 12);
 const html = '<!doctype html>\n<html lang="ko"><head>' +
   '<meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
@@ -34,6 +36,7 @@ const html = '<!doctype html>\n<html lang="ko"><head>' +
   '</head><body>' +
   '<div id="app">' + LOADING + '</div>' +
   SUPABASE_JS +
+  '<script>window.DDW_BUILD = ' + JSON.stringify(BUILD) + ';</script>' +   // 12/22 새 버전 알림
   '<script src="config.js"></script>' +
   '<script id="app-logic">' + logic + '</script>' +
   '<script id="app-remote">' + remote + '</script>' +
@@ -54,6 +57,7 @@ fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(path.join(dist, 'icons'), { recursive: true });
 fs.mkdirSync(path.join(dist, 'guide'), { recursive: true });
 fs.writeFileSync(path.join(dist, 'index.html'), html);
+fs.writeFileSync(path.join(dist, 'version.json'), JSON.stringify({ v: BUILD }) + '\n');   // 12/22 열려 있는 앱이 새 버전을 알아챔
 for (const f of ['config.js', 'sw.js', 'manifest.webmanifest', 'guide.html']) fs.copyFileSync(path.join(__dirname, f), path.join(dist, f));
 for (const f of fs.readdirSync(path.join(__dirname, 'icons'))) fs.copyFileSync(path.join(__dirname, 'icons', f), path.join(dist, 'icons', f));
 // 갤럭시 알림 사진 안내(guide.html)의 사진

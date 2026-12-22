@@ -32,7 +32,7 @@ var Wrap = (function () {
     var wk = uniq(dates.map(function (d) { return String(weekNo(d)); })).map(Number).sort(function (a, b) { return a - b; });
     var streak = 0, run = 0; wk.forEach(function (w, i) { run = i > 0 && w === wk[i - 1] + 1 ? run + 1 : 1; if (run > streak) streak = run; });
     var rk = ranked(counts(data)), me = rk.filter(function (x) { return x.p === pid; })[0];
-    return { days: dates.length, of: all.length, months: months, dow: dow, topDow: topDow, first: dates[0] || null, last: dates[dates.length - 1] || null,
+    return { days: dates.length, of: all.length, months: months, dow: dow, topDow: topDow, topDows: topDow === null ? [] : [1, 2, 3, 4, 5, 6, 0].filter(function (i) { return dow[i] === dow[topDow]; }), first: dates[0] || null, last: dates[dates.length - 1] || null,
       streak: streak, rank: me ? me.rank : null, people: rk.length };
   }
 
@@ -123,7 +123,7 @@ var Wrap = (function () {
     var pid = ctx.pid, data = ctx.data, out = [{ id: 'intro', year: (data && data.year) || 2026 }];
     var at = attendance(data, pid);
     if (at.days) {
-      out.push({ id: 'attend', big: at.days, of: at.of, rank: at.rank, people: at.people, months: at.months, dow: at.dow, topDow: at.topDow, streak: at.streak, first: at.first });
+      out.push({ id: 'attend', big: at.days, of: at.of, rank: at.rank, people: at.people, months: at.months, dow: at.dow, topDow: at.topDow, topDows: at.topDows, streak: at.streak, first: at.first, asOf: data.asOf });
       var ms = mates(data, pid, 3); if (ms.length) out.push({ id: 'mates', list: ms });
     }
     var d = dsw(ctx.state, pid);
@@ -155,6 +155,22 @@ var Wrap = (function () {
     return { d: t.date, title: t.name, g: deps.groupName(team.group), place: deps.place(s, live || {}, team.id), w: r.w || 0, l: r.l || 0, of: r.of || null, mates: mates, x: x };
   }
 
-  return { appCup: appCup, attendance: attendance, mates: mates, club: club, mine: mine, treatRank: treatRank, dsw: dsw, preds: preds, cards: cards, weekNo: weekNo };
+  // 저장 이미지·마지막 장의 '주문서': 요일별 민턴(합계 = 운동 일수) + 나머지 품목(기록 있는 것만)
+  var DAY = ['일', '월', '화', '수', '목', '금', '토'];
+  function sheet(cs) {
+    var get = function (id) { return cs.filter(function (c) { return c.id === id; })[0]; };
+    var at = get('attend'), dw = get('dsw'), cu = get('cup'), to = get('tour'), cl = get('club'), tr = get('treat'), out = { days: [], total: at ? at.big : 0, extra: [] };
+    if (at) [1, 2, 3, 4, 5, 6, 0].forEach(function (d) {
+      if (at.dow[d] || (d >= 1 && d <= 5)) out.days.push({ name: DAY[d] + '요 민턴', n: at.dow[d], note: at.topDows.indexOf(d) >= 0 ? '제일 많이 시킴' : '' });
+    });
+    if (dw) out.extra.push({ name: '다승왕전', n: dw.games, note: dw.w + '승 ' + dw.l + '패' });
+    if (cu) { var best = cu.list.map(function (x) { return x.place; }).filter(Boolean).sort(function (a, b) { return a - b; })[0]; out.extra.push({ name: '뚱뚱배', n: cu.list.length, note: best ? '최고 ' + best + '위' : '' }); }
+    if (to) out.extra.push({ name: '외부 대회', n: to.list.length, note: [1, 2, 3].filter(function (k) { return to.medals[k]; }).map(function (k) { return ['', '금', '은', '동'][k] + ' ' + to.medals[k]; }).join(' ') });
+    if (cl && cl.list.length) out.extra.push({ name: '라뚱 행사', n: cl.list.length, note: '' });
+    if (tr) out.extra.push({ name: '찬조', n: tr.list.length, note: '잘 먹었습니다' });
+    return out;
+  }
+
+  return { sheet: sheet, appCup: appCup, attendance: attendance, mates: mates, club: club, mine: mine, treatRank: treatRank, dsw: dsw, preds: preds, cards: cards, weekNo: weekNo };
 })();
 if (typeof module !== 'undefined') module.exports = Wrap;
