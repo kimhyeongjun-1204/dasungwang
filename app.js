@@ -230,7 +230,7 @@
     var hero = Club.heroEvent(t), dswOff = Club.dswPaused(t);   // 12/17 김형준: 토요일(12/19)까지 다승왕 상자 내림, 뚱뚱배 상자가 메인
     // 12/18 외부 검토 "당일엔 뚱뚱배가 4번 나옴": 대회 상자가 뜨는 대회 날엔 행사 카드·다가오는 일정에서 그날을 뺌(상자가 입구)
     var hc = TApp.homeCard(), tday = hc && TApp.cur() && TApp.cur().date === t ? t : null;
-    out += WrapView.homeCard(wrapCtx(), wr.data, ui.me);   // 12/22 연말 결산 카드 (데이터가 있을 때만)
+    out += WrapView.homeCard(wrapCtx(), wr.data);   // 12/22 연말 결산 카드 (데이터가 있을 때만)
     var past = hc && !TApp.navOn(t);   // 12/22 지난 대회: 리뷰 카드만, 다승왕 카드 아래로
     if (!past) out += hc;   // 뚱뚱배 대회 카드 (대회 기간에만, tourney_view.js)
     if (hero || !dswOff) out += '<h2 class="home-h">진행 중</h2>';

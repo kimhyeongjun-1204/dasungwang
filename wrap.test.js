@@ -239,16 +239,17 @@ test('view.homeCard: 결산 데이터가 있을 때만', () => {
   assert.ok(/data-act="wr-open"/.test(V.homeCard(VCTX, DATA)));
   assert.ok(/2026/.test(V.homeCard(VCTX, DATA)));
 });
-test('view.homeCard 12/23 11:36 다시 디자인: 내 급수 색 · 캐릭터 · 이름 · 운동 일수, 기록이 없거나 이름을 모르면 숫자 없이', () => {
-  const h = V.homeCard(VCTX, DATA, 'a');
-  const ch = V.chOf(VCTX, 'a');
-  assert.ok(h.includes('wr-g-' + (ch || 'no')) && h.includes(V.bigSrc(ch)) && /가가 <em class="num">6일<\/em>/.test(h) && /내 카드 보기/.test(h), h);
-  assert.ok(/다&lt;다/.test(V.homeCard(VCTX, DATA, 'c')) && V.homeCard(VCTX, DATA, 'c').indexOf('다<다') < 0, '이름 이스케이프');
-  const none = V.homeCard(VCTX, { year: 2026, days: [], events: [] }, 'a');
-  assert.ok(/가가/.test(none) && !/<em/.test(none), '0일은 안 적음');
-  const who = V.homeCard(VCTX, DATA, 'nobody');
-  assert.ok(/우리 클럽 한 해/.test(who) && /결산 보기/.test(who) && !/undefined|\?/.test(who), who);
-  assert.ok(/face-pk\.webp/.test(who) && !/icon-192/.test(who), '네모난 앱 아이콘 대신 캐릭터');
+test('view.homeCard 12/23 13:22 "이전처럼 클릭해서 보는거란걸 더 돋보이게": 답(일수)은 안 보여 주고 물어본 뒤 큰 버튼', () => {
+  const h = V.homeCard(VCTX, DATA);
+  assert.ok(/올해 나는 몇 번 나왔을까\?/.test(h.replace(/<br>/g, ' ')) && /class="wr-home-go">내 결산 열어 보기<i aria-hidden="true">›<\/i>/.test(h), h);
+  assert.ok(!/\d+일/.test(h), '운동 일수는 열어야 보임');
+  assert.strictEqual((h.match(/class="face face-/g) || []).length, 4);
+  assert.strictEqual((h.match(/<button/g) || []).length, 1, '카드 전체가 버튼 하나');
+  const css = require('fs').readFileSync(require('path').join(__dirname, 'wrap.css'), 'utf8'), rule = css.match(/\.wr-home \{[^}]*\}/)[0];
+  assert.ok(!/F6B91C/i.test(rule) && /#1F7A54/i.test(rule), '13:27 노란 바탕 대신 배드민턴 코트(초록 + 흰 선)');
+  assert.strictEqual((rule.match(/linear-gradient/g) || []).length, 4, '코트 선 4개');
+  const pos = [...rule.matchAll(/\.5\)\) ([^/]+) \//g)].map(m => m[1].trim().split(/\s+/).length);
+  assert.deepStrictEqual(pos, [4, 4, 4, 4], '위치 값이 3개면 브라우저가 배경 전체를 버림: ' + pos);
 });
 
 // ---- 결산 데이터 만들기 (tools/wrap_build.js): 밴드에서 모은 파일 → DB에 넣을 JSON. 이름은 가짜 ----
