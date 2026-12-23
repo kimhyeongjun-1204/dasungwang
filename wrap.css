@@ -1,12 +1,15 @@
 /* 라뚱 연말 결산 (2026-12-22). 선수 카드 → 도장판 → 주문서. 머리띠 줄(빨강·남색)이 모든 장을 묶음. 흰 종이 위에 줄만, 상자 안 상자 없음 */
-.wr-home { position: relative; display: block; width: 100%; margin: 0 0 14px; padding: 18px 16px 16px; border: 0; border-radius: var(--r-card); background: #F6B91C; color: #20264F; text-align: left; cursor: pointer; font: inherit; overflow: hidden; box-shadow: 0 6px 18px rgba(32, 38, 79, .16); }
+.wr-home { position: relative; display: block; width: 100%; margin: 0 0 14px; padding: 18px 16px 16px; border: 0; border-radius: var(--r-card); color: #fff; text-align: left; cursor: pointer; font: inherit; overflow: hidden; box-shadow: 0 6px 18px rgba(32, 38, 79, .16);
+  /* 배드민턴 코트(12/23 13:27): 세로 두 줄 · 위 오른쪽 · 아래 — 글자 자리는 비움 */
+  background: linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, .5)) right 119px top 0 / 3px 100% no-repeat, linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, .5)) right 34px top 0 / 3px 100% no-repeat,
+    linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, .5)) right 0 top 23px / 119px 3px no-repeat, linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, .5)) left 0 bottom 10px / 100% 3px no-repeat, #1F7A54; }
 .wr-home > b { display: block; font-family: var(--font-brand); font-weight: 400; font-size: 29px; line-height: 1.12; }
 .wr-home small { display: block; margin-top: 5px; font-size: 15px; font-weight: 700; line-height: 1.4; }
 .wr-home-f { position: absolute; right: 14px; bottom: 61px; display: flex; }
 .wr-home-f .face { width: 54px; height: 54px; margin-left: -13px; }
-.wr-home-go { position: relative; display: flex; align-items: center; justify-content: space-between; height: 50px; margin-top: 16px; padding: 0 8px 0 16px; border-radius: 12px; background: #20264F; color: #fff; font: 400 19px 'Jua', var(--font-brand); }
-.wr-home-go i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fff; color: #20264F; font: 900 20px/1 'Noto Sans KR', sans-serif; }
-.wr-home:active .wr-home-go { background: #C8202F; }
+.wr-home-go { position: relative; display: flex; align-items: center; justify-content: space-between; height: 50px; margin-top: 16px; padding: 0 8px 0 16px; border-radius: 12px; background: #fff; color: #14523A; font: 400 19px 'Jua', var(--font-brand); }
+.wr-home-go i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #C8202F; color: #fff; font: 900 20px/1 'Noto Sans KR', sans-serif; }
+.wr-home:active .wr-home-go { background: #FFE08A; }
 @media (max-width: 374px) { .wr-home-f .face { width: 46px; height: 46px; margin-left: -11px; } }
 .wr-home:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
 

@@ -245,6 +245,11 @@ test('view.homeCard 12/23 13:22 "이전처럼 클릭해서 보는거란걸 더 �
   assert.ok(!/\d+일/.test(h), '운동 일수는 열어야 보임');
   assert.strictEqual((h.match(/class="face face-/g) || []).length, 4);
   assert.strictEqual((h.match(/<button/g) || []).length, 1, '카드 전체가 버튼 하나');
+  const css = require('fs').readFileSync(require('path').join(__dirname, 'wrap.css'), 'utf8'), rule = css.match(/\.wr-home \{[^}]*\}/)[0];
+  assert.ok(!/F6B91C/i.test(rule) && /#1F7A54/i.test(rule), '13:27 노란 바탕 대신 배드민턴 코트(초록 + 흰 선)');
+  assert.strictEqual((rule.match(/linear-gradient/g) || []).length, 4, '코트 선 4개');
+  const pos = [...rule.matchAll(/\.5\)\) ([^/]+) \//g)].map(m => m[1].trim().split(/\s+/).length);
+  assert.deepStrictEqual(pos, [4, 4, 4, 4], '위치 값이 3개면 브라우저가 배경 전체를 버림: ' + pos);
 });
 
 // ---- 결산 데이터 만들기 (tools/wrap_build.js): 밴드에서 모은 파일 → DB에 넣을 JSON. 이름은 가짜 ----
