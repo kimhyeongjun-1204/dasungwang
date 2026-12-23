@@ -1078,6 +1078,17 @@ var Logic = (function () {
     return { weeks: weeks, n: weeks.length, w: weeks.reduce(function (a, x) { return a + x.w; }, 0), l: weeks.reduce(function (a, x) { return a + x.l; }, 0) };
   }
 
+  // 접속 기록(2026-12-23 김형준 "나만, 오늘 몇명 접속했는지, 어떤 화면 봤는지"). 이름 목록은 서버 visit_log의 목록과 같아야 함(deploy.test.js)
+  var VISIT_NAMES = { home: '홈', week: '다승왕 이번 주', rank: '다승왕 순위', plan: '다승왕 예측', me: '다승왕 내 기록', admin: '관리', records: '기록', my: '내 정보',
+    ddb: '뚱뚱배', ddb_review: '뚱뚱배 전체 리뷰', ddb_myreview: '내 뚱뚱배', wrap: '2026 결산', wrap_vs: '결산 VS' };
+  function visitScreen(o) {
+    var k = o.wrap ? (o.vs ? 'wrap_vs' : 'wrap') : o.tab === 'ddb' && (o.view === 'review' || o.view === 'myreview') ? 'ddb_' + o.view : o.tab;
+    return VISIT_NAMES[k] ? k : null;
+  }
+  function visitDue(at, key, now) {   // 같은 화면은 30분에 한 번만 서버로
+    if (!key || (at[key] && now - at[key] < 30 * 60000)) return false;
+    at[key] = now; return true;
+  }
   // 이달의 출석왕: 그 달 명단에서 오늘 전 날짜의 '신청 완료'만 셈(대기·게스트·오늘 이후 빼고). 같은 수는 같은 순위 (2026-11-27)
   function attendRank(rows, today) {
     var c = {};
@@ -1136,6 +1147,7 @@ var Logic = (function () {
     mulberry32: mulberry32, wednesdays: wednesdays, seasonDays: seasonDays, isOfficial: isOfficial, playersOf: playersOf,
     weekTally: weekTally, standings: standings, tierOf: tierOf, skillOf: skillOf, HEAT: HEAT,
     generatePool: generatePool, validateWeek: validateWeek, parseBand: parseBand,
+    VISIT_NAMES: VISIT_NAMES, visitScreen: visitScreen, visitDue: visitDue,
     RULE_ARITY: RULE_ARITY, ruleText: ruleText, ruleViolation: ruleViolation, regenPool: regenPool, applyPlan: applyPlan, tierShift: tierShift, tierCandidates: tierCandidates, shiftTarget: shiftTarget,
   };
 })();

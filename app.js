@@ -1484,10 +1484,39 @@
     // 비밀번호 바꾸기·로그아웃 (2026-11-27 김형준 "내정보에서 로그아웃")
     if (TApp.navOn(t)) out += '<button class="card my-rec" data-act="tab" data-v="records">🏆 기록 보관소 <span class="muted">›</span></button>';
     out += WrapView.myRow(wrapCtx(), wr.data);   // 12/22 연말 결산
+    out += visitCard();
     out += mePinCard() + myOutCard();
+    out += visitNote();
     return out;
   }
   // 비밀번호 바꾸기·로그아웃 (2026-11-27 김형준 "내정보에서 로그아웃", 12/18 "모든 계정에": 이름을 못 찾아도)
+  // ---- 접속 기록 (12/23 11:58 김형준 "나만, 오늘 몇명 접속했는지, 어떤 화면 봤는지") ----
+  var vis = { at: {}, off: false, day: null, data: null, busy: false, who: false };
+  function visitMark() {   // 화면을 그릴 때마다: 같은 화면은 30분에 한 번만 보냄. 실패는 조용히(SQL 전이면 이번엔 더 안 보냄)
+    if (!member.ok || !member.token || vis.off || document.visibilityState === 'hidden') return;
+    var k = L.visitScreen({ tab: ui.tab, view: ui.tab === 'ddb' ? TApp.curView() : null, wrap: wr.open, vs: !!wr.vs });
+    if (L.visitDue(vis.at, k, Date.now())) remote.visitLog(member.token, k).then(null, function () { vis.off = true; });
+  }
+  function loadVisits(d) {
+    vis.day = d; vis.busy = true;
+    remote.visitReport(member.token, d).then(function (r) { if (vis.day !== d) return; vis.busy = false; vis.data = r; render(); }, function () { if (vis.day !== d) return; vis.busy = false; vis.data = null; render(); });
+  }
+  function visitCard() {
+    if (ui.me !== 'p006' || !member.ok) return '';   // 서버(visit_report)도 같은 사람만 허용
+    var t = todayKST(), d = vis.day || t, r = vis.data, P = pm();
+    if (!vis.day) loadVisits(t);
+    var hm = function (x) { return new Date(Date.parse(x) + 9 * 3600e3).toISOString().slice(11, 16); };
+    var head = '<div class="my-cal-head"><button class="btn sm" data-act="vis-day" data-v="-1" aria-label="전날">‹</button><h2 class="num">' + (d === t ? '오늘' : md(d)) + ' 접속</h2><button class="btn sm" data-act="vis-day" data-v="1" aria-label="다음 날"' + (d >= t ? ' disabled' : '') + '>›</button></div>';
+    if (vis.busy || !r) return '<section class="card vis">' + head + '<p class="muted small">' + (vis.busy ? '불러오는 중…' : '접속 기록을 불러오지 못했어요.') + '</p></section>';
+    var max = Math.max.apply(null, r.days.map(function (x) { return x.people; }).concat([1])), top = r.screens.length ? r.screens[0].people : 1;
+    return '<section class="card vis">' + head + '<p class="vis-n"><b class="num">' + r.people + '</b>명</p>' +
+      '<ol class="vis-days" aria-label="최근 7일">' + r.days.map(function (x) { return '<li' + (x.d === d ? ' class="on"' : '') + '><b class="num">' + x.people + '</b><i style="height:' + Math.round(x.people / max * 44) + 'px"></i><span class="num">' + (+x.d.slice(8)) + '일</span></li>'; }).join('') + '</ol>' +
+      (r.screens.length ? '<h3>본 화면</h3><ul class="vis-scr">' + r.screens.map(function (x) { return '<li><span>' + esc(L.VISIT_NAMES[x.s] || x.s) + '</span><i style="width:' + Math.round(x.people / top * 100) + '%"></i><b class="num">' + x.people + '명</b></li>'; }).join('') + '</ul>' +
+        '<button class="btn sm" data-act="vis-who" aria-expanded="' + vis.who + '">' + (vis.who ? '명단 접기' : '누가 언제 들어왔나') + '</button>' +
+        (vis.who ? '<ul class="vis-who">' + r.list.map(function (x) { var a = hm(x.first), b = hm(x.last); return '<li><span>' + esc((P[x.p] && P[x.p].name) || '?') + '</span><span class="num">' + a + (a === b ? '' : ' ~ ' + b) + '</span></li>'; }).join('') + '</ul>' : '') : '') +
+      '<p class="small muted">나만 보여요. 어떤 화면을 봤는지는 인원수로만 나와요.</p></section>';
+  }
+  function visitNote() { return '<p class="small muted vis-note">앱을 고치는 데 쓰려고 접속 시각과 본 화면을 90일 동안 저장해요. 앱 만든 사람(김형준)만 봐요.</p>'; }
   function myOutCard() {
     return '<section class="card my-out">' + (ui.myOut ?
       '<p><b>이 기기에서 로그아웃할까요?</b><br><span class="small muted">다시 들어올 때 이름과 비밀번호를 넣어야 해요.</span></p><div class="row"><button class="btn danger" data-act="my-logout-ok">로그아웃</button><button class="btn" data-act="my-logout-no">취소</button></div>' :
@@ -2074,6 +2103,7 @@
     if (ui.toast) html += '<div class="toast" role="status">' + esc(ui.toast) + '</div>';
     app.innerHTML = html;
     wrapPaint();   // 결산 마지막 장 주문서
+    visitMark();
     if (focusId) { var f = document.getElementById(focusId); if (f && f.focus) try { f.focus({ preventScroll: true }); } catch (e) { } }
   }
 
@@ -2248,9 +2278,11 @@
       case 'wr-save': wrapSave(); break;
       case 'ver-reload': location.reload(); break;
       case 'ver-later': ui.newVerLater = true; render(); break;
-      case 'tab': if (v === 'my' || v === 'records') { my.rows = {}; my.ym = null; rec.ym = null; }   // 내 정보는 들어올 때마다 새로
+      case 'tab': if (v === 'my' || v === 'records') { my.rows = {}; my.ym = null; rec.ym = null; vis.day = null; vis.data = null; }   // 내 정보는 들어올 때마다 새로
         if (v === 'home' && ui.tab !== 'home') navBack(); else if (v !== 'home' && ui.tab === 'home') navPush('tab'); ui.tab = v; saveTab(v); ui.notice = null; ui.pred.edit = false; ui.pred.full = false; ui.pred.confirm = false; render(); window.scrollTo(0, 0); break;
       case 'week': ui.week = v; SS.set(SKEY.week, v); ui.confirm = null; ui.notice = null; ui.ai.res = null; ui.ai.err = ''; ui.shiftSel = { p: '', dir: 'up' }; ui.pred.edit = false; ui.pred.more = false; ui.pred.adm = null; ui.pred.admDel = ''; render(); break;
+      case 'vis-day': var vd = new Date(Date.parse((vis.day || todayKST()) + 'T00:00:00Z') + (+v) * 86400000).toISOString().slice(0, 10); if (vd <= todayKST()) { loadVisits(vd); render(); } break;
+      case 'vis-who': vis.who = !vis.who; render(); break;
       case 'rankg': ui.rankGroup = v; render(); break;
       case 'sec':
         if (v === 'members') loadMemberPins(); ui.sec = v; SS.set(SKEY.sec, v); render(); break;
@@ -2568,7 +2600,7 @@
     // 12/22 김형준 "새로고침 안 해도 반영될 방법": 돼장 저장을 늘 구독 + 다시 볼 때 다시 읽기 · 새 버전이면 가운데 알림
     var stT = null;
     remote.watchState(function () { clearTimeout(stT); stT = setTimeout(function () { reloadState().then(function (ch) { if (ch) render(); }); }, 400); });
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { reloadState().then(function (ch) { if (ch) render(); }); checkVersion(); } });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { visitMark(); reloadState().then(function (ch) { if (ch) render(); }); checkVersion(); } });
     setInterval(function () { if (document.visibilityState === 'visible') checkVersion(); }, 5 * 60000);
     setTimeout(checkVersion, 15000);
   }
