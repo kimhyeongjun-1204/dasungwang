@@ -1070,6 +1070,17 @@ test('12/16 하단 탭이 4개가 되자(참가 뺌) 5칸 격자에 왼쪽으로
   assert.ok(!/repeat\(5, 1fr\)/.test(r) && /grid-auto-flow: column/.test(r) && /grid-auto-columns: minmax\(0, 1fr\)/.test(r), r);
 });
 
+test('12/23 접속 기록: 로그인한 회원만 보내고 실패해도 조용함, 카드는 나(p006)만, 서버 화면 목록 = 앱 목록', () => {
+  const rd = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), app = rd('app.js'), sql = rd('supabase/migrations_2026-12-23_visits.sql');
+  const vm = app.match(/function visitMark\(\) \{[\s\S]*?\n  \}\n/)[0];
+  assert.ok(/if \(!member\.ok \|\| !member\.token/.test(vm) && /visitDue\(/.test(vm) && /, function \(\) \{/.test(vm), vm);
+  assert.ok(/if \(ui\.me !== 'p006' \|\| !member\.ok\) return '';/.test(app.match(/function visitCard\(\) \{[\s\S]*?\n  \}\n/)[0]));
+  assert.ok(!/visitNote|90일 동안 저장/.test(app), '안내 문구는 앱에 안 넣음(12/23 12:04 김형준이 단톡에 직접 알림)');
+  assert.ok(rd('supabase/schema.sql').indexOf(sql.trim()) >= 0, 'schema.sql에도 같은 내용');
+  const list = sql.match(/not in \(([^)]*)\)/)[1].match(/'([a-z_]+)'/g).map(x => x.replace(/'/g, '')).sort();
+  assert.deepStrictEqual(list, Object.keys(require('./logic.js').VISIT_NAMES).sort());
+});
+
 test('12/23 내 정보 달력·기록 출석왕: 둘 다 monthRows(결산 기록 우선)로 읽고 기준을 적음', () => {
   const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
   assert.strictEqual((app.match(/rows = Wrap\.monthRows\(wr\.data, ym, my\.rows\[ym\]\)/g) || []).length, 2);

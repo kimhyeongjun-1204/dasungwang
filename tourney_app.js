@@ -358,7 +358,7 @@ var TApp = (function () {
     load: load, refreshLive: refreshLive, cur: cur, liveMap: liveMap, resMap: resMap, awayMap: awayMap, pick: pick,
     tablet: tablet, tabletLogin: tabletLogin, tabletOpen: tabletOpen, tabletCourt: tabletCourt, tabletOut: tabletOut,
     isAdmin: isAdmin, isStaff: isStaff, me: me, isEntrant: isEntrant, action: action, errText: errText, ERR: ERR,
-    predSubmit: predSubmit, predMineLoad: predMineLoad, predOn: predOn, navOn: navOn, page: page, homeCard: homeCard, myCard: myCard, predDeadline: predDeadline, YE_DECO: YE_DECO, YE_FLAGS: YE_FLAGS, go: go, standalone: standalone, standalonePage: standalonePage,
+    predSubmit: predSubmit, predMineLoad: predMineLoad, predOn: predOn, navOn: navOn, page: page, curView: curView, homeCard: homeCard, myCard: myCard, predDeadline: predDeadline, YE_DECO: YE_DECO, YE_FLAGS: YE_FLAGS, go: go, standalone: standalone, standalonePage: standalonePage,
     onAct: onAct, onInput: onInput, ctx: function () { return ctx; },
   };
 })();

@@ -30,6 +30,8 @@ const db = { state, rev: src.rev || 1, saved_at: src.savedAt || new Date().toISO
 
 // ---- 회원 로그인 ----
 const ROLES = new Map(String(process.env.MOCK_ROLES || '').split(',').filter(Boolean).map(x => x.split(':'))), ROLE_TOK = new Map();
+const visits = [];
+if (process.env.MOCK_VISITS) for (let k = 0; k < 7; k++) { const t0 = Date.now() - k * 864e5, d = new Date(t0 + 9 * 3600e3).toISOString().slice(0, 10); for (let j = 1; j <= [18, 23, 9, 4, 6, 21, 15][k]; j++) ['home', 'wrap', 'week', 'my', 'ddb_review', 'wrap_vs'].forEach((sc, q) => { if (q * 3 < j) visits.push({ day: d, p: 'p' + String(j).padStart(3, '0'), s: sc, n: 1, f: t0 - (j * 11 + q) * 60e3, l: t0 - (j * 7) * 60e3 }); }); }
 const members = { pins: new Map(), sessions: new Map() };
 (process.env.MOCK_MEMBER_PINS || '').split(',').filter(Boolean).forEach(x => { const [pid, pin] = x.split(':'); members.pins.set(pid, { pin, fails: 0, until: 0 }); });
 const activeP = pid => (db.state.players || []).some(p => p.id === pid && p.active !== false);
@@ -219,6 +221,13 @@ const RPC = {
     }
     r.fails = 0; r.until = 0; send(res, 200, JSON.stringify({ token: memberSession(a.pid) }));
   },
+  // 12/23 접속 기록. MOCK_VISITS=1 이면 가짜 방문 몇 줄(화면 확인용)
+  visit_log: (a, res) => { const pid = members.sessions.get(a.token); if (!pid) return fail(res, 'unauthorized'); const d = new Date(now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const v = visits.find(x => x.day === d && x.p === pid && x.s === a.p_screen); if (v) { v.n++; v.l = now(); } else visits.push({ day: d, p: pid, s: a.p_screen, n: 1, f: now(), l: now() }); send(res, 200, 'null'); },
+  visit_report: (a, res) => { if (members.sessions.get(a.token) !== 'p006') return fail(res, 'forbidden'); const on = d => visits.filter(x => x.day === d), ppl = d => new Set(on(d).map(x => x.p)).size, by = {}, sc = {};
+    on(a.d).forEach(x => { const q = by[x.p] = by[x.p] || { p: x.p, first: x.f, last: x.l }; q.first = Math.min(q.first, x.f); q.last = Math.max(q.last, x.l); sc[x.s] = (sc[x.s] || 0) + 1; });
+    send(res, 200, JSON.stringify({ day: a.d, people: ppl(a.d), list: Object.values(by).sort((x, y) => y.last - x.last).map(x => ({ p: x.p, first: new Date(x.first).toISOString(), last: new Date(x.last).toISOString() })),
+      screens: Object.keys(sc).map(k => ({ s: k, people: sc[k] })).sort((x, y) => y.people - x.people), days: [6, 5, 4, 3, 2, 1, 0].map(k => new Date(Date.parse(a.d) - k * 864e5).toISOString().slice(0, 10)).map(d => ({ d, people: ppl(d) })) })); },
   member_check: (a, res) => { const pid = members.sessions.get(a.token); send(res, 200, JSON.stringify(pid && activeP(pid) ? pid : null)); },
   member_change_pin: (a, res) => {
     const pid = members.sessions.get(a.token); if (!pid) return fail(res, 'unauthorized');

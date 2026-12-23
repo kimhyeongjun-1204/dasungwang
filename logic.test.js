@@ -1317,4 +1317,21 @@ test('app.js: 막아 둔 날 문구 두 곳(날 카드 칩·안내 — 12/16 홈
   assert.ok(/> 신청 막기 <span class="muted">\(쉬는 날·마감\)<\/span><\/label>/.test(app));
 });
 
+// ---- 12/23 11:58 김형준 "나만, 오늘 몇명 접속했는지, 어떤 화면 봤는지" ----
+test('visitScreen: 지금 보는 화면 이름 — 결산·VS 창이 떠 있으면 그것, 뚱뚱배는 안쪽 화면, 모르는 화면은 null', () => {
+  assert.strictEqual(L.visitScreen({ tab: 'home' }), 'home');
+  assert.strictEqual(L.visitScreen({ tab: 'home', wrap: true }), 'wrap');
+  assert.strictEqual(L.visitScreen({ tab: 'home', wrap: true, vs: true }), 'wrap_vs');
+  assert.strictEqual(L.visitScreen({ tab: 'ddb', view: 'myreview' }), 'ddb_myreview');
+  assert.strictEqual(L.visitScreen({ tab: 'ddb', view: 'bracket' }), 'ddb');
+  assert.strictEqual(L.visitScreen({ tab: 'signup' }), null);
+  Object.keys(L.VISIT_NAMES).forEach(k => assert.ok(/^[a-z_]{2,20}$/.test(k) && L.VISIT_NAMES[k]));
+});
+test('visitDue: 같은 화면은 30분에 한 번만 보냄, 화면마다 따로', () => {
+  const at = {}, t = 1e12;
+  assert.strictEqual(L.visitDue(at, 'home', t), true); assert.strictEqual(L.visitDue(at, 'home', t + 29 * 60e3), false);
+  assert.strictEqual(L.visitDue(at, 'my', t + 1), true); assert.strictEqual(L.visitDue(at, 'home', t + 30 * 60e3), true);
+  assert.strictEqual(L.visitDue(at, null, t), false);
+});
+
 console.log(`\n${passed} passed`);

@@ -92,6 +92,8 @@ var Remote = (function () {
       memberSetPin: function (pid, pin) { return rpc('member_set_pin', { pid: pid, pin: pin }); },
       // {token} / {error:'wrong', left} / {error:'locked', until}
       memberLogin: function (pid, pin) { return rpc('member_login', { pid: pid, pin: pin }); },
+      visitLog: function (token, screen) { return rpc('visit_log', { token: token, p_screen: screen }); },   // 12/23 접속 기록
+      visitReport: function (token, d) { return rpc('visit_report', { token: token, d: d }); },
       memberCheck: function (token) { return rpc('member_check', { token: token }).then(function (r) { return r || null; }); },
       memberChangePin: function (token, oldPin, newPin) { return rpc('member_change_pin', { token: token, old_pin: oldPin, new_pin: newPin }); },
       memberLogout: function (token) { return rpc('member_logout', { token: token }); },

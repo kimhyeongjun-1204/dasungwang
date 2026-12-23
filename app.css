@@ -1116,3 +1116,14 @@ button.lv-row:disabled { cursor: default; opacity: .7; }
 /* 12/22 새 버전 알림(가운데) */
 .pc-sheet.ver-sheet { top: 50%; bottom: auto; left: 16px; right: 16px; transform: translateY(-50%); border-radius: 20px; text-align: center; }
 .ver-sheet h3 { margin: 0; }
+
+/* 12/23 접속 기록(나만) */
+.vis-n { margin: 6px 0 10px; font-size: 17px; font-weight: 700; } .vis-n b { margin-right: 2px; font-size: 40px; line-height: 1; }
+.vis-days { list-style: none; display: grid; grid-template-columns: repeat(7, 1fr); align-items: end; gap: 6px; margin: 0 0 14px; padding: 0; text-align: center; }
+.vis-days i { display: block; margin: 2px auto 4px; width: 100%; max-width: 30px; min-height: 2px; border-radius: 3px 3px 0 0; background: #C9D1E3; } .vis-days .on i { background: var(--navy); }
+.vis-days b { font-size: 13px; } .vis-days span { font-size: 12px; color: var(--text-2); }
+.vis h3 { margin: 0 0 6px; font-size: 15px; }
+.vis-scr, .vis-who { list-style: none; margin: 0 0 10px; padding: 0; }
+.vis-scr li { position: relative; display: flex; justify-content: space-between; padding: 7px 10px; margin-bottom: 4px; font-size: 14px; } .vis-scr span, .vis-scr b { position: relative; z-index: 1; }
+.vis-scr i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: #E6EBF6; }
+.vis-who { margin-top: 10px; } .vis-who li { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
