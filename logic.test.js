@@ -1334,4 +1334,36 @@ test('visitDue: 같은 화면은 30분에 한 번만 보냄, 화면마다 따로
   assert.strictEqual(L.visitDue(at, null, t), false);
 });
 
+// ---- 12/23 13:36 김형준 "앱 자동 새로고침" → 돌아왔을 때만 자동, 뭔가 하는 중이면 알림 창 ----
+test('autoReloadOk: 다른 앱에서 돌아온 직후 + 보기만 하는 화면이면 자동 새로고침', () => {
+  const ok = o => L.autoReloadOk(Object.assign({ v: 'new', tried: null, backMs: 800, ok: true, tab: 'home', view: null, staff: false, editing: false, dirty: false, busy: false, open: false }, o));
+  assert.strictEqual(ok({}), true);
+  ['week', 'rank', 'plan', 'me', 'records', 'my'].forEach(t => assert.strictEqual(ok({ tab: t }), true, t));
+  ['home', 'bracket', 'standings', 'review', 'myreview'].forEach(v => assert.strictEqual(ok({ tab: 'ddb', view: v }), true, v));
+});
+test('autoReloadOk: 보고 있던 중 · 돌아온 지 오래 · 예측 고르는 중 · 진행 도우미 화면 · 저장 전 · 창이 열림 · 로그인 전이면 안 함', () => {
+  const ok = o => L.autoReloadOk(Object.assign({ v: 'new', tried: null, backMs: 800, ok: true, tab: 'home', view: null, staff: false, editing: false, dirty: false, busy: false, open: false }, o));
+  assert.strictEqual(ok({ backMs: null }), false, '계속 보고 있던 중');
+  assert.strictEqual(ok({ backMs: 4001 }), false, '확인이 늦게 끝나 이미 쓰는 중');
+  assert.strictEqual(ok({ tab: 'plan', editing: true }), false); assert.strictEqual(ok({ tab: 'week', staff: true }), false);
+  assert.strictEqual(ok({ tab: 'rank', staff: true }), true, '도우미도 순위 화면이면 됨');
+  ['admin', 'signup', 'nope'].forEach(t => assert.strictEqual(ok({ tab: t }), false, t));
+  ['pred', 'score', 'ref', 'admin', null].forEach(v => assert.strictEqual(ok({ tab: 'ddb', view: v }), false, String(v)));
+  ['dirty', 'busy', 'open'].forEach(k => assert.strictEqual(ok({ [k]: true }), false, k));
+  assert.strictEqual(ok({ ok: false }), false);
+});
+test('autoReloadOk: 같은 버전으로 한 번 새로고침했는데 그대로면 다시 안 함(반복 막기)', () => {
+  const o = { v: 'new', tried: 'new', backMs: 1, ok: true, tab: 'home' };
+  assert.strictEqual(L.autoReloadOk(o), false); assert.strictEqual(L.autoReloadOk(Object.assign({}, o, { tried: 'old' })), true);
+});
+
+test('verWait: 적는 중 · 예측 고르는 중 · 저장 전 · 창 열림 · 경기 진행 화면이면 알림도 미룸, 보기만 하면 물어봄', () => {
+  const w = o => L.verWait(Object.assign({ tab: 'home', view: null, staff: false, editing: false, dirty: false, busy: false, open: false }, o));
+  ['editing', 'dirty', 'busy', 'open'].forEach(k => assert.strictEqual(w({ [k]: true }), true, k));
+  assert.strictEqual(w({ tab: 'week', staff: true }), true); assert.strictEqual(w({ tab: 'week' }), false);
+  ['score', 'ref', 'admin'].forEach(v => assert.strictEqual(w({ tab: 'ddb', view: v }), true, v));
+  ['home', 'bracket', 'pred'].forEach(v => assert.strictEqual(w({ tab: 'ddb', view: v }), false, v));
+  ['home', 'rank', 'my', 'admin'].forEach(t => assert.strictEqual(w({ tab: t }), false, t));
+});
+
 console.log(`\n${passed} passed`);

@@ -1085,6 +1085,18 @@ var Logic = (function () {
     var k = o.wrap ? (o.vs ? 'wrap_vs' : 'wrap') : o.tab === 'ddb' && (o.view === 'review' || o.view === 'myreview') ? 'ddb_' + o.view : o.tab;
     return VISIT_NAMES[k] ? k : null;
   }
+  // 새 버전 자동 새로고침(2026-12-23 13:36 김형준): 다른 앱에서 막 돌아왔고(4초 안) 보기만 하는 화면일 때만. 나머지는 알림 창으로 물어봄
+  //  o = { v: 새 버전, tried: 자동으로 시도한 버전, backMs: 돌아온 뒤 지난 시간(보고 있던 중이면 null), ok: 로그인됨, tab, view, staff, editing, dirty, busy, open }
+  function autoReloadOk(o) {
+    if (!o.ok || o.backMs == null || o.backMs > 4000 || o.v === o.tried || o.editing || o.dirty || o.busy || o.open) return false;
+    if (o.tab === 'ddb') return ['home', 'bracket', 'standings', 'review', 'myreview'].indexOf(o.view) >= 0;
+    if (o.tab === 'week') return !o.staff;   // 도우미·돼장의 이번 주 = 경기 진행 화면
+    return ['home', 'rank', 'plan', 'me', 'records', 'my'].indexOf(o.tab) >= 0;
+  }
+  // 뭔가 하는 중이면 알림 창도 미룸: 알림을 띄우면 화면을 다시 그려 적던 글자가 지워짐
+  function verWait(o) {
+    return !!(o.editing || o.dirty || o.busy || o.open || (o.tab === 'week' && o.staff) || (o.tab === 'ddb' && ['score', 'ref', 'admin'].indexOf(o.view) >= 0));
+  }
   function visitDue(at, key, now) {   // 같은 화면은 30분에 한 번만 서버로
     if (!key || (at[key] && now - at[key] < 30 * 60000)) return false;
     at[key] = now; return true;
@@ -1147,7 +1159,7 @@ var Logic = (function () {
     mulberry32: mulberry32, wednesdays: wednesdays, seasonDays: seasonDays, isOfficial: isOfficial, playersOf: playersOf,
     weekTally: weekTally, standings: standings, tierOf: tierOf, skillOf: skillOf, HEAT: HEAT,
     generatePool: generatePool, validateWeek: validateWeek, parseBand: parseBand,
-    VISIT_NAMES: VISIT_NAMES, visitScreen: visitScreen, visitDue: visitDue,
+    VISIT_NAMES: VISIT_NAMES, visitScreen: visitScreen, visitDue: visitDue, autoReloadOk: autoReloadOk, verWait: verWait,
     RULE_ARITY: RULE_ARITY, ruleText: ruleText, ruleViolation: ruleViolation, regenPool: regenPool, applyPlan: applyPlan, tierShift: tierShift, tierCandidates: tierCandidates, shiftTarget: shiftTarget,
   };
 })();
