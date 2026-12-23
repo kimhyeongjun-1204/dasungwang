@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var L = window.Logic, R = window.Remote;
-  var KEY = { me: 'ddw-me', draft: 'ddw-draft', tab: 'ddw-tab', tabS: 'ddw-tab-s', wview: 'ddw-wview', pushFor: 'ddw-push-for' };
+  var KEY = { me: 'ddw-me', draft: 'ddw-draft', tab: 'ddw-tab', tabS: 'ddw-tab-s', autoV: 'ddw-auto-v', wview: 'ddw-wview', pushFor: 'ddw-push-for' };
   function saveTab(v) { LS.set(KEY.tab, v); SS.set(KEY.tabS, v); }   // 12/22 세션에도: 새로고침이면 그 탭으로
   var SKEY = { week: 'ddw-week', sec: 'ddw-sec' };
   // 회원 로그인 (2026-11-26): 조 → 이름 → 비밀번호 4자리. 서버가 준 회원 토큰을 이 기기에 기억(1년), 이름 바꾸기는 없음
@@ -2070,10 +2070,23 @@
     return ui.tab === 'ddb' ? TApp.page() : ui.tab === 'home' ? viewHome() : ui.tab === 'signup' ? viewSignup() : ui.tab === 'records' ? viewRecords() : ui.tab === 'my' ? viewMy() : ui.tab === 'rank' ? viewRank() : ui.tab === 'plan' ? viewPredict() : ui.tab === 'me' ? viewMe() : ui.tab === 'admin' ? viewAdmin() : viewWeek();
   }
   // 12/22 새 버전 알림: 빌드할 때 넣은 DDW_BUILD와 서버의 version.json이 다르면
-  function checkVersion() {
-    if (!window.DDW_BUILD || ui.newVer || !window.fetch) return;
+  // 뭔가 열려 있거나 적는 중인지(새 버전 알림 창은 뺌)
+  function uiOpen() {
+    var a = document.activeElement;
+    return Array.prototype.some.call(document.querySelectorAll('[role="dialog"], [role="alertdialog"]'), function (e) { return !e.classList.contains('ver-sheet'); }) ||
+      Array.prototype.some.call(document.querySelectorAll('input, textarea, select'), function (e) { return e === a || (e.defaultValue !== undefined && ['checkbox', 'radio', 'range', 'file', 'button', 'submit'].indexOf(e.type) < 0 && e.value !== e.defaultValue); });
+  }
+  // back = 다른 앱에서 막 돌아왔을 때. 보기만 하는 화면이면 바로 새로고침, 아니면 알림 창 (12/23 13:36)
+  function checkVersion(back) {
+    var t0 = Date.now();
+    if (!window.DDW_BUILD || (ui.newVer && !back) || !window.fetch) return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (j && j.v && j.v !== window.DDW_BUILD) { ui.newVer = true; render(); }
+      if (!j || !j.v || j.v === window.DDW_BUILD) return;
+      var o = { v: j.v, tried: SS.get(KEY.autoV), backMs: back ? Date.now() - t0 : null, ok: member.ok && !TApp.standalone(), tab: ui.tab, view: ui.tab === 'ddb' ? TApp.curView() : null,
+        staff: ui.admin || ui.op, editing: ui.pred.edit, dirty: dirty(), busy: !!ui.busy, open: uiOpen() };
+      if (L.autoReloadOk(o)) { SS.set(KEY.autoV, j.v); location.reload(); return; }
+      ui.verWait = L.verWait(o);
+      if (!ui.verWait && !ui.newVer) { ui.newVer = true; render(); }
     }, function () { });
   }
   function verDialog() {
@@ -2598,9 +2611,10 @@
     // 12/22 김형준 "새로고침 안 해도 반영될 방법": 돼장 저장을 늘 구독 + 다시 볼 때 다시 읽기 · 새 버전이면 가운데 알림
     var stT = null;
     remote.watchState(function () { clearTimeout(stT); stT = setTimeout(function () { reloadState().then(function (ch) { if (ch) render(); }); }, 400); });
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { visitMark(); reloadState().then(function (ch) { if (ch) render(); }); checkVersion(); } });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { visitMark(); reloadState().then(function (ch) { if (ch) render(); }); checkVersion(true); } });
     setInterval(function () { if (document.visibilityState === 'visible') checkVersion(); }, 5 * 60000);
-    setTimeout(checkVersion, 15000);
+    setTimeout(function () { checkVersion(); }, 15000);
+    setInterval(function () { if (ui.verWait && document.visibilityState === 'visible') checkVersion(); }, 20000);   // 미뤄 둔 새 버전 알림
   }
   try { remote = R.connect(window.DDW_CONFIG, window.supabase); }
   catch (e) { bootView(e.code === 'config' ? 'config.js에 Supabase 주소와 키를 넣어 주세요.' : '데이터를 불러오지 못했어요.', e.code !== 'config'); return; }

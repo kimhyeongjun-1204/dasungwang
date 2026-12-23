@@ -108,8 +108,8 @@ var WrapView = (function () {
       '<div class="wr-top"><div class="wr-segs">' + segs + '</div><div class="wr-top-row"><button class="wr-who-btn" data-act="wr-pick">' + face(ctx, wr.pid) + nm(ctx, wr.pid) + ' ▾</button><button class="wr-vsb" data-act="wr-vs">VS 비교</button>' +
       '<button class="wr-x" data-act="wr-close" aria-label="닫기">✕</button></div></div>' +
       '<div class="wr-card wr-c-' + c.id + '">' + card(ctx, c, wr.pid, cs) + '</div>' +
-      '<div class="wr-nav"><button class="wr-prev" data-act="wr-prev" aria-label="이전"' + (i === 0 ? ' disabled' : '') + '>‹</button><span class="num">' + (i + 1) + ' / ' + cs.length + '</span>' +
-      '<button class="wr-next" data-act="wr-next" aria-label="다음"' + (i === cs.length - 1 ? ' disabled' : '') + '>›</button></div></section>' + (wr.pick ? picker(ctx, wr, wr.people || []) : '');
+      (i > 0 ? '<button class="wr-side wr-prev" data-act="wr-prev" aria-label="이전">‹</button>' : '') + (i < cs.length - 1 ? '<button class="wr-side wr-next" data-act="wr-next" aria-label="다음">›</button>' : '') +
+      '<p class="wr-nav num">' + (i + 1) + ' / ' + cs.length + '</p></section>' + (wr.pick ? picker(ctx, wr, wr.people || []) : '');
   }
 
   // VS: 위는 두 사람 급수 색으로 나눈 대진표, 아래는 항목마다 앞선 쪽만 빨강

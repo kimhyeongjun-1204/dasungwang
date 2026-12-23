@@ -189,6 +189,15 @@ try { V = require('./wrap_view.js'); } catch (e) { }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PM = { a: { id: 'a', name: '가가', group: 'A', grade: '랍스터' }, b: { id: 'b', name: '나나', group: 'A', grade: '소갈비' }, c: { id: 'c', name: '다<다', group: 'A' }, d: { id: 'd', name: '라라', group: 'A' }, e: { id: 'e', name: '마마', group: 'A' } };
 const VCTX = { esc, md: d => (+d.slice(5, 7)) + '/' + (+d.slice(8)), pm: () => PM, gradeCh: { '랍스터': 'lb', '소갈비': 'bf' }, groups: STATE.settings.groups };
+test('12/23 이전·다음 버튼은 카드 양옆 가운데: 쪽수 줄 밖, 첫 장엔 이전 없음 · 마지막 장엔 다음 없음', () => {
+  const cs = W.cards({ data: DATA, state: STATE, preds: [], pid: 'a' }), at = i => V.overlay(VCTX, { pid: 'a', i, cards: cs });
+  const n = h => ['wr-prev', 'wr-next'].map(a => (h.match(new RegExp('<button class="wr-side ' + a + '" data-act="' + a + '"', 'g')) || []).length).join();
+  assert.strictEqual(n(at(0)), '0,1'); assert.strictEqual(n(at(1)), '1,1'); assert.strictEqual(n(at(cs.length - 1)), '1,0');
+  assert.ok(/<p class="wr-nav num">2 \/ \d+<\/p>/.test(at(1)), '아래에는 쪽수만');
+  const css = require('fs').readFileSync(require('path').join(__dirname, 'wrap.css'), 'utf8');
+  assert.ok(/\.wr-side \{[^}]*position: absolute;[^}]*top: 50%; width: 26px;/.test(css) && /\.wr-prev \{ left: -12px; \} \.wr-next \{ right: -12px; \}/.test(css));
+  assert.ok(/\.wr-sheet:not\(\.wr-vs\) \{ overflow: visible; \}/.test(css), '창 밖으로 나온 부분이 안 잘림');
+});
 test('view.overlay: 위 진행 막대 = 카드 수, 지금 카드만 보임, 이전·다음·닫기 버튼, 가운데 대화상자', () => {
   const cs = W.cards({ data: DATA, state: STATE, preds: [], pid: 'a' });
   const h = V.overlay(VCTX, { pid: 'a', i: 1, cards: cs });
