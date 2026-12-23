@@ -199,7 +199,7 @@
   // ---- 클럽 홈 틀: 하단 탭 홈·다승왕·기록 (2026-11-25: 내 기록·관리는 다승왕 안쪽 탭으로 되돌림) ----
   var DSW_TABS = ['week', 'rank', 'plan', 'me', 'admin'];   // 12/18 14:38 김형준 "하단 내 정보 탭 사라졌어" → 내 정보는 다시 하단(12/17 다승왕 안쪽 탭은 뺌)
   function bottomNav() {
-    var on = DSW_TABS.indexOf(ui.tab) >= 0 ? 'week' : ui.tab;
+    var on = DSW_TABS.indexOf(ui.tab) >= 0 ? 'week' : ui.tab === 'ddb' && !TApp.navOn(todayKST()) ? 'home' : ui.tab;   // 12/22 지난 대회 리뷰는 홈에서 들어감
     // 뚱뚱배(2026-12-01): 대회 기간(공개된 대회가 30일 안~다음 날)엔 기록 자리에 뚱뚱배, 기록은 내 정보 안에서
     // 12/16 김형준 "운동 참가 메뉴는 안 쓰니 없애줘": 참가 탭 뺌(viewSignup 코드는 남김 — 다시 쓰면 홈 다음 자리에 참가 탭만 되살림)
     var fifth = TApp.navOn(todayKST()) ? ['ddb', TApp.LABEL, '🏆'] : ['records', '기록', '🏆'];
@@ -230,7 +230,8 @@
     var hero = Club.heroEvent(t), dswOff = Club.dswPaused(t);   // 12/17 김형준: 토요일(12/19)까지 다승왕 상자 내림, 뚱뚱배 상자가 메인
     // 12/18 외부 검토 "당일엔 뚱뚱배가 4번 나옴": 대회 상자가 뜨는 대회 날엔 행사 카드·다가오는 일정에서 그날을 뺌(상자가 입구)
     var hc = TApp.homeCard(), tday = hc && TApp.cur() && TApp.cur().date === t ? t : null;
-    out += hc;   // 뚱뚱배 대회 카드 (대회 기간에만, tourney_view.js)
+    var past = hc && !TApp.navOn(t);   // 12/22 지난 대회: 리뷰 카드만, 다승왕 카드 아래로
+    if (!past) out += hc;   // 뚱뚱배 대회 카드 (대회 기간에만, tourney_view.js)
     if (hero || !dswOff) out += '<h2 class="home-h">진행 중</h2>';
     if (hero) out += '<a class="ev-card cb" href="' + esc(hero.live) + '" target="_blank" rel="noopener"><span class="cb-tags"><span class="ev-tag">D-DAY · 오늘</span><span class="cb-vs"><i class="cb-blue">청팀</i><b>VS</b><i class="cb-white">백팀</i></span></span>' +
       '<span class="ev-title cb-title" aria-label="' + esc(hero.short) + '"><span class="c1">청</span><span class="c2">백</span><span class="c3">전</span></span>' +
@@ -241,6 +242,7 @@
       '<span class="ev-bar" aria-label="시즌 진행 ' + h.done + '/' + h.total + '주"><i style="width:' + pct + '%"></i></span>' +
       '<span class="ev-meta num">' + (h.first ? md(h.first) + '–' + md(h.last) : '') + ' · ' + h.done + '/' + h.total + '주 완료</span>' +
       '<span class="ev-act"><span>' + nextTxt + tier + '</span><b>바로가기 ›</b></span></button>';
+    if (past) out += hc;
     var evs = Club.EVENTS.filter(function (e) { return e.date >= t && e !== hero && e.date !== tday; });
     var dswMini = hero && !dswOff ? '<button class="ev-mini dsw-mini" data-act="tab" data-v="week"><span class="ev-dday">' + esc(st) + '</span><b>돼지지옥 다승왕전</b>' +
       '<small class="num">' + h.done + '/' + h.total + '주 완료 · ' + esc(nextTxt) + '</small><span class="ev-link">바로가기 ›</span></button>' : '';
