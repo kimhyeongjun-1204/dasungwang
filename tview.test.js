@@ -45,7 +45,7 @@ function mkSetup() {
       M('3-1', '3', 1, '3t1', '3t2'), M('3-2', '3', 2, '3t2', '3t3'), M('3-3', '3', 3, '3t3', '3t1')],
   };
 }
-const D = (a, b) => ({ status: 'done', court: null, score_a: a, score_b: b, version: 9, finished_at: 1 });
+const D = (a, b) => ({ status: 'done', court: null, score_a: a, score_b: b, version: a + b + 2, finished_at: 1 });   // version = 시작 1 + 누른 횟수 + 끝내기 1(운영과 같게)
 const P = (court, a, b) => ({ status: 'playing', court, score_a: a, score_b: b, version: 3 });
 // 진행 중: 1-1 끝(1t1 이김), 1-2 1코트 진행, 2-1 2코트 진행
 const LIVE_MID = { '1-1': D(21, 17), '1-2': P(1, 14, 11), '2-1': P(2, 9, 12) };
@@ -740,10 +740,10 @@ test('12/17 계단식 상위 5팀(poTeams): 시상대는 마지막 칸(l4) 끝�
 
 // ---- 12/17 대회 리뷰 화면 ----
 function fullDone() {
-  const { s, live } = poDone();
+  const p = poDone(), s = p.s, live = JSON.parse(JSON.stringify(p.live));   // 테스트끼리 점수를 바꿔도 안 섞이게 복사
   const T0 = Date.parse('2026-12-18T08:30:00Z');
   const sc = { '2-1': [21, 15], '2-2': [21, 19], '2-3': [12, 21], '2-4': [21, 20], '2-5': [21, 9], '2-6': [21, 18], '3-1': [21, 5], '3-2': [21, 17], '3-3': [16, 21] };
-  Object.keys(sc).forEach((id, i) => { live[id] = { status: 'done', court: null, played_court: id[0] === '2' ? 2 : 3, score_a: sc[id][0], score_b: sc[id][1], version: 9,
+  Object.keys(sc).forEach((id, i) => { live[id] = { status: 'done', court: null, played_court: id[0] === '2' ? 2 : 3, score_a: sc[id][0], score_b: sc[id][1], version: sc[id][0] + sc[id][1] + 2,
     started_at: new Date(T0 + i * 15 * 60000).toISOString(), finished_at: new Date(T0 + (i * 15 + 12 + i) * 60000).toISOString() }; });
   return { s, live };
 }
@@ -1281,4 +1281,26 @@ test('12/23 날짜가 지나도 절반도 못 치렀거나 플레이오프 결�
   assert.strictEqual(draw('homeCard', { live: LIVE_MID, today: '2026-12-22', ui: { me: 'p01' } }).html, '');
   const f = fullDone(); f.s.matches.filter(m => m.stage === 'final').forEach(m => { delete f.live[m.id]; });
   assert.strictEqual(draw('homeCard', { setup: f.s, live: f.live, today: '2026-12-22', ui: { me: 'p01' } }).html, '');
+});
+test('12/23 리뷰 화면: 임의로 채운 경기는 골든 포인트에서 빠지고, 몇 경기를 뺐는지 밝힘', () => {
+  const f = fullDone(), lg = f.s.matches.filter(m => m.stage !== 'final');
+  const x = lg[0], tg = x.target || 21, L = f.live[x.id];
+  const gold = h => +((h.match(/골든 포인트 <b class="num">(\d+)</) || [])[1] || 0), o = { setup: f.s, live: f.live, today: '2026-12-22', ui: { me: 'p01' } };
+  const w = L.score_a > L.score_b; L.score_a = w ? tg : tg - 1; L.score_b = w ? tg - 1 : tg; L.version = tg * 2 + 1;
+  const n1 = gold(draw('review', o).html); assert.ok(n1 >= 1);
+  L.version = 5;   // 누른 횟수보다 점수가 큼
+  const h = draw('review', o).html;
+  assert.strictEqual(gold(h), n1 - 1);
+  assert.ok(/점수를 간단히 넣은 경기[\s\S]{0,40}1경기/.test(h) && /승패만 세고 점수는 뺐어요/.test(h));
+});
+test('12/23 10:03 김형준 "이상한 경기들은 그냥 리뷰에 넣지 말고": 내 경기 목록에 승패는 두고 점수는 안 보임 + 이유 한 줄', () => {
+  const f = fullDone(), o = { setup: f.s, live: f.live, today: '2026-12-22', ui: { me: 'p01' } };
+  const rows = h => h.match(/<li class="tv-rv-gm (win|lose)">[\s\S]*?<\/li>/g) || [];
+  const before = draw('myreview', o).html; assert.ok(!/간단히 넣은 경기/.test(before));
+  const m = f.s.matches.filter(x => (x.a === '1t1' || x.b === '1t1') && x.stage === 'league')[0], L = f.live[m.id]; L.version = 5;
+  const h = draw('myreview', o).html, sc = m.a === '1t1' ? L.score_a + ':' + L.score_b : L.score_b + ':' + L.score_a;
+  assert.strictEqual(rows(h).length, rows(before).length, '경기는 그대로');
+  assert.strictEqual(rows(h).filter(r => /<b class="muted">–<\/b>/.test(r)).length, 1);
+  assert.strictEqual(rows(h).filter(r => r.includes('>' + sc + '<')).length, rows(before).filter(r => r.includes('>' + sc + '<')).length - 1);
+  assert.ok(/막바지에 점수를 간단히 넣은 경기라 점수를 안 적었어요/.test(h));
 });

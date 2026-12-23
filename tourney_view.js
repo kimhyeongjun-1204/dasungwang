@@ -777,7 +777,7 @@ var TView = (function () {
     var a = R.awards;
     if (a.thriller) out.push(['😱', '<b class="num">' + hi(a.thriller.match) + '</b>, ' + (a.thriller.value === 1 ? '한 점 차 혈투' : a.thriller.value + '점 차 접전'), vsOf(a.thriller.match)]);
     if (a.bigwin && (!a.thriller || a.bigwin.match !== a.thriller.match)) out.push(['💥', '<b class="num">' + hi(a.bigwin.match) + '</b> 대승', winOf(a.bigwin.match) + ', ' + a.bigwin.value + '점 차로 눌렀다']);
-    var gold = (s.matches || []).filter(function (m) { var x = L(m.id), tg = +m.target || 21; return x && x.status === 'done' && Math.max(x.score_a, x.score_b) === tg && Math.min(x.score_a, x.score_b) === tg - 1; });
+    var gold = (s.matches || []).filter(function (m) { var x = L(m.id), tg = +m.target || 21; return x && x.status === 'done' && !TT().roughMatch(m, x) && Math.max(x.score_a, x.score_b) === tg && Math.min(x.score_a, x.score_b) === tg - 1; });
     if (gold.length) out.push(['⚡', '골든 포인트 <b class="num">' + gold.length + '</b>번', '동점에서 마지막 한 점으로 끝난 경기']);   // 21점·25점 조가 섞여 있어 점수는 안 씀
     if (a.streak) out.push(['🔥', a.streak.teams.slice(0, 2).map(function (id) { return tnH(s, id, pm); }).join(', ') + ' <b class="num">' + a.streak.value + '</b>연승 질주', '대회에서 가장 긴 연승']);
     if (a.longest) out.push(['⏱️', '<b class="num">' + a.longest.value + '</b>분 마라톤', vsOf(a.longest.match)]);
@@ -837,9 +837,9 @@ var TView = (function () {
       '<ul class="tv-rv-list">' + line('베스트 경기', mr.best) + line('아쉬운 경기', mr.worst) +
       (mr.streak >= 2 ? '<li><span>최다 연승</span><b>' + mr.streak + '연승</b></li>' : '') + (mr.mins ? '<li><span>코트에 있던 시간</span><b>' + esc(hmLen(mr.mins)) + '</b></li>' : '') + '</ul>' +
       (ms.length ? '<h3 class="tv-rv-gh">내 경기 <span class="num">' + ms.length + '</span></h3><ul class="tv-rv-gms">' + ms.map(function (m) {
-        var x = sc(m), w = x[0] > x[1];
-        return '<li class="tv-rv-gm ' + (w ? 'win' : 'lose') + '"><i>' + (w ? '승' : '패') + '</i><span>' + (isPo(m) ? '<small>' + esc(TT().stageName(m)) + '</small> ' : '') + 'vs ' + tnH(s, oppOf(m), pm) + '</span><b class="num">' + x.join(':') + '</b></li>';
-      }).join('') + '</ul>' : '') + '</section>';
+        var x = sc(m), w = x[0] > x[1], rough = TT().roughMatch(m, live[m.id]);   // 12/23 임의로 채운 점수는 안 보임
+        return '<li class="tv-rv-gm ' + (w ? 'win' : 'lose') + '"><i>' + (w ? '승' : '패') + '</i><span>' + (isPo(m) ? '<small>' + esc(TT().stageName(m)) + '</small> ' : '') + 'vs ' + tnH(s, oppOf(m), pm) + '</span>' + (rough ? '<b class="muted">–</b>' : '<b class="num">' + x.join(':') + '</b>') + '</li>';
+      }).join('') + '</ul>' + (ms.some(function (m) { return TT().roughMatch(m, live[m.id]); }) ? '<p class="small muted">– 는 막바지에 점수를 간단히 넣은 경기라 점수를 안 적었어요.</p>' : '') : '') + '</section>';
   }
   function myPicks(st) {   // 내 예측: 로그인으로 읽은 것, 없으면 마감 뒤 공개된 목록에서
     var me = TApp.me(), x = !st.predMine && st.pred && (st.pred.list || []).filter(function (y) { return y.p === me; })[0];
@@ -886,7 +886,9 @@ var TView = (function () {
       '<li><span>2점 차 이내 접전</span><b>' + R.close + '경기</b></li>' +
       (R.startAt ? '<li><span>첫 경기 ~ 마지막 경기</span><b>' + hhmm(R.startAt) + ' ~ ' + hhmm(R.endAt) + '</b></li>' : '') +
       (cs ? '<li><span>코트별 경기</span><b>' + esc(cs) + '</b></li>' : '') +
-      (left ? '<li><span>안 치른 경기</span><b>' + left + '경기</b></li>' : '') + '</ul></section>';
+      (left ? '<li><span>안 치른 경기</span><b>' + left + '경기</b></li>' : '') +
+      (R.rough ? '<li><span>점수를 간단히 넣은 경기</span><b>' + R.rough + '경기</b></li>' : '') + '</ul>' +
+      (R.rough ? '<p class="small muted">간단히 넣은 경기는 승패만 세고 점수는 뺐어요.</p>' : '') + '</section>';
     out += '<button class="btn primary block tv-rv-copy" data-act="t-v-rvcopy">밴드에 올릴 결과 글 복사</button>';
     return rvTabs('review') + '<div class="tv-rv">' + out + '</div>';
   }
