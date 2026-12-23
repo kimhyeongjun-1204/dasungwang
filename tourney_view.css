@@ -474,3 +474,16 @@ u.tv-meu { background: none; padding: 0; }
 /* 12/18 내 경기 줄: 상대 이름 크게 + 상대 지금 순위 */
 .tv-mq-b > b { font-size: 17px; }
 .tv-mq-rk { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EEF0F6; color: #2B3256; font-size: 13px; font-weight: 800; vertical-align: 2px; }
+
+/* 12/22 리뷰 탭 두 개 · 내 뚱뚱배 */
+.tv-rvtabs { margin-bottom: 0; }
+.tv-rv-gh { margin: 14px 0 4px; font-size: 15px; }
+.tv-rv-gms { list-style: none; margin: 0; padding: 0; }
+.tv-rv-gm { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line, #E6DDE2); font-size: 14px; }
+.tv-rv-gm > i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; font-style: normal; font-weight: 800; font-size: 13px; background: var(--surface-2, #F4F5F8); color: var(--text-2); }
+.tv-rv-gm.win > i { background: var(--g, #2E8B57); color: #fff; }
+.tv-rv-gm > span { word-break: keep-all; }
+.tv-rv-gm small { font-size: 12px; font-weight: 700; color: var(--text-2); }
+.tv-rv-gm > b { font-size: 16px; } .tv-rv-gm.lose > b { color: var(--text-2); }
+.tv-rv-mypred em { margin-left: 6px; font-style: normal; font-weight: 700; color: var(--text-2); }
+.tv-rv-mypred em.tv-rv-hit { color: var(--win-text); }

@@ -1070,4 +1070,12 @@ test('12/16 하단 탭이 4개가 되자(참가 뺌) 5칸 격자에 왼쪽으로
   assert.ok(!/repeat\(5, 1fr\)/.test(r) && /grid-auto-flow: column/.test(r) && /grid-auto-columns: minmax\(0, 1fr\)/.test(r), r);
 });
 
+test('12/22 홈: 대회 중엔 뚱뚱배 상자가 맨 위, 지나면 리뷰 카드가 다승왕 카드 아래. 하단 메뉴는 리뷰를 볼 때 홈에 불', () => {
+  const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8'), h = app.match(/function viewHome\(\) \{[\s\S]*?\n  \}\n/)[0];
+  assert.ok(/var past = hc && !TApp\.navOn\(t\);/.test(h) && /if \(!past\) out \+= hc;/.test(h));
+  assert.ok(h.indexOf('if (past) out += hc;') > h.indexOf('돼지지옥 다승왕전</span>') && h.indexOf('if (past) out += hc;') < h.indexOf("var evs = "));
+  const nav = app.match(/function bottomNav\(\) \{[\s\S]*?\n  \}\n/)[0];
+  assert.ok(/ui\.tab === 'ddb' && !TApp\.navOn\(todayKST\(\)\) \? 'home'/.test(nav), nav.slice(0, 300));
+});
+
 Promise.all(pending).then(() => console.log(`\n${passed} passed`));

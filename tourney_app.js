@@ -241,7 +241,8 @@ var TApp = (function () {
     return out;   // 12/16 김형준 "관리탭은 없어도 됨": 관리는 다승왕 관리 화면의 '🏆 뚱뚱배 대회 관리'(t-admin)로만
   }
   function curView() {
-    var ok = tabs().map(function (x) { return x[0]; }).concat(st.ref ? ['ref'] : [], isStaff() ? ['score'] : [], isAdmin() ? ['admin'] : [], cur() && predOn() ? ['pred'] : []);
+    var tb = tabs().map(function (x) { return x[0]; });
+    var ok = tb.concat(tb.indexOf('review') >= 0 ? ['myreview'] : [], st.ref ? ['ref'] : [], isStaff() ? ['score'] : [], isAdmin() ? ['admin'] : [], cur() && predOn() ? ['pred'] : []);
     var v = st.view;
     if (!v || ok.indexOf(v) < 0) v = !cur() && isAdmin() ? 'admin' : 'home';
     return v;
@@ -264,8 +265,9 @@ var TApp = (function () {
     var head = t ? '<header class="tq-head art">' + YE_SPARKS + '<div class="tq-art"><h1 class="tq-title">' + esc(t.name) + '</h1></div></header>'   // 12/17 15:05 김형준 "밑에 일시는 필요없음" → 칠판 뺌
       : '<header class="tq-head"><span class="tq-flags" aria-hidden="true"></span><span class="tq-lights" aria-hidden="true"></span><span class="tq-ribbon">' + LABEL + '</span>' +
         '<h1 class="tq-title">' + (st.loading ? '불러오는 중…' : '열린 대회가 없어요') + '</h1></header>';
-    var nav = t || isAdmin() ? '<nav class="tabs tq-tabs" role="tablist">' + tabs().map(function (x) {
-      return '<button role="tab" data-act="t-go" data-v="' + x[0] + '" aria-selected="' + (v === x[0]) + '">' + x[1] + '</button>';
+    var rv = v === 'review' || v === 'myreview';   // 12/22 대회가 지난 뒤 리뷰는 화면 안 탭 두 개만(전체 리뷰 | 내 뚱뚱배)
+    var nav = rv && !navOn(ctx.today()) ? '' : t || isAdmin() ? '<nav class="tabs tq-tabs" role="tablist">' + tabs().map(function (x) {
+      return '<button role="tab" data-act="t-go" data-v="' + x[0] + '" aria-selected="' + (v === x[0] || (v === 'myreview' && x[0] === 'review')) + '">' + x[1] + '</button>';
     }).join('') + '</nav>' : '';
     var body = st.err ? '<section class="card empty"><b>' + esc(st.err) + '</b><button class="btn" data-act="t-reload">다시 불러오기</button></section>'
       : !t && v !== 'admin' ? '<section class="card empty"><b>' + (st.loading ? '불러오는 중…' : '공개된 대회가 아직 없어요.') + '</b></section>'
