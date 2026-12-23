@@ -789,7 +789,7 @@ test('12/22 새로고침해도 보던 탭 · 돼장 저장 바로 반영 · 새 
   assert.ok(/version\.json/.test(bld) && /window\.DDW_BUILD = /.test(bld), '빌드: version.json + DDW_BUILD');
   assert.ok(/createHash\('sha1'\)\.update\(\[[^\]]*\bwrap, wrapv\b[^\]]*\]/.test(bld), '결산 파일이 바뀌어도 새 버전');
   ['cv', 'lb', 'bf', 'lm', 'pk', 'ck'].forEach(g => assert.ok(fs.existsSync(path.join(__dirname, 'icons', 'face-' + g + '.webp')), 'icons/face-' + g));
-  assert.ok(/fetch\('version\.json\?t=' \+ Date\.now\(\), \{ cache: 'no-store' \}\)/.test(app) && /j\.v !== window\.DDW_BUILD\) \{ ui\.newVer = true; render\(\);/.test(app) && /새 버전이 나왔어요/.test(app) && /data-act="ver-reload"/.test(app), '앱: 새 버전 알림');
+  assert.ok(/fetch\('version\.json\?t=' \+ Date\.now\(\), \{ cache: 'no-store' \}\)/.test(app) && /j\.v === window\.DDW_BUILD\) return;/.test(app) && /!ui\.newVer\) \{ ui\.newVer = true; render\(\); \}/.test(app) && /새 버전이 나왔어요/.test(app) && /data-act="ver-reload"/.test(app), '앱: 새 버전 알림');
 });
 test('12/18 수기 결과 넣기: schema.sql에 t_staff_result(운영자·돼장, 잠금, 점수 규칙, 끝난 경기는 막음, 기록), 앱 remote.tStaffResult', () => {
   const sql = fs.readFileSync(path.join(__dirname, 'supabase', 'schema.sql'), 'utf8');
@@ -1068,6 +1068,15 @@ test('12/16 하단 탭이 4개가 되자(참가 뺌) 5칸 격자에 왼쪽으로
   const css = fs.readFileSync(path.join(__dirname, 'app.css'), 'utf8');
   const r = css.match(/\.bnav \.in \{[^}]*\}/)[0];
   assert.ok(!/repeat\(5, 1fr\)/.test(r) && /grid-auto-flow: column/.test(r) && /grid-auto-columns: minmax\(0, 1fr\)/.test(r), r);
+});
+
+test('12/23 자동 새로고침: 돌아올 때만 checkVersion(true), 되면 시도한 버전을 적고 새로고침, 아니면 알림 창', () => {
+  const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8'), cv = app.match(/function checkVersion\(back\) \{[\s\S]*?\n  \}\n/)[0];
+  assert.ok(/L\.autoReloadOk\(/.test(cv) && /SS\.set\(KEY\.autoV, j\.v\); location\.reload\(\); return;/.test(cv), cv);
+  assert.ok(/reloadState\(\)\.then\(function \(ch\) \{ if \(ch\) render\(\); \}\); checkVersion\(true\);/.test(app));
+  assert.ok(/=== 'visible'\) checkVersion\(\); \}, 5 \* 60000\)/.test(app) && /setTimeout\(function \(\) \{ checkVersion\(\); \}, 15000\)/.test(app), '켜 둔 채 확인할 땐 알림만');
+  assert.ok(/ui\.verWait = L\.verWait\(o\);\s*if \(!ui\.verWait && !ui\.newVer\) \{ ui\.newVer = true; render\(\); \}/.test(cv), '하는 중이면 다시 그리지 않고 미룸(적던 글자가 지워짐)');
+  assert.ok(/if \(ui\.verWait && document\.visibilityState === 'visible'\) checkVersion\(\); \}, 20000\)/.test(app), '미룬 알림은 20초마다 다시 봄');
 });
 
 test('12/23 접속 기록: 로그인한 회원만 보내고 실패해도 조용함, 카드는 나(p006)만, 서버 화면 목록 = 앱 목록', () => {
