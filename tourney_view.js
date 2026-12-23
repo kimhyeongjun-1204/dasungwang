@@ -692,9 +692,17 @@ var TView = (function () {
 
   // ================= 12/17 대회 리뷰 (김형준 "경기 다 끝나면 바로 볼 수 있게, 청백전 아이디어 참조 + 보다 개선") =================
   // 열리는 때: 스페셜 뺀 모든 경기 끝 + 조마다 최종 순위가 나옴(플레이오프까지, 동률 추첨 대기도 포함)
+  // 12/23 리뷰용 대진: 대회 날짜가 지났으면 치른 경기만으로 마감(12/18에 2경기가 결과 없이 남아 리뷰가 안 열렸음). 원본은 안 건드림
+  //  당일이거나 절반도 못 치렀으면 그대로 → '다 끝남'이 아니라서 리뷰가 안 열림
+  function rvSetup(t, live, today) {
+    var s = t.setup; if (!(t.date && today > t.date)) return s;
+    var done = (s.matches || []).filter(function (m) { return live[m.id] && live[m.id].status === 'done'; });
+    if (done.length === (s.matches || []).length || done.length * 2 < (s.matches || []).length) return s;
+    var out = {}; Object.keys(s).forEach(function (k) { out[k] = s[k]; }); out.matches = done; return out;
+  }
   function reviewReady(ctx, st) {
     var t = TApp.cur(); if (!t || !t.setup) return false;
-    var s = t.setup, live = st.live || {};
+    var live = st.live || {}, s = rvSetup(t, live, ctx.today());
     if (!TT().review(s, live).allDone) return false;
     return (s.groups || []).every(function (g) {
       if (g.format === 'special') return true;
@@ -838,7 +846,7 @@ var TView = (function () {
     return st.predMine || (x && x.picks) || null;
   }
   function viewMyReview(ctx, st) {
-    var s = TApp.cur().setup, live = st.live || {}, pm = ctx.pm(), esc = ctx.esc, teams = teamsOf(s, TApp.me()).filter(function (t) { return (groupById(s, t.group) || {}).format !== 'special'; }), picks = myPicks(st);
+    var live = st.live || {}, s = rvSetup(TApp.cur(), live, ctx.today()), pm = ctx.pm(), esc = ctx.esc, teams = teamsOf(s, TApp.me()).filter(function (t) { return (groupById(s, t.group) || {}).format !== 'special'; }), picks = myPicks(st);
     var out = teams.map(function (t) { return meCard(ctx, s, live, t); }).join('') ||
       '<section class="card empty"><b>이번 대회에는 안 나갔어요.</b><span class="small muted">다음 뚱뚱배에서 만나요!</span></section>';
     if (picks) {
@@ -851,7 +859,7 @@ var TView = (function () {
     return rvTabs('myreview') + '<div class="tv-rv">' + out + '</div>';
   }
   function viewReview(ctx, st) {
-    var t = TApp.cur(), s = t.setup, pm = ctx.pm(), esc = ctx.esc, live = st.live || {}, me = TApp.me();
+    var t = TApp.cur(), pm = ctx.pm(), esc = ctx.esc, live = st.live || {}, me = TApp.me(), s = rvSetup(t, live, ctx.today()), left = t.setup.matches.length - s.matches.length;
     var R = TT().review(s, live), out = '';
     // 머리: 금빛 밤 + 트로피 돼지 + 숫자 세 개
     out += '<section class="card tv-rv-hero">' + TApp.YE_FLAGS + '<h2>대회 리뷰</h2><p class="tv-rv-sub">' + esc(t.name) + '</p>' +
@@ -877,7 +885,8 @@ var TView = (function () {
       (R.avgMin != null ? '<li><span>한 경기 평균</span><b>' + R.avgMin + '분</b></li>' : '') +
       '<li><span>2점 차 이내 접전</span><b>' + R.close + '경기</b></li>' +
       (R.startAt ? '<li><span>첫 경기 ~ 마지막 경기</span><b>' + hhmm(R.startAt) + ' ~ ' + hhmm(R.endAt) + '</b></li>' : '') +
-      (cs ? '<li><span>코트별 경기</span><b>' + esc(cs) + '</b></li>' : '') + '</ul></section>';
+      (cs ? '<li><span>코트별 경기</span><b>' + esc(cs) + '</b></li>' : '') +
+      (left ? '<li><span>안 치른 경기</span><b>' + left + '경기</b></li>' : '') + '</ul></section>';
     out += '<button class="btn primary block tv-rv-copy" data-act="t-v-rvcopy">밴드에 올릴 결과 글 복사</button>';
     return rvTabs('review') + '<div class="tv-rv">' + out + '</div>';
   }
@@ -951,7 +960,7 @@ var TView = (function () {
     });
     TApp.act('t-v-rvcopy', function (el, ev, ctx) {   // 12/17 결과 글 복사(밴드 붙여넣기)
       var t = TApp.cur(); if (!t) return;
-      var txt = reviewText(t.setup, TApp.st.live || {}, ctx.pm(), t.name), ok = function () { ctx.toast('결과 글을 복사했어요. 밴드 글쓰기에 붙여 넣으세요.'); };
+      var txt = reviewText(rvSetup(t, TApp.st.live || {}, ctx.today()), TApp.st.live || {}, ctx.pm(), t.name), ok = function () { ctx.toast('결과 글을 복사했어요. 밴드 글쓰기에 붙여 넣으세요.'); };
       try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(ok, function () { fallbackCopy(txt) ? ok() : ctx.toast('복사하지 못했어요.'); }); return; } } catch (e) { }
       if (fallbackCopy(txt)) ok(); else ctx.toast('복사하지 못했어요.');
     });
@@ -966,7 +975,7 @@ var TView = (function () {
   return {
     _state: S, groupStory: groupStory, TEAM_CHANGED: TEAM_CHANGED, entName: entName, teamName: teamName, dateLabel: dateLabel, dday: dday, ddayLabel: ddayLabel, groupFace: groupFace, splitGroupName: splitGroupName,
     formatText: formatText, fmtDiff: fmtDiff, hhmm: hhmm, mState: mState, noLabel: noLabel, teamOf: teamOf, myMatches: myMatches, myLine: myLine,
-    courtsNow: courtsNow, teamSummary: teamSummary, matrix: matrix, leagueList: leagueList, poTree: poTree, tieLabel: tieLabel, podium: podium, placeOf: placeOf, pickGroup: pickGroup, reviewText: reviewText, reviewReady: reviewReady,
+    courtsNow: courtsNow, teamSummary: teamSummary, matrix: matrix, leagueList: leagueList, poTree: poTree, tieLabel: tieLabel, podium: podium, placeOf: placeOf, rvSetup: rvSetup, pickGroup: pickGroup, reviewText: reviewText, reviewReady: reviewReady,
   };
 })();
 if (typeof module !== 'undefined') module.exports = TView;

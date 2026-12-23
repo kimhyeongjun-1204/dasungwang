@@ -1257,3 +1257,28 @@ test('12/22 최종 순위(placeOf): 6강 준결승 진 두 팀은 둘 다 3위',
   const pd = need('podium')(s, live, 'q'); assert.strictEqual(pd.state, 'po_done', JSON.stringify(pd));
   assert.deepStrictEqual(pd.top.map(id => need('placeOf')(s, live, id)), [1, 2, 3, 3]);
 });
+// ---- 12/23 실제 12/18 대회: 랍스터 2경기가 결과 없이 남아(하나는 0:0 진행 중) 리뷰가 한 번도 안 열렸음 ----
+test('12/23 안 치른 경기가 남은 대회: 당일엔 그대로 기다리고, 날짜가 지나면 치른 경기만으로 마감', () => {
+  const f = fullDone(), g3 = f.s.groups.filter(g => g.format !== 'special' && !f.s.matches.some(m => m.group === g.id && m.stage && m.stage !== 'league'))[0].id;
+  const lg = f.s.matches.filter(m => m.group === g3), a = lg[lg.length - 1], b = lg[lg.length - 2];
+  delete f.live[a.id]; Object.assign(f.live[b.id], { status: 'playing', score_a: 0, score_b: 0, finished_at: null });
+  const o = { setup: f.s, live: f.live, ui: { me: 'p01' } }, total = f.s.matches.length;
+  assert.ok(!/tv-hrev/.test(draw('homeCard', Object.assign({ today: '2026-12-18' }, o)).html), '당일엔 아직');
+  assert.ok(/tv-hrev/.test(draw('homeCard', Object.assign({ today: '2026-12-22' }, o)).html), '지난 뒤엔 리뷰 카드');
+  const html = draw('review', Object.assign({ today: '2026-12-22' }, o)).html;
+  assert.ok(new RegExp('안 치른 경기[\\s\\S]{0,60}2경기').test(html), '뺀 경기 수를 밝힘');
+  assert.ok(html.indexOf((total - 2) + '') > 0);
+  assert.strictEqual(f.s.matches.length, total, '원래 대진은 안 건드림');
+  assert.ok(!/안 치른 경기/.test(draw('review', { setup: fullDone().s, live: fullDone().live, today: '2026-12-22', ui: { me: 'p01' } }).html));
+});
+test('12/23 rvSetup: 절반보다 적게 치렀으면 마감 안 함, 딱 절반이면 마감', () => {
+  const ms = [1, 2, 3, 4].map(i => ({ id: 'm' + i, group: 'g' })), t = { date: '2026-12-18', setup: { groups: [], teams: [], matches: ms } }, d = n => Object.fromEntries(ms.slice(0, n).map(m => [m.id, { status: 'done' }]));
+  const f = need('rvSetup');
+  assert.strictEqual(f(t, d(1), '2026-12-22'), t.setup);
+  assert.deepStrictEqual(f(t, d(2), '2026-12-22').matches.map(m => m.id), ['m1', 'm2']);
+});
+test('12/23 날짜가 지나도 절반도 못 치렀거나 플레이오프 결승이 없으면 리뷰를 안 엶', () => {
+  assert.strictEqual(draw('homeCard', { live: LIVE_MID, today: '2026-12-22', ui: { me: 'p01' } }).html, '');
+  const f = fullDone(); f.s.matches.filter(m => m.stage === 'final').forEach(m => { delete f.live[m.id]; });
+  assert.strictEqual(draw('homeCard', { setup: f.s, live: f.live, today: '2026-12-22', ui: { me: 'p01' } }).html, '');
+});
