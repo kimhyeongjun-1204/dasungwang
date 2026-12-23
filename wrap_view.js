@@ -17,10 +17,14 @@ var WrapView = (function () {
   function mascot(ctx, pid) { return '<div class="wr-mas" aria-hidden="true">' + big(ctx, pid) + '</div>'; }   // 기록이 적어 자리가 남을 때만 보임(wrap.css @container)
   function row(k, v) { return '<li><span>' + k + '</span><b>' + v + '</b></li>'; }
 
-  function homeCard(ctx, data) {
+  function WR() { return typeof Wrap !== 'undefined' ? Wrap : require('./wrap.js'); }
+  // 12/23 11:36 김형준 "결산 홈 디자인 개선": 첫 장 선수 카드를 홈으로 — 내 급수 색 · 캐릭터 · 머리띠 줄에 이름과 운동 일수
+  function homeCard(ctx, data, me) {
     if (!data || !data.year) return '';
-    return '<button class="wr-home" data-act="wr-open"><span class="wr-home-f" aria-hidden="true">' + ['lb', 'bf', 'pk', 'ck'].map(function (c) { return '<i class="face face-' + c + '"></i>'; }).join('') + '</span>' +
-      '<b>라뚱 ' + data.year + ' 결산</b><small>올해 나는 몇 번 나왔을까?</small><span class="wr-home-go">열어 보기</span></button>';
+    var p = ctx.pm()[me], ch = p ? chOf(ctx, me) : '', n = p ? WR().attendance(data, me).days : 0;
+    return '<button class="wr-home wr-g-' + (ch || 'no') + '" data-act="wr-open"><b class="wr-home-t">라뚱 ' + data.year + ' 결산</b>' +
+      '<span class="wr-home-b"><span>' + (p ? nm(ctx, me) + (n ? ' <em class="num">' + n + '일</em>' : '') : '우리 클럽 한 해') + '</span></span>' +
+      '<img src="' + bigSrc(ch || 'pk') + '" alt=""><span class="wr-home-go">' + (p ? '내 카드 보기' : '결산 보기') + '</span></button>';
   }
   function myRow(ctx, data) {
     if (!data || !data.year) return '';

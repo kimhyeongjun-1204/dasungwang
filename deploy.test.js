@@ -767,7 +767,7 @@ test('12/22 연말 결산: year_wrap(읽기만) · remote.yearWrap · 빌드 · 
   assert.ok(/read\('wrap\.js'\)/.test(bld) && /read\('wrap_view\.js'\)/.test(bld) && /read\('wrap\.css'\)/.test(bld) && /id="app-wrap"/.test(bld));
   const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
   assert.ok(/remote\.yearWrap\(WRAP_YEAR\)/.test(app), '앱 시작 때 결산 데이터 읽기');
-  assert.ok(/WrapView\.homeCard\(wrapCtx\(\), wr\.data\)/.test(app) && /WrapView\.myRow\(wrapCtx\(\), wr\.data\)/.test(app), '홈 카드·내 정보 줄');
+  assert.ok(/WrapView\.homeCard\(wrapCtx\(\), wr\.data, ui\.me\)/.test(app) && /WrapView\.myRow\(wrapCtx\(\), wr\.data\)/.test(app), '홈 카드·내 정보 줄');
   assert.ok(/if \(wr\.open\) html \+= wr\.vs \? WrapView\.versus\(wrapCtx\(\), wr\) : WrapView\.overlay\(wrapCtx\(\), wr\)/.test(app), '열면 가운데 창');
   ['wr-open', 'wr-next', 'wr-prev', 'wr-close', 'wr-pick', 'wr-pick-close', 'wr-who', 'wr-save', 'wr-vs', 'wr-vs-pick', 'wr-vs-who', 'wr-vs-close'].forEach(a => assert.ok(app.indexOf("case '" + a + "'") >= 0, a));
   assert.ok(/Wrap\.cards\(\{ data: wr\.data, state: work, preds: pred\.all, pid: wr\.pid, appCup: wrapCup\(wr\.pid\) \}\)/.test(app), '카드 = wrap.js cards');
