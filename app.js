@@ -1486,7 +1486,6 @@
     out += WrapView.myRow(wrapCtx(), wr.data);   // 12/22 연말 결산
     out += visitCard();
     out += mePinCard() + myOutCard();
-    out += visitNote();
     return out;
   }
   // 비밀번호 바꾸기·로그아웃 (2026-11-27 김형준 "내정보에서 로그아웃", 12/18 "모든 계정에": 이름을 못 찾아도)
@@ -1516,7 +1515,6 @@
         (vis.who ? '<ul class="vis-who">' + r.list.map(function (x) { var a = hm(x.first), b = hm(x.last); return '<li><span>' + esc((P[x.p] && P[x.p].name) || '?') + '</span><span class="num">' + a + (a === b ? '' : ' ~ ' + b) + '</span></li>'; }).join('') + '</ul>' : '') : '') +
       '<p class="small muted">나만 보여요. 어떤 화면을 봤는지는 인원수로만 나와요.</p></section>';
   }
-  function visitNote() { return '<p class="small muted vis-note">앱을 고치는 데 쓰려고 접속 시각과 본 화면을 90일 동안 저장해요. 앱 만든 사람(김형준)만 봐요.</p>'; }
   function myOutCard() {
     return '<section class="card my-out">' + (ui.myOut ?
       '<p><b>이 기기에서 로그아웃할까요?</b><br><span class="small muted">다시 들어올 때 이름과 비밀번호를 넣어야 해요.</span></p><div class="row"><button class="btn danger" data-act="my-logout-ok">로그아웃</button><button class="btn" data-act="my-logout-no">취소</button></div>' :
