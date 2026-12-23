@@ -336,6 +336,21 @@ test('view.picker: VS 상대 고를 땐 나를 빼고 wr-vs-who', () => {
   const h = V.picker(VCTX, { pid: 'a', me: 'a', pick: 'vs' }, Object.values(PM));
   assert.strictEqual((h.match(/data-act="wr-vs-who"/g) || []).length, 4); assert.ok(!/data-v="a"/.test(h));
 });
+// ---- 12/23 11:22 김형준 "내 정보에서의 출석도 업데이트했니" — 앱 신청 표는 12월 초부터 비어 있음 → 기준일까지는 결산(밴드) 기록 ----
+test('monthRows: 기준일까지는 결산 운동일로 통째로 바꾸고, 그 뒤 날짜는 앱 신청 그대로', () => {
+  const data = { year: 2026, asOf: '2026-12-22', days: [{ d: '2026-12-07', run: 1, p: ['a', 'b'] }, { d: '2026-12-12', run: 0, p: ['a'] }, { d: '2026-11-30', run: 1, p: ['a'] }, { d: '2026-12-21', run: 1, p: ['b'] }], events: [] };
+  const app = [{ day: '2026-12-07', entries: [{ player_id: 'c', status: 'in' }] }, { day: '2026-12-11', entries: [{ player_id: 'a', status: 'in' }] }, { day: '2026-12-23', entries: [{ player_id: 'a', status: 'wait' }] }];
+  const r = W.monthRows(data, '2026-12', app);
+  assert.deepStrictEqual(r.map(x => x.day + ':' + x.entries.map(e => e.player_id + e.status).join()), ['2026-12-07:ain,bin', '2026-12-21:bin', '2026-12-23:await'], '취소된 12/11(앱에만 있음)·운동 아닌 행사는 뺌');
+  assert.strictEqual(app.length, 3, '원본은 그대로');
+  assert.strictEqual(W.monthRows(null, '2026-12', app), app, '결산이 없으면 앱 기록');
+  assert.strictEqual(W.monthRows(data, '2025-12', app), app, '다른 해는 앱 기록');
+  assert.strictEqual(W.monthRows(data, '2026-12', null), null, '불러오는 중');
+});
+test('monthRows: 달마다 더하면 결산 운동 일수와 같음', () => {
+  let n = 0; for (let m = 1; m <= 12; m++) W.monthRows(DATA, '2026-' + String(m).padStart(2, '0'), []).forEach(r => { if (r.entries.some(e => e.player_id === 'a')) n++; });
+  assert.strictEqual(n, W.versus({ data: DATA, state: STATE, a: 'a', b: 'b' }).rows.filter(x => x.k === '운동')[0].a);
+});
 test('build.sql: year_wrap upsert 한 줄, 작은따옴표는 두 번', () => {
   const sql = B.toSql({ year: 2026, asOf: '2026-12-23', days: [], events: [{ d: '2026-01-01', kind: 'treat', p: [], what: "it's" }] });
   assert.ok(/^insert into public\.year_wrap \(year, data\) values \(2026, '/.test(sql));

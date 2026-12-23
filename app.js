@@ -1432,7 +1432,7 @@
   // 이달의 출석왕 (2026-11-27): 그 달 지난 날 '신청 완료' 횟수 순위. 같은 수는 같은 순위, 10위까지 + 내 줄
   var rec = { ym: null };
   function attendCard() {
-    var t = todayKST(), ym = rec.ym || t.slice(0, 7), rows = my.rows[ym], P = pm();
+    var t = todayKST(), ym = rec.ym || t.slice(0, 7), rows = Wrap.monthRows(wr.data, ym, my.rows[ym]), P = pm();
     if (!rows && !my.busy[ym]) loadMyMonth(ym);
     var R = rows ? L.attendRank(rows, t) : [], mine = R.filter(function (r) { return r.pid === ui.me; })[0];
     var show = R.filter(function (r) { return r.rank <= 10; });
@@ -1443,13 +1443,17 @@
     return '<section class="card attend"><div class="my-cal-head"><button class="btn sm" data-act="rec-month" data-v="-1" aria-label="지난달">‹</button><h2 class="num">' + (+ym.slice(5, 7)) + '월 출석왕</h2>' +
       '<button class="btn sm" data-act="rec-month" data-v="1" aria-label="다음 달">›</button></div>' +
       (!rows ? '<p class="muted small">불러오는 중…</p>' : R.length ? '<ol class="ar-list">' + show.map(row).join('') + '</ol>' : '<p class="muted small">아직 운동한 기록이 없어요.</p>') +
-      '<p class="small muted">운동 참가 신청이 \'신청 완료\'로 지나간 날을 세요(대기·게스트 빼고, 오늘 것은 내일부터).</p></section>';
+      (bandNote(ym) || '<p class="small muted">운동 참가 신청이 \'신청 완료\'로 지나간 날을 세요(대기·게스트 빼고, 오늘 것은 내일부터).</p>') + '</section>';
+  }
+  function bandNote(ym) {   // 12/23 출석을 어디까지 셌는지
+    var d = wr.data; if (!d || !d.asOf || String(d.year) !== ym.slice(0, 4) || ym > d.asOf.slice(0, 7)) return '';
+    return '<p class="small muted">밴드 참가신청 기준이에요' + (ym === d.asOf.slice(0, 7) ? ' · ' + md(d.asOf) + '까지 셌어요' : '') + '.</p>';
   }
   function ymShift(ym, k) { var d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + k, 1)); return d.toISOString().slice(0, 7); }
   function viewMy() {
     var t = todayKST(), P = pm(), me = P[ui.me];
     if (!me) return '<div class="card empty"><div class="pig" aria-hidden="true"></div><b>회원 명단에서 내 이름을 찾지 못했어요</b></div>' + myOutCard();   // 12/18 "모든 계정에 로그아웃"
-    var ym = my.ym || t.slice(0, 7), rows = my.rows[ym];
+    var ym = my.ym || t.slice(0, 7), rows = Wrap.monthRows(wr.data, ym, my.rows[ym]);
     if (!rows && !my.busy[ym]) loadMyMonth(ym);
     if (!sg.at && !sg.busy) loadSignups();
     var days = L.myDays(rows || [], ui.me, t), cnt = { done: 0, plan: 0, wait: 0 };
@@ -1469,7 +1473,7 @@
       }).join('') + '</div>' +
       (rows ? (function () { var R = L.attendRank(rows, t), m = R.filter(function (x) { return x.pid === ui.me; })[0];
         return '<p class="my-rank small"><b>' + (+ym.slice(5, 7)) + '월 출석 ' + (m ? m.n + '회 · ' + m.rank + '위' : '0회') + '</b> <span class="muted">(' + R.length + '명 중)</span></p>'; })() : '') +
-      (rows ? '<p class="my-legend small"><span class="lg-done">✓ 운동함 <b class="num">' + cnt.done + '</b></span><span class="lg-plan">✓ 신청 <b class="num">' + cnt.plan + '</b></span><span class="lg-wait">대기 <b class="num">' + cnt.wait + '</b></span></p>' : '<p class="muted small">불러오는 중…</p>') + '</section>';
+      (rows ? '<p class="my-legend small"><span class="lg-done">✓ 운동함 <b class="num">' + cnt.done + '</b></span><span class="lg-plan">✓ 신청 <b class="num">' + cnt.plan + '</b></span><span class="lg-wait">대기 <b class="num">' + cnt.wait + '</b></span></p>' : '<p class="muted small">불러오는 중…</p>') + bandNote(ym) + '</section>';
     // 12/16 다가오는 신청 카드(참가 신청 바로가기 포함)는 참가 메뉴와 같이 뺌
     // 대회 기록: 앱 대회만(다승왕전, 뚱뚱배는 앱에서 열리면)
     var r = L.myDsw(work, ui.me);

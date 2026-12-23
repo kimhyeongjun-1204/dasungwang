@@ -1070,6 +1070,12 @@ test('12/16 하단 탭이 4개가 되자(참가 뺌) 5칸 격자에 왼쪽으로
   assert.ok(!/repeat\(5, 1fr\)/.test(r) && /grid-auto-flow: column/.test(r) && /grid-auto-columns: minmax\(0, 1fr\)/.test(r), r);
 });
 
+test('12/23 내 정보 달력·기록 출석왕: 둘 다 monthRows(결산 기록 우선)로 읽고 기준을 적음', () => {
+  const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  assert.strictEqual((app.match(/rows = Wrap\.monthRows\(wr\.data, ym, my\.rows\[ym\]\)/g) || []).length, 2);
+  assert.strictEqual((app.match(/bandNote\(ym\)/g) || []).length, 3, '함수 + 두 화면');
+});
+
 test('12/22 홈: 대회 중엔 뚱뚱배 상자가 맨 위, 지나면 리뷰 카드가 다승왕 카드 아래. 하단 메뉴는 리뷰를 볼 때 홈에 불', () => {
   const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8'), h = app.match(/function viewHome\(\) \{[\s\S]*?\n  \}\n/)[0];
   assert.ok(/var past = hc && !TApp\.navOn\(t\);/.test(h) && /if \(!past\) out \+= hc;/.test(h));

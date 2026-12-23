@@ -7,6 +7,13 @@ var Wrap = (function () {
 
   function uniq(a) { var s = {}, o = []; (a || []).forEach(function (x) { if (x && !s[x]) { s[x] = 1; o.push(x); } }); return o; }
   function runDays(data) { return ((data && data.days) || []).filter(function (x) { return x.run; }); }
+  // 12/23 내 정보 달력·출석왕: 앱 신청(signups_list 모양) 대신, 결산 기준일까지는 밴드 신청으로 만든 줄을 씀. 그 뒤 날짜는 앱 신청 그대로
+  function monthRows(data, ym, rows) {
+    if (!rows || !data || !data.asOf || String(data.year) !== ym.slice(0, 4)) return rows;
+    var by = {}; runDays(data).forEach(function (x) { if (x.d.slice(0, 7) === ym) by[x.d] = (by[x.d] || []).concat(x.p); });
+    return Object.keys(by).sort().map(function (d) { return { day: d, entries: uniq(by[d]).map(function (p) { return { player_id: p, status: 'in' }; }) }; })
+      .concat(rows.filter(function (r) { return r.day > data.asOf; }));
+  }
   function dowOf(d) { return new Date(d + 'T00:00:00Z').getUTCDay(); }
   function weekNo(d) { return Math.floor((Date.parse(d + 'T00:00:00Z') / 86400000 + 3) / 7); }   // 월요일 시작 주 번호
   function counts(data) {   // pid → 운동일 수
@@ -198,6 +205,6 @@ var Wrap = (function () {
     return out;
   }
 
-  return { versus: versus, sheet: sheet, appCup: appCup, attendance: attendance, mates: mates, club: club, mine: mine, treatRank: treatRank, dsw: dsw, preds: preds, cards: cards, weekNo: weekNo };
+  return { versus: versus, monthRows: monthRows, sheet: sheet, appCup: appCup, attendance: attendance, mates: mates, club: club, mine: mine, treatRank: treatRank, dsw: dsw, preds: preds, cards: cards, weekNo: weekNo };
 })();
 if (typeof module !== 'undefined') module.exports = Wrap;
