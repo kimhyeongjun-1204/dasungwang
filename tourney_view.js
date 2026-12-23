@@ -977,6 +977,7 @@ var TView = (function () {
   return {
     _state: S, groupStory: groupStory, TEAM_CHANGED: TEAM_CHANGED, entName: entName, teamName: teamName, dateLabel: dateLabel, dday: dday, ddayLabel: ddayLabel, groupFace: groupFace, splitGroupName: splitGroupName,
     formatText: formatText, fmtDiff: fmtDiff, hhmm: hhmm, mState: mState, noLabel: noLabel, teamOf: teamOf, myMatches: myMatches, myLine: myLine,
+    groupLabel: function (setup, gid) { return gn(groupById(setup, gid)); },   // 12/22 연말 결산
     courtsNow: courtsNow, teamSummary: teamSummary, matrix: matrix, leagueList: leagueList, poTree: poTree, tieLabel: tieLabel, podium: podium, placeOf: placeOf, rvSetup: rvSetup, pickGroup: pickGroup, reviewText: reviewText, reviewReady: reviewReady,
   };
 })();
