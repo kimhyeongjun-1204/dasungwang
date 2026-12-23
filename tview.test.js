@@ -1286,7 +1286,7 @@ test('12/23 리뷰 화면: 임의로 채운 경기는 골든 포인트에서 빠
   const f = fullDone(), lg = f.s.matches.filter(m => m.stage !== 'final');
   const x = lg[0], tg = x.target || 21, L = f.live[x.id];
   const gold = h => +((h.match(/골든 포인트 <b class="num">(\d+)</) || [])[1] || 0), o = { setup: f.s, live: f.live, today: '2026-12-22', ui: { me: 'p01' } };
-  const w = L.score_a > L.score_b; L.score_a = w ? tg : tg - 1; L.score_b = w ? tg - 1 : tg;
+  const w = L.score_a > L.score_b; L.score_a = w ? tg : tg - 1; L.score_b = w ? tg - 1 : tg; L.version = tg * 2 + 1;
   const n1 = gold(draw('review', o).html); assert.ok(n1 >= 1);
   L.version = 5;   // 누른 횟수보다 점수가 큼
   const h = draw('review', o).html;
