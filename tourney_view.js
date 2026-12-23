@@ -837,9 +837,9 @@ var TView = (function () {
       '<ul class="tv-rv-list">' + line('베스트 경기', mr.best) + line('아쉬운 경기', mr.worst) +
       (mr.streak >= 2 ? '<li><span>최다 연승</span><b>' + mr.streak + '연승</b></li>' : '') + (mr.mins ? '<li><span>코트에 있던 시간</span><b>' + esc(hmLen(mr.mins)) + '</b></li>' : '') + '</ul>' +
       (ms.length ? '<h3 class="tv-rv-gh">내 경기 <span class="num">' + ms.length + '</span></h3><ul class="tv-rv-gms">' + ms.map(function (m) {
-        var x = sc(m), w = x[0] > x[1];
-        return '<li class="tv-rv-gm ' + (w ? 'win' : 'lose') + '"><i>' + (w ? '승' : '패') + '</i><span>' + (isPo(m) ? '<small>' + esc(TT().stageName(m)) + '</small> ' : '') + 'vs ' + tnH(s, oppOf(m), pm) + '</span><b class="num">' + x.join(':') + '</b></li>';
-      }).join('') + '</ul>' : '') + '</section>';
+        var x = sc(m), w = x[0] > x[1], rough = TT().roughMatch(m, live[m.id]);   // 12/23 임의로 채운 점수는 안 보임
+        return '<li class="tv-rv-gm ' + (w ? 'win' : 'lose') + '"><i>' + (w ? '승' : '패') + '</i><span>' + (isPo(m) ? '<small>' + esc(TT().stageName(m)) + '</small> ' : '') + 'vs ' + tnH(s, oppOf(m), pm) + '</span>' + (rough ? '<b class="muted">–</b>' : '<b class="num">' + x.join(':') + '</b>') + '</li>';
+      }).join('') + '</ul>' + (ms.some(function (m) { return TT().roughMatch(m, live[m.id]); }) ? '<p class="small muted">– 는 막바지에 점수를 간단히 넣은 경기라 점수를 안 적었어요.</p>' : '') : '') + '</section>';
   }
   function myPicks(st) {   // 내 예측: 로그인으로 읽은 것, 없으면 마감 뒤 공개된 목록에서
     var me = TApp.me(), x = !st.predMine && st.pred && (st.pred.list || []).filter(function (y) { return y.p === me; })[0];
@@ -888,7 +888,7 @@ var TView = (function () {
       (cs ? '<li><span>코트별 경기</span><b>' + esc(cs) + '</b></li>' : '') +
       (left ? '<li><span>안 치른 경기</span><b>' + left + '경기</b></li>' : '') +
       (R.rough ? '<li><span>점수를 간단히 넣은 경기</span><b>' + R.rough + '경기</b></li>' : '') + '</ul>' +
-      (R.rough ? '<p class="small muted">간단히 넣은 경기는 명장면·접전·평균 시간에서 뺐어요.</p>' : '') + '</section>';
+      (R.rough ? '<p class="small muted">간단히 넣은 경기는 승패만 세고 점수는 뺐어요.</p>' : '') + '</section>';
     out += '<button class="btn primary block tv-rv-copy" data-act="t-v-rvcopy">밴드에 올릴 결과 글 복사</button>';
     return rvTabs('review') + '<div class="tv-rv">' + out + '</div>';
   }

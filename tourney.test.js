@@ -957,7 +957,7 @@ test('review: 숫자(득점 합·2점 차 이내 접전·첫 시작~마지막 �
   const s = revSetup(), live = {};
   doneAt(s, live, '1t0', '1t1', 21, 5, 0, 10); doneAt(s, live, '1t0', '1t2', 21, 19, 12, 25); doneAt(s, live, '1t1', '1t2', 21, 20, 40, 18); doneAt(s, live, '2t0', '2t1', 21, 10, 5, 4, 2);
   const r = T.review(s, live);
-  assert.strictEqual(r.points, 138); assert.strictEqual(r.close, 2);
+  assert.strictEqual(r.points, 107, '26+40+41, 4분에 31점(간단히 넣은 경기)은 뺌(12/23)'); assert.strictEqual(r.close, 2);
   assert.strictEqual(r.spanMin, 58, '17:30 시작 ~ 18:28 끝'); assert.strictEqual(r.avgMin, 17, '(10+25+18)/3 = 17.7 → 17, 4분에 31점은 간단히 넣은 경기라 뺌(12/23)');
   assert.deepStrictEqual(r.courts, { 1: 3, 2: 1 });
 });
@@ -1069,6 +1069,7 @@ test('12/23 리뷰: 점수를 임의로 채우거나 직접 넣은 경기는 승
   assert.strictEqual(r.teams.a.w, 3, '승패는 다 셈');
   assert.deepStrictEqual([r.awards.bigwin.match, r.awards.thriller.match, r.awards.longest.match, r.awards.fastest.match], ['real1', 'real2', 'real2', 'real3']);
   assert.strictEqual(r.close, 1); assert.strictEqual(r.avgMin, 10, '(10+12+9)/3');
+  assert.strictEqual(r.points, 33 + 40 + 36, '총점도 진짜 점수만(12/23 10:03)');
   assert.deepStrictEqual(['real1', 'fill', 'typed', 'cut'].map(id => T.roughMatch(s.matches.filter(m => m.id === id)[0], live[id])), [false, true, true, true]);
   const b = T.myReview(s, live, 'b');
   assert.deepStrictEqual([b.w, b.l, b.best, b.worst.match], [2, 1, null, 'real1'], '베스트 경기도 진짜 점수만');

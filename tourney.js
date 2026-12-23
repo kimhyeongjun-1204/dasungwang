@@ -722,7 +722,7 @@ var Tourney = (function () {
     if (awards.perfect && !awards.perfect.teams.length) awards.perfect = null;
     return {
       allDone: R.all.length > 0 && done.length === R.all.length, total: R.all.length, played: done.length,
-      points: done.reduce(function (a, d) { return a + d.total; }, 0), close: sure.filter(function (d) { return d.diff <= 2; }).length, rough: done.length - sure.length,
+      points: sure.reduce(function (a, d) { return a + d.total; }, 0), close: sure.filter(function (d) { return d.diff <= 2; }).length, rough: done.length - sure.length,
       startAt: t0s.length ? Math.min.apply(null, t0s) : null, endAt: t1s.length ? Math.max.apply(null, t1s) : null,
       spanMin: t0s.length && t1s.length ? Math.round((Math.max.apply(null, t1s) - Math.min.apply(null, t0s)) / 60000) : null,
       avgMin: mins.length ? Math.floor(mins.reduce(function (a, x) { return a + x; }, 0) / mins.length) : null,
