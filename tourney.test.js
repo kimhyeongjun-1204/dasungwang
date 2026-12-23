@@ -958,7 +958,7 @@ test('review: 숫자(득점 합·2점 차 이내 접전·첫 시작~마지막 �
   doneAt(s, live, '1t0', '1t1', 21, 5, 0, 10); doneAt(s, live, '1t0', '1t2', 21, 19, 12, 25); doneAt(s, live, '1t1', '1t2', 21, 20, 40, 18); doneAt(s, live, '2t0', '2t1', 21, 10, 5, 4, 2);
   const r = T.review(s, live);
   assert.strictEqual(r.points, 138); assert.strictEqual(r.close, 2);
-  assert.strictEqual(r.spanMin, 58, '17:30 시작 ~ 18:28 끝'); assert.strictEqual(r.avgMin, 14, '(10+25+18+4)/4 = 14.25 → 14');
+  assert.strictEqual(r.spanMin, 58, '17:30 시작 ~ 18:28 끝'); assert.strictEqual(r.avgMin, 17, '(10+25+18)/3 = 17.7 → 17, 4분에 31점은 간단히 넣은 경기라 뺌(12/23)');
   assert.deepStrictEqual(r.courts, { 1: 3, 2: 1 });
 });
 test('review 어워드: 전승(2승 이상·무패) · 압도(2경기 이상, 득점÷(득점+실점) 최고) · 대승(점수 차 최대) · 명승부(점수 차 최소, 같으면 총점 큰 쪽) · 최장·최단 경기(5분 미만은 결과만 넣은 경기로 보고 뺌)', () => {
@@ -1055,4 +1055,23 @@ test('12/17 staffFocus: 도우미가 뛰는 조 = 담당 조(코트 목록과 �
   assert.deepStrictEqual(need('staffFocus')(s, pid), { group: 'b', courts: [2] });
   assert.strictEqual(T.staffFocus(s, 'nobody'), null);
 });
+// ---- 12/23 09:43 김형준 "막바지에 15점 => 결과 저장이 안돼서 임의로 25,21점으로 끝낸 경기들도 있음" ----
+test('12/23 리뷰: 점수를 임의로 채우거나 직접 넣은 경기는 승패에만 쓰고 명장면·접전·시간에서 뺌', () => {
+  const s = { groups: [{ id: 'g', name: '소갈비', format: 'league', target: 21 }], entrants: [], teams: ['a', 'b', 'c', 'd'].map(x => ({ id: x, group: 'g', e: [], name: x })), matches: [] }, live = {};
+  let t = Date.parse('2026-12-18T09:00:00Z');
+  const put = (id, a, b, sa, sb, min, over) => { s.matches.push({ id, group: 'g', stage: 'league', no: s.matches.length + 1, a, b, start_a: 0, start_b: 0, target: 21 }); live[id] = Object.assign({ status: 'done', score_a: sa, score_b: sb, started_at: t, finished_at: t += min * 60000, version: sa + sb + 2, played_court: 1 }, over); };
+  put('real1', 'a', 'b', 21, 12, 10); put('real2', 'c', 'd', 21, 19, 12); put('real3', 'a', 'c', 21, 15, 9);
+  put('fill', 'b', 'd', 21, 5, 3);                       // 3분에 26점 = 한 점 7초
+  put('typed', 'a', 'd', 21, 20, 14, { version: 20 });   // 누른 횟수보다 점수가 큼 = 결과 넣기
+  put('cut', 'b', 'c', 15, 14, 8);                       // 목표 점수 아래 = 고친 경기
+  const r = T.review(s, live);
+  assert.deepStrictEqual([r.allDone, r.played, r.rough], [true, 6, 3], '경기 수·끝남은 그대로');
+  assert.strictEqual(r.teams.a.w, 3, '승패는 다 셈');
+  assert.deepStrictEqual([r.awards.bigwin.match, r.awards.thriller.match, r.awards.longest.match, r.awards.fastest.match], ['real1', 'real2', 'real2', 'real3']);
+  assert.strictEqual(r.close, 1); assert.strictEqual(r.avgMin, 10, '(10+12+9)/3');
+  assert.deepStrictEqual(['real1', 'fill', 'typed', 'cut'].map(id => T.roughMatch(s.matches.filter(m => m.id === id)[0], live[id])), [false, true, true, true]);
+  const b = T.myReview(s, live, 'b');
+  assert.deepStrictEqual([b.w, b.l, b.best, b.worst.match], [2, 1, null, 'real1'], '베스트 경기도 진짜 점수만');
+});
+
 console.log('\n' + passed + ' passed');

@@ -660,13 +660,22 @@ var Tourney = (function () {
   function maskName(n) { n = String(n || ''); return n.length < 2 ? n : n.charAt(0) + new Array(n.length).join('*'); }
   // ---- 12/17 대회 리뷰(김형준 "경기 다 끝나면 바로 볼 수 있게, 청백전 아이디어 참조 + 보다 개선") ----
   // 스페셜 조는 순위가 없어 뺌. 끝난 경기(status done)만 셈. 시간은 t_live started_at ~ finished_at(분)
+  // 12/23 김형준 "막바지에 15점 → 저장이 안돼서 임의로 25·21점으로 끝낸 경기들도 있음": 점수·시간을 못 믿는 경기
+  //  = 목표 점수 아래(고친 경기) · 누른 횟수(version)보다 점수가 큼(결과만 넣음) · 한 점에 12초도 안 걸림(12/18 실측: 20:30 전 최소 14초, 채운 경기 5~9초)
+  //  승패·순위·전적에는 쓰고, 명장면·접전·평균 시간에서만 뺌
+  var ROUGH_SEC = 12;
+  function roughMatch(m, L) {
+    if (!L || L.status !== 'done') return false;
+    var sa = +L.score_a || 0, sb = +L.score_b || 0, pts = sa + sb - (+m.start_a || 0) - (+m.start_b || 0), ms = toMs(L.finished_at) - toMs(L.started_at);
+    return (+m.target > 0 && Math.max(sa, sb) < +m.target) || (L.version != null && +L.version < pts) || (ms >= 0 && pts > 0 && ms / 1000 / pts < ROUGH_SEC);
+  }
   function reviewMatches(setup, live) {
     var sp = {}; (setup.groups || []).forEach(function (g) { if (g.format === 'special') sp[g.id] = true; });
     var all = (setup.matches || []).filter(function (m) { return !sp[m.group] && m.a && m.b; });
     var done = all.filter(function (m) { var L = live && live[m.id]; return L && L.status === 'done'; }).map(function (m) {
       var L = live[m.id], sa = +L.score_a || 0, sb = +L.score_b || 0, t0 = toMs(L.started_at), t1 = toMs(L.finished_at);
       var min = isFinite(t0) && isFinite(t1) && t1 >= t0 ? Math.round((t1 - t0) / 60000) : null;
-      return { m: m, id: m.id, sa: sa, sb: sb, win: sa > sb ? m.a : m.b, lose: sa > sb ? m.b : m.a, diff: Math.abs(sa - sb), total: sa + sb, min: min, t0: t0, t1: t1, court: L.played_court || L.court || null };
+      return { m: m, id: m.id, sa: sa, sb: sb, win: sa > sb ? m.a : m.b, lose: sa > sb ? m.b : m.a, diff: Math.abs(sa - sb), total: sa + sb, min: min, t0: t0, t1: t1, court: L.played_court || L.court || null, rough: roughMatch(m, L) };
     });
     return { all: all, done: done };
   }
@@ -692,19 +701,19 @@ var Tourney = (function () {
   var MIN_REAL = 5;   // 5분 미만은 점수판 없이 결과만 넣은 경기로 봄(최단 경기에서 뺌)
   function review(setup, live) {
     live = live || {};
-    var R = reviewMatches(setup, live), done = R.done, T = teamAgg(done), ids = Object.keys(T);
+    var R = reviewMatches(setup, live), done = R.done, sure = done.filter(function (d) { return !d.rough; }), T = teamAgg(done), ids = Object.keys(T);
     var t0s = done.map(function (d) { return d.t0; }).filter(isFinite), t1s = done.map(function (d) { return d.t1; }).filter(isFinite);
-    var mins = done.map(function (d) { return d.min; }).filter(function (x) { return x != null; });
+    var mins = sure.map(function (d) { return d.min; }).filter(function (x) { return x != null; });
     var courts = {}; done.forEach(function (d) { if (d.court != null) courts[d.court] = (courts[d.court] || 0) + 1; });
     var mAward = function (r) { return r.items.length ? { match: r.items[0].id, matches: r.items.map(function (d) { return d.id; }), value: r.value } : null; };
     var tAward = function (r, min) { return r.items.length && (min == null || r.value >= min) ? { teams: r.items, value: r.value } : null; };
-    var thr = topBy(done, function (d) { return d.diff; }, false);
+    var thr = topBy(sure, function (d) { return d.diff; }, false);
     if (thr.items.length > 1) thr.items = topBy(thr.items, function (d) { return d.total; }, true).items;
-    var real = done.filter(function (d) { return d.min != null && d.min >= MIN_REAL; });
+    var real = sure.filter(function (d) { return d.min != null && d.min >= MIN_REAL; });
     var awards = {
       perfect: tAward({ items: ids.filter(function (id) { return T[id].l === 0 && T[id].w >= 2; }), value: null }),
       dominant: tAward(topBy(ids.filter(function (id) { return T[id].games >= 2; }), function (id) { var t = T[id]; return t.pf + t.pa ? Math.round(t.pf / (t.pf + t.pa) * 1000) / 1000 : null; }, true)),
-      bigwin: mAward(topBy(done, function (d) { return d.diff; }, true)),
+      bigwin: mAward(topBy(sure, function (d) { return d.diff; }, true)),
       thriller: mAward(thr),
       longest: mAward(topBy(real, function (d) { return d.min; }, true)),
       fastest: mAward(topBy(real, function (d) { return d.min; }, false)),
@@ -713,7 +722,7 @@ var Tourney = (function () {
     if (awards.perfect && !awards.perfect.teams.length) awards.perfect = null;
     return {
       allDone: R.all.length > 0 && done.length === R.all.length, total: R.all.length, played: done.length,
-      points: done.reduce(function (a, d) { return a + d.total; }, 0), close: done.filter(function (d) { return d.diff <= 2; }).length,
+      points: done.reduce(function (a, d) { return a + d.total; }, 0), close: sure.filter(function (d) { return d.diff <= 2; }).length, rough: done.length - sure.length,
       startAt: t0s.length ? Math.min.apply(null, t0s) : null, endAt: t1s.length ? Math.max.apply(null, t1s) : null,
       spanMin: t0s.length && t1s.length ? Math.round((Math.max.apply(null, t1s) - Math.min.apply(null, t0s)) / 60000) : null,
       avgMin: mins.length ? Math.floor(mins.reduce(function (a, x) { return a + x; }, 0) / mins.length) : null,
@@ -727,7 +736,7 @@ var Tourney = (function () {
     var done = reviewMatches(setup, live).done.filter(function (d) { return d.m.a === tid || d.m.b === tid; });
     var t = teamAgg(done)[tid] || { w: 0, l: 0, pf: 0, pa: 0, mins: 0, games: 0, best: 0 };
     var st = standings(setup, live, team.group), me = st.filter(function (r) { return r.team === tid; })[0];
-    var won = done.filter(function (d) { return d.win === tid; }), lost = done.filter(function (d) { return d.lose === tid; });
+    var won = done.filter(function (d) { return d.win === tid && !d.rough; }), lost = done.filter(function (d) { return d.lose === tid && !d.rough; });
     var b = topBy(won, function (d) { return d.diff; }, true), w = topBy(lost, function (d) { return d.diff; }, false);
     return { w: t.w, l: t.l, pf: t.pf, pa: t.pa, mins: t.mins, games: t.games, streak: t.best, rank: me ? me.rank : null, of: st.length, group: team.group,
       best: b.items.length ? { match: b.items[0].id, value: b.value } : null, worst: w.items.length ? { match: w.items[0].id, value: w.value } : null };
@@ -819,7 +828,7 @@ var Tourney = (function () {
   }
 
   return { roundRobin: roundRobin, scheduleMatches: scheduleMatches, estimateStarts: estimateStarts, parseRoster: parseRoster, defaultMode: defaultMode, COST: COST,
-    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, earlyScoreError: earlyScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, sameCourtNext: sameCourtNext, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts, myQueue: myQueue, moveToCourt: moveToCourt, staffFocus: staffFocus, groupNext: groupNext, review: review, myReview: myReview,
+    groupMatches: groupMatches, applyPoint: applyPoint, finalScoreError: finalScoreError, earlyScoreError: earlyScoreError, standings: standings, buildPlayoff: buildPlayoff, tBoard: tBoard, courtQueue: courtQueue, sameCourtNext: sameCourtNext, nextFixed: nextFixed, whyOf: whyOf, entStatus: entStatus, pullable: pullable, moveInQueue: moveInQueue, PO_FORMATS: PO_FORMATS, FORMAT_NAME: FORMAT_NAME, isPo: isPo, stageName: stageName, cycleMin: cycleMin, myNext: myNext, closeLevel: closeLevel, leagueStart: leagueStart, refreshStarts: refreshStarts, gCourts: gCourts, myQueue: myQueue, moveToCourt: moveToCourt, staffFocus: staffFocus, groupNext: groupNext, review: review, myReview: myReview, roughMatch: roughMatch,
     predGroups: predGroups, maskName: maskName, leagueDone: leagueDone, champOdds: champOdds, predOdds: predOdds, predRank: predRank, predRanks: predRanks, gradeOf: gradeOf, groupColor: groupColor, groupStarted: groupStarted };
 })();
 if (typeof module !== 'undefined') module.exports = Tourney;
