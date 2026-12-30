@@ -1142,9 +1142,9 @@ button.lv-row:disabled { cursor: default; opacity: .7; }
 .cr-list .cr-p { display: grid; grid-template-columns: 38px auto; column-gap: 8px; align-items: center; } .cr-list .cr-p img { grid-row: span 2; width: 38px; height: 38px; } .cr-list strong { font-size: 24px; font-weight: 900; } .cr-list strong small { margin-left: 1px; font-size: 13px; }
 .cr-msg { margin: 0; padding: 8px 10px; border-radius: 8px; background: #FFF2D5; font-size: 14px; font-weight: 700; text-align: center; line-height: 1.45; word-break: keep-all; }
 .cr-more { margin: 0; font-size: 12px; color: var(--text-2); } .cr-note { margin: 0; font-size: 12px; line-height: 1.5; color: #C9CFE8; word-break: keep-all; }
-.cr-card.done { text-align: center; } .cr-card.done h3 { justify-content: center; } .cr-kings { display: flex; justify-content: center; gap: 28px; }
+.cr-card.done { text-align: center; } .cr-card.done h3 { justify-content: center; gap: 6px; } .cr-kings { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 28px; }
 .cr-king { display: grid; justify-items: center; } .cr-king .crown { width: 34px; height: 34px; margin-bottom: -8px; z-index: 1; } .cr-king img { width: 88px; height: 88px; } .cr-king b { font-size: 21px; font-weight: 900; } .cr-king span { font-size: 15px; font-weight: 700; color: #C8202F; }
-.cr-lot { margin: 0; padding: 10px; border-radius: 8px; background: #FFF2D5; font-size: 15px; font-weight: 700; } .cr-lot small { display: block; margin-top: 2px; font-size: 12px; color: #6B4E12; }
+
 .cr-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 0; padding: 6px 10px; border-radius: 8px; background: #FFF2D5; color: #6B4E12; font-size: 13px; } .cr-strip b { font-weight: 900; } .cr-strip .cr-w { font-weight: 700; } .cr-strip .cr-who { margin-left: auto; }
 .cr-strip.duel { background: var(--navy); color: #fff; font-size: 14px; } .cr-strip.duel .cr-w { font-weight: 900; color: var(--yellow); } .cr-strip.duel i { margin: 0 2px; font-style: normal; color: var(--yellow); } .cr-strip.duel small { font-size: 12px; color: #C9CFE8; }
 .chip.cr-tag { gap: 2px; background: #FFF2D5; color: #6B4E12; border-color: #F0DCA6; } .chip.cr-tag .crown { width: 14px; height: 14px; } .chip.cr-tag.duel { background: var(--navy); color: #fff; border-color: var(--navy); }

@@ -969,9 +969,10 @@ var Logic = (function () {
   }
 
   // ---- 시즌 마지막 날 다승왕 경쟁 (2026-12-30 11:54 김형준 "오늘 마지막 날인만큼 1,2위전 대결인 경기에 표시") ----
-  // 남은 경기의 모든 승패 조합을 실제로 따져서, 모든 조합에서 (추첨 없이) 자리를 지키면 lock. 경기가 많아 못 따지면 null
+  // 남은 경기의 모든 승패 조합을 실제로 따져서, 모든 조합에서 다승왕이면 lock. 동률은 추첨 없이 공동 다승왕(2026-12-30 14:03 김형준).
+  // 경기가 많아 못 따지면 null
   // preds: 예측 전체. known: 오늘 예측까지 읽었는지(마감 전에는 서버가 안 줌) — false면 오늘 돼블스플랜은 빼고 계산
-  // → { done, groups: [{ id, seats, locked, rows: [{ id, total, left, lock, lot, winLock: [경기 id], plan }] }] }  rows = 아직 자리가 가능한 사람만
+  // → { done, groups: [{ id, seats, locked(더 바뀔 수 없음), shared(정원보다 많음 = 공동), rows: [{ id, total, left, lock, winLock: [경기 id], plan }] }] }  rows = 아직 자리가 가능한 사람만
   var RACE_MAX = 14;
   function lastSeasonWeek(state, date) {
     var ds = seasonDays(state.settings), w = (state.weeks || []).filter(function (x) { return x.date === date; })[0];
@@ -1012,10 +1013,8 @@ var Logic = (function () {
       groups.forEach(function (g) {
         var v = g.ps.map(function (p) { return p.base + add[ix[p.id]]; }), cut = v.slice().sort(function (x, y) { return y - x; })[g.seats - 1];
         if (!(cut > 0)) return;
-        var up = v.filter(function (x) { return x >= cut; }).length, lot = up > g.seats;
         g.ps.forEach(function (p, j) {
-          if (v[j] >= cut) p.can = true;
-          if (v[j] > cut || v[j] === cut && !lot) p.sole++;
+          if (v[j] >= cut) { p.can = true; p.sole++; }
           else p.ms.forEach(function (m) { if (!!(c >> m.i & 1) === (m.s === 'a')) p.lose[m.id] = 1; });   // 이 경기를 이기고도 자리가 확정이 아닌 조합
         });
       });
@@ -1023,9 +1022,9 @@ var Logic = (function () {
     return { done: !n, groups: groups.map(function (g) {
       var rows = g.ps.filter(function (p) { return p.can; }).map(function (p) {
         var lock = p.sole === N;
-        return { id: p.id, total: p.now, left: p.left, lock: lock, lot: !n && !lock, winLock: lock ? [] : p.ms.filter(function (m) { return !p.lose[m.id]; }).map(function (m) { return m.id; }), plan: p.plan };
+        return { id: p.id, total: p.now, left: p.left, lock: lock, winLock: lock ? [] : p.ms.filter(function (m) { return !p.lose[m.id]; }).map(function (m) { return m.id; }), plan: p.plan };
       }).sort(function (x, y) { return y.total - x.total || pm[x.id].name.localeCompare(pm[y.id].name, 'ko'); });
-      return { id: g.id, seats: g.seats, rows: rows, locked: rows.filter(function (r) { return r.lock; }).length === g.seats };
+      return { id: g.id, seats: g.seats, rows: rows, locked: rows.length > 0 && rows.every(function (r) { return r.lock; }), shared: rows.filter(function (r) { return r.lock; }).length > g.seats };
     }) };
   }
   // 예측왕 = 시즌 누적 돼블스플랜 보너스 1위(예측 탭 순위와 같은 값), 동점이면 공동

@@ -1089,6 +1089,11 @@ test('12/30 경기가 다 끝나도 오늘 예측을 읽기 전엔 수상자를 
   assert.ok(/if \(r\.done && !race\.known\) return '<section class="cr-card done"[^;]*결과를 모으는 중/.test(app) && !/race\.known \|\| r\.done/.test(app));
   assert.ok(/visitMark\(\); raceTick\(\);/.test(app));
 });
+test('12/30 다승왕 동률은 추첨이 아니라 공동 다승왕: 순위표·내 기록·레이스 카드에 추첨이라는 말이 없음', () => {
+  const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
+  assert.ok(!/추첨/.test(app), (app.match(/.{0,30}추첨.{0,20}/) || [''])[0]);
+  assert.ok(/최종 동률이면 공동 다승왕이에요/.test(app) && /g\.shared \? '공동 다승왕'/.test(app) && /1승만 더 하면/.test(app));
+});
 test('12/30 앱이 부르는 L.함수가 모두 logic.js에서 나옴(하나라도 없으면 앱 전체가 안 뜸)', () => {
   const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8'), L = require('./logic.js');
   const miss = [...new Set([...app.matchAll(/(?<![\w.$])L\.([A-Za-z_]\w*)/g)].map(x => x[1]))].filter(k => L[k] === undefined);
