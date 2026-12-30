@@ -112,7 +112,7 @@ var WrapView = (function () {
   function faces(ctx, ps) { return '<div class="aw-f n' + Math.min(ps.length, 4) + '">' + ps.slice(0, 4).map(function (p) { return big(ctx, p); }).join('') + '</div>'; }
   function names(ctx, ps) { return ps.slice(0, 4).map(function (p) { return nm(ctx, p); }).join(' · ') + (ps.length > 4 ? ' 외 ' + (ps.length - 4) + '명' : ''); }
   function prize(ctx, title, ps, why) { return '<li>' + faces(ctx, ps) + '<div><h3>' + title + '</h3><b>' + names(ctx, ps) + '</b><p>' + why + '</p></div></li>'; }
-  function backers(ctx, l, f) { return '<ol class="aw-back">' + l.slice(0, 5).map(function (x) { return '<li><span class="num">' + x.rank + '</span>' + big(ctx, x.p) + '<b>' + nm(ctx, x.p) + '</b><small class="num">' + f(x) + '</small></li>'; }).join('') + '</ol>'; }
+  function backers(ctx, l, f) { return '<ol class="aw-back">' + l.slice(0, 5).map(function (x) { return '<li><span class="num">' + x.rank + '</span>' + big(ctx, x.p) + '<b>' + nm(ctx, x.p) + '</b><small class="num">' + f(x) + '</small></li>'; }).join('') + '</ol>' + (l.length > 5 ? '<p class="wr-sub num">같은 순위로 ' + (l.length - 5) + '명 더 있어요</p>' : ''); }
   function awardCard(ctx, c) {
     var md = ctx.md, n = function (x) { return '<em class="num">' + x + '</em>'; };
     switch (c.id) {

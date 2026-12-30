@@ -402,13 +402,16 @@ test('soloHit 나 홀로 적중: 혼자 맞힌 경기 중 틀린 사람이 제�
   assert.deepStrictEqual(W.soloHit(AST(), APR), []);
   const ps = APR.filter(p => p.player_id !== 'a'), r = W.soloHit(AST(), ps); assert.deepStrictEqual(r.map(x => [x.only, x.m, x.w]), [['h', 3, ['a', 'b']]]);
 });
-test('sharp 족집게상: 고른 경기 적중률, 예측한 주가 전체 예측 주의 절반 이상인 사람만, 결과 없는 경기는 뺌', () => {
+test('sharp 족집게상: 고른 경기 적중률, 결과가 나온 주의 3분의 2 이상 예측한 사람만, 취소된 주는 안 셈', () => {
   assert.deepStrictEqual(W.sharp(AST(), APR), { list: ['h'], hit: 2, of: 3 });
+  const wk = AST(); wk.weeks.push({ date: '2026-01-21', published: true, attendees: {}, matches: [am('k1', ['a', 'b'], ['c', 'd'], 'a')] });
+  assert.strictEqual(W.sharp(wk, APR.concat(ap('2026-01-21', 'e', [['k1', 'a']]))).list.join(), 'e,h'.split(',').filter(x => x === 'h').join(), '3주 중 2주(h 2/3)는 되고');
+  assert.strictEqual(W.sharp(wk, [ap('2026-01-07', 'a', [['m1', 'a']]), ap('2026-01-07', 'e', [['m1', 'b'], ['m3', 'a']]), ap('2026-01-14', 'e', [['n1', 'a']]), ap('2026-01-21', 'e', [['k1', 'b']])]).list.join(), 'e', '1주만 하고 100%인 a는 안 됨');
   const two = APR.concat(ap('2026-01-14', 'a', [['n1', 'a']]), ap('2026-01-21', 'zz', [])); assert.strictEqual(W.sharp(AST(), two).list.join(), 'a,h', '2/3씩 같으면 공동');
 });
 test('popular 인기왕 · twins 이심전심: 본인 표는 빼고 셈, 겹친 예측이 제일 많은 둘(같으면 모두)', () => {
   assert.deepStrictEqual(W.popular(AST(), APR), { list: ['c'], n: 8 });   // m1 b쪽 3표 + m2 a쪽 5표
-  const t = W.twins(APR); assert.strictEqual(t.n, 3); assert.deepStrictEqual(t.list, [['e', 'f'], ['e', 'g'], ['f', 'g']]);
+  assert.strictEqual(W.twins(AST(), [ap('2026-01-14', 'a', [['n2', 'a'], ['없음', 'a']]), ap('2026-01-14', 'b', [['n2', 'a'], ['없음', 'a']])]), null, '취소·미정 경기는 안 셈'); const t = W.twins(AST(), APR); assert.strictEqual(t.n, 3); assert.deepStrictEqual(t.list, [['e', 'f'], ['e', 'g'], ['f', 'g']]);
 });
 test('fans 나의 응원단 · trust 내가 믿은 사람: 많이 건 순 → 맞힌 순, 본인 제외, 한 번씩뿐이면 없음', () => {
   const ps = APR.concat(ap('2026-01-14', 'e', [['n1', 'a']]));

@@ -194,10 +194,9 @@ var Wrap = (function () {
   }
   function soloHit(state, preds) { var l = votes(state, preds).filter(function (x) { return x.only && x.m >= UPSET_MIN; }); return l.length ? tops(l, function (a, b) { return b.m - a.m; }) : []; }
   function sharp(state, preds) {
-    var r = {}, wk = {}, all = {};
-    (preds || []).forEach(function (p) { all[p.week_date] = 1; (wk[p.player_id] = wk[p.player_id] || {})[p.week_date] = 1; });
-    eachPick(state, preds, function (p, m, s, ok) { var x = r[p] || (r[p] = { p: p, hit: 0, of: 0 }); x.of++; if (ok) x.hit++; });
-    var min = Math.ceil(Object.keys(all).length / 2), l = Object.keys(r).map(function (k) { return r[k]; }).filter(function (x) { return x.hit && Object.keys(wk[x.p]).length >= min; }); if (!l.length) return null;
+    var r = {}, wk = {}, all = {};   // 결과가 나온 주만 셈(취소된 주 제외)
+    eachPick(state, preds, function (p, m, s, ok, d) { all[d] = 1; (wk[p] = wk[p] || {})[d] = 1; var x = r[p] || (r[p] = { p: p, hit: 0, of: 0 }); x.of++; if (ok) x.hit++; });
+    var min = Math.ceil(Object.keys(all).length * 2 / 3), l = Object.keys(r).map(function (k) { return r[k]; }).filter(function (x) { return x.hit && Object.keys(wk[x.p]).length >= min; }); if (!l.length) return null;
     var t = tops(l, function (a, b) { return b.hit * a.of - a.hit * b.of || b.of - a.of; });
     return { list: t.map(function (x) { return x.p; }).sort(byPid), hit: t[0].hit, of: t[0].of };
   }
@@ -207,8 +206,8 @@ var Wrap = (function () {
     return topObj(c);
   }
   function pairTop(c) { var t = topObj(c); return t ? { list: t.list.map(function (k) { return k.split('|'); }), n: t.n } : null; }
-  function twins(preds) {   // 같은 경기 같은 편을 제일 많이 고른 두 사람
-    var by = {}, c = {}; (preds || []).forEach(function (p) { (p.picks || []).forEach(function (k) { var q = p.week_date + '|' + k.match + '|' + k.side; (by[q] = by[q] || []).push(p.player_id); }); });
+  function twins(state, preds) {   // 같은 경기 같은 편을 제일 많이 고른 두 사람
+    var by = {}, c = {}; eachPick(state, preds, function (p, m, s, ok, d) { var q = d + '|' + m.id + '|' + s; (by[q] = by[q] || []).push(p); });
     Object.keys(by).forEach(function (q) { var u = uniq(by[q]).sort(); u.forEach(function (a, i) { u.slice(i + 1).forEach(function (b) { c[a + '|' + b] = (c[a + '|' + b] || 0) + 1; }); }); });
     return pairTop(c);
   }
@@ -245,7 +244,7 @@ var Wrap = (function () {
     var up = upsets(st, ps).slice(0, 3), y = yearAwards(ctx.data), g = race ? race.groups.filter(function (x) { return x.rows.length; }) : [];
     if (g.length) out.push({ id: 'aw-game', groups: g, extra: extraKing(st) });
     if (up.length) out.push({ id: 'aw-upset', list: up, solo: soloHit(st, ps) });
-    var pr = { id: 'aw-pred', king: king && king.champs.length ? { list: king.champs, n: king.rows[0].total } : null, sharp: sharp(st, ps), pop: popular(st, ps), twins: twins(ps) };
+    var pr = { id: 'aw-pred', king: king && king.champs.length ? { list: king.champs, n: king.rows[0].total } : null, sharp: sharp(st, ps), pop: popular(st, ps), twins: twins(st, ps) };
     if (pr.king || pr.sharp || pr.pop) out.push(pr);
     if (y) out.push({ id: 'aw-year', y: y });
     return out;
