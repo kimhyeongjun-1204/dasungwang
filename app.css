@@ -1127,3 +1127,28 @@ button.lv-row:disabled { cursor: default; opacity: .7; }
 .vis-scr li { position: relative; display: flex; justify-content: space-between; padding: 7px 10px; margin-bottom: 4px; font-size: 14px; } .vis-scr span, .vis-scr b { position: relative; z-index: 1; }
 .vis-scr i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: #E6EBF6; }
 .vis-who { margin-top: 10px; } .vis-who li { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+
+/* ---- 12/30 시즌 마지막 날: 다승왕 레이스·발표 카드, 경기 카드 표시 ---- */
+.cr-card { display: grid; gap: 12px; padding: 18px 16px 14px; border-radius: 16px; background: var(--navy); color: #fff; }
+.cr-card h2 { margin: 0; font-family: 'Black Han Sans', var(--font-brand); font-weight: 400; font-size: 30px; line-height: 1.1; color: var(--yellow); }
+.cr-sub { margin: 0 0 -8px; font-size: 13px; font-weight: 700; color: #C9CFE8; }
+.cr-g { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: #fff; color: var(--navy); }
+.cr-g h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-size: 14px; font-weight: 900; } .cr-g h3 small { font-size: 12px; font-weight: 700; color: var(--text-2); }
+.cr-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 6px; }
+.cr-vs > strong { margin-top: 24px; font-family: 'Black Han Sans', var(--font-brand); font-weight: 400; font-size: 40px; line-height: 1; white-space: nowrap; } .cr-vs > strong i { margin: 0 6px; font-style: normal; font-size: 26px; vertical-align: 5px; color: #C8202F; }
+.cr-vs .cr-p { display: grid; justify-items: center; text-align: center; gap: 1px; } .cr-vs .cr-p img { width: 60px; height: 60px; }
+.cr-p b { font-size: 16px; font-weight: 900; } .cr-p small { font-size: 12px; line-height: 1.35; color: var(--text-2); }
+.cr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .cr-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cr-list .cr-p { display: grid; grid-template-columns: 38px auto; column-gap: 8px; align-items: center; } .cr-list .cr-p img { grid-row: span 2; width: 38px; height: 38px; } .cr-list strong { font-size: 24px; font-weight: 900; } .cr-list strong small { margin-left: 1px; font-size: 13px; }
+.cr-msg { margin: 0; padding: 8px 10px; border-radius: 8px; background: #FFF2D5; font-size: 14px; font-weight: 700; text-align: center; line-height: 1.45; word-break: keep-all; }
+.cr-more { margin: 0; font-size: 12px; color: var(--text-2); } .cr-note { margin: 0; font-size: 12px; line-height: 1.5; color: #C9CFE8; word-break: keep-all; }
+.cr-card.done { text-align: center; } .cr-card.done h3 { justify-content: center; } .cr-kings { display: flex; justify-content: center; gap: 28px; }
+.cr-king { display: grid; justify-items: center; } .cr-king .crown { width: 34px; height: 34px; margin-bottom: -8px; z-index: 1; } .cr-king img { width: 88px; height: 88px; } .cr-king b { font-size: 21px; font-weight: 900; } .cr-king span { font-size: 15px; font-weight: 700; color: #C8202F; }
+.cr-lot { margin: 0; padding: 10px; border-radius: 8px; background: #FFF2D5; font-size: 15px; font-weight: 700; } .cr-lot small { display: block; margin-top: 2px; font-size: 12px; color: #6B4E12; }
+.cr-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 0; padding: 6px 10px; border-radius: 8px; background: #FFF2D5; color: #6B4E12; font-size: 13px; } .cr-strip b { font-weight: 900; } .cr-strip .cr-w { font-weight: 700; } .cr-strip .cr-who { margin-left: auto; }
+.cr-strip.duel { background: var(--navy); color: #fff; font-size: 14px; } .cr-strip.duel .cr-w { font-weight: 900; color: var(--yellow); } .cr-strip.duel i { margin: 0 2px; font-style: normal; color: var(--yellow); } .cr-strip.duel small { font-size: 12px; color: #C9CFE8; }
+.chip.cr-tag { gap: 2px; background: #FFF2D5; color: #6B4E12; border-color: #F0DCA6; } .chip.cr-tag .crown { width: 14px; height: 14px; } .chip.cr-tag.duel { background: var(--navy); color: #fff; border-color: var(--navy); }
+.cr-mini { display: grid; gap: 6px; width: 100%; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--navy); color: #fff; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.cr-mh { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; font-weight: 900; color: var(--yellow); } .cr-mh span { font-size: 12px; font-weight: 700; color: #C9CFE8; }
+.cr-ml { display: flex; align-items: center; gap: 8px; } .cr-ml .face { width: 24px; height: 24px; flex: none; } .cr-ml b { font-weight: 900; }
+.courts.mini .court .chip.cr-tag { grid-column: 1 / -1; justify-self: center; }
