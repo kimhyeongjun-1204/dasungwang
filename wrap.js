@@ -135,6 +135,7 @@ var Wrap = (function () {
     }
     var d = dsw(ctx.state, pid);
     if (d.games) { var pr = preds(ctx.state, ctx.preds || [], pid); out.push({ id: 'dsw', w: d.wins, l: d.losses, games: d.games, weeks: d.weeks, rank: d.rank, of: d.of, group: d.group, partner: d.partner, rival: d.rival, bestWeek: d.bestWeek, pred: pr }); }
+    if (ctx.awards) { var fa = fans(ctx.state, ctx.preds, pid), tu = trust(ctx.state, ctx.preds, pid); if (fa || tu) out.push({ id: 'fans', fans: fa, trust: tu }); }   // 12/30 응원단: 어워드가 열린 뒤에만
     var me = mine(data, pid), cups = me.cups.slice();
     if (ctx.appCup) cups.push(ctx.appCup);
     if (cups.length) out.push({ id: 'cup', list: cups });
@@ -160,6 +161,94 @@ var Wrap = (function () {
       if (e.player_id) mates.push(e.player_id); else if (e.name) x.push(e.name);
     });
     return { d: t.date, title: t.name, g: deps.groupName(team.group), place: deps.place(s, live || {}, team.id), w: r.w || 0, l: r.l || 0, of: r.of || null, mates: mates, x: x };
+  }
+
+  // ---- 라뚱 어워드 (2026-12-30 14:18 김형준 "어워드 끝나고 바로 뜰 수 있도록"): 앱 안의 경기·예측 기록으로 그 자리에서 계산 ----
+  function sideOf(m, p) { return m.a.indexOf(p) >= 0 ? 'a' : m.b.indexOf(p) >= 0 ? 'b' : null; }
+  function tops(list, cmp) { list = list.slice().sort(cmp); return list.filter(function (x) { return cmp(list[0], x) === 0; }); }   // 1위와 같은 사람 모두
+  function byPid(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
+  // 결과가 나온 예측 하나하나: f(예측한 사람, 경기, 고른 편, 맞음, 날짜)
+  function eachPick(state, preds, f) {
+    var by = {}; ((state && state.weeks) || []).forEach(function (w) { (w.matches || []).forEach(function (m) { by[w.date + '|' + m.id] = m; }); });
+    (preds || []).forEach(function (p) { (Array.isArray(p.picks) ? p.picks : []).forEach(function (k) { var m = k && by[p.week_date + '|' + k.match]; if (m && m.win && (k.side === 'a' || k.side === 'b')) f(p.player_id, m, k.side, m.win === k.side, p.week_date); }); });
+  }
+  function extraKing(state) {
+    var r = {};
+    ((state && state.weeks) || []).forEach(function (w) { (w.matches || []).forEach(function (m) { if (m.win) (m.off || []).forEach(function (p) {
+      var s = sideOf(m, p); if (!s) return; var x = r[p] || (r[p] = { p: p, w: 0, l: 0 }); if (m.win === s) x.w++; else x.l++;
+    }); }); });
+    var l = Object.keys(r).map(function (k) { return r[k]; }).filter(function (x) { return x.w; }); if (!l.length) return null;
+    var t = tops(l, function (a, b) { return b.w - a.w || a.l - b.l; });
+    return { list: t.map(function (x) { return x.p; }).sort(byPid), w: t[0].w, l: t[0].l };
+  }
+  function votes(state, preds) {   // 경기마다 이긴 팀에 건 사람 n명, 진 팀에 건 사람 m명
+    var r = {}, out = [];
+    eachPick(state, preds, function (p, m, s, ok, d) { var x = r[d + m.id] || (r[d + m.id] = { d: d, w: m[m.win].filter(Boolean), x: m[m.win === 'a' ? 'b' : 'a'].filter(Boolean), n: 0, m: 0, only: null }); if (ok) { x.n++; x.only = p; } else x.m++; });
+    Object.keys(r).sort().forEach(function (k) { if (r[k].n !== 1) r[k].only = null; out.push(r[k]); });
+    return out;
+  }
+  var UPSET_MIN = 3;   // 진 팀에 이만큼은 몰려야 '이변'
+  function upsets(state, preds) {
+    return votes(state, preds).filter(function (x) { return x.m >= UPSET_MIN && x.m > x.n; }).map(function (x, i) { return { x: x, i: i }; })
+      .sort(function (a, b) { return (b.x.m - b.x.n) - (a.x.m - a.x.n) || b.x.m - a.x.m || a.i - b.i; }).map(function (q) { return q.x; });
+  }
+  function soloHit(state, preds) { var l = votes(state, preds).filter(function (x) { return x.only && x.m >= UPSET_MIN; }); return l.length ? tops(l, function (a, b) { return b.m - a.m; }) : []; }
+  function sharp(state, preds) {
+    var r = {}, wk = {}, all = {};
+    (preds || []).forEach(function (p) { all[p.week_date] = 1; (wk[p.player_id] = wk[p.player_id] || {})[p.week_date] = 1; });
+    eachPick(state, preds, function (p, m, s, ok) { var x = r[p] || (r[p] = { p: p, hit: 0, of: 0 }); x.of++; if (ok) x.hit++; });
+    var min = Math.ceil(Object.keys(all).length / 2), l = Object.keys(r).map(function (k) { return r[k]; }).filter(function (x) { return x.hit && Object.keys(wk[x.p]).length >= min; }); if (!l.length) return null;
+    var t = tops(l, function (a, b) { return b.hit * a.of - a.hit * b.of || b.of - a.of; });
+    return { list: t.map(function (x) { return x.p; }).sort(byPid), hit: t[0].hit, of: t[0].of };
+  }
+  function topObj(c) { var l = ranked(c).filter(function (x) { return x.rank === 1; }); return l.length ? { list: l.map(function (x) { return x.p; }), n: l[0].n } : null; }
+  function popular(state, preds) {
+    var c = {}; eachPick(state, preds, function (p, m, s) { m[s].forEach(function (t) { if (t && t !== p) c[t] = (c[t] || 0) + 1; }); });
+    return topObj(c);
+  }
+  function pairTop(c) { var t = topObj(c); return t ? { list: t.list.map(function (k) { return k.split('|'); }), n: t.n } : null; }
+  function twins(preds) {   // 같은 경기 같은 편을 제일 많이 고른 두 사람
+    var by = {}, c = {}; (preds || []).forEach(function (p) { (p.picks || []).forEach(function (k) { var q = p.week_date + '|' + k.match + '|' + k.side; (by[q] = by[q] || []).push(p.player_id); }); });
+    Object.keys(by).forEach(function (q) { var u = uniq(by[q]).sort(); u.forEach(function (a, i) { u.slice(i + 1).forEach(function (b) { c[a + '|' + b] = (c[a + '|' + b] || 0) + 1; }); }); });
+    return pairTop(c);
+  }
+  // 많이 건 순 → 많이 맞힌 순. 다 한 번씩뿐이면 순위라고 하기 어려워 없음
+  function backing(r) {
+    var l = Object.keys(r).map(function (k) { return r[k]; }).sort(function (a, b) { return b.n - a.n || b.hit - a.hit || byPid(a.p, b.p); });
+    if (!l.length || l[0].n < 2) return null;
+    l.forEach(function (x, i) { x.rank = i && l[i - 1].n === x.n && l[i - 1].hit === x.hit ? l[i - 1].rank : i + 1; });
+    return { list: l.filter(function (x) { return x.rank <= 3; }) };
+  }
+  function fans(state, preds, pid) {
+    var r = {}; eachPick(state, preds, function (p, m, s, ok) { if (p === pid || m[s].indexOf(pid) < 0) return; var x = r[p] || (r[p] = { p: p, n: 0, hit: 0 }); x.n++; if (ok) x.hit++; });
+    return backing(r);
+  }
+  function trust(state, preds, pid) {
+    var r = {}; eachPick(state, preds, function (p, m, s, ok) { if (p === pid) m[s].forEach(function (t) { if (!t || t === pid) return; var x = r[t] || (r[t] = { p: t, n: 0, hit: 0 }); x.n++; if (ok) x.hit++; }); });
+    return backing(r);
+  }
+  function yearAwards(data) {   // 밴드 참가신청(asOf까지)
+    if (!data || !(data.days || []).length) return null;
+    var pair = {}, h1 = {}, h2 = {}, mon = {}, last = data.asOf ? +data.asOf.slice(5, 7) : 12, rise = {}, every = [];
+    runDays(data).forEach(function (x) {
+      var u = uniq(x.p).sort(), m = +x.d.slice(5, 7);
+      u.forEach(function (a, i) { var h = m < 7 ? h1 : h2; h[a] = (h[a] || 0) + 1; (mon[a] = mon[a] || {})[m] = 1; u.slice(i + 1).forEach(function (b) { pair[a + '|' + b] = (pair[a + '|' + b] || 0) + 1; }); });
+    });
+    Object.keys(h1).forEach(function (p) { if (h1[p] >= 5 && (h2[p] || 0) > h1[p]) rise[p] = h2[p] - h1[p]; });
+    Object.keys(mon).sort().forEach(function (p) { if (Object.keys(mon[p]).length === last) every.push(p); });
+    var r = topObj(rise), tr = treatRank(data).filter(function (x) { return x.rank === 1; });
+    return { asOf: data.asOf || null, attend: topObj(counts(data)), pair: pairTop(pair), rise: r ? { list: r.list, from: h1[r.list[0]], to: h2[r.list[0]] } : null, every: every, treat: tr.length ? { list: tr.map(function (x) { return x.p; }), n: tr[0].n } : null };
+  }
+  // 넘겨 보는 장. ctx = { state, preds, data, date: 시즌 마지막 날 }
+  function awards(ctx) {
+    var out = [], st = ctx.state, ps = ctx.preds || [], race = L.crownRace(st, ctx.date, ps, true, { past: true }), king = L.predKing(st, ctx.date, ps, true, { past: true });
+    var up = upsets(st, ps).slice(0, 3), y = yearAwards(ctx.data), g = race ? race.groups.filter(function (x) { return x.rows.length; }) : [];
+    if (g.length) out.push({ id: 'aw-game', groups: g, extra: extraKing(st) });
+    if (up.length) out.push({ id: 'aw-upset', list: up, solo: soloHit(st, ps) });
+    var pr = { id: 'aw-pred', king: king && king.champs.length ? { list: king.champs, n: king.rows[0].total } : null, sharp: sharp(st, ps), pop: popular(st, ps), twins: twins(ps) };
+    if (pr.king || pr.sharp || pr.pop) out.push(pr);
+    if (y) out.push({ id: 'aw-year', y: y });
+    return out;
   }
 
   // 저장 이미지·마지막 장의 '주문서': 요일별 민턴(합계 = 운동 일수) + 나머지 품목(기록 있는 것만)
@@ -205,6 +294,7 @@ var Wrap = (function () {
     return out;
   }
 
-  return { versus: versus, monthRows: monthRows, sheet: sheet, appCup: appCup, attendance: attendance, mates: mates, club: club, mine: mine, treatRank: treatRank, dsw: dsw, preds: preds, cards: cards, weekNo: weekNo };
+  return { versus: versus, monthRows: monthRows, sheet: sheet, appCup: appCup, attendance: attendance, mates: mates, club: club, mine: mine, treatRank: treatRank, dsw: dsw, preds: preds, cards: cards, weekNo: weekNo,
+    extraKing: extraKing, upsets: upsets, soloHit: soloHit, sharp: sharp, popular: popular, twins: twins, fans: fans, trust: trust, yearAwards: yearAwards, awards: awards };
 })();
 if (typeof module !== 'undefined') module.exports = Wrap;

@@ -770,7 +770,7 @@ test('12/22 연말 결산: year_wrap(읽기만) · remote.yearWrap · 빌드 · 
   assert.ok(/WrapView\.homeCard\(wrapCtx\(\), wr\.data\)/.test(app) && /WrapView\.myRow\(wrapCtx\(\), wr\.data\)/.test(app), '홈 카드·내 정보 줄');
   assert.ok(/if \(wr\.open\) html \+= wr\.vs \? WrapView\.versus\(wrapCtx\(\), wr\) : WrapView\.overlay\(wrapCtx\(\), wr\)/.test(app), '열면 가운데 창');
   ['wr-open', 'wr-next', 'wr-prev', 'wr-close', 'wr-pick', 'wr-pick-close', 'wr-who', 'wr-save', 'wr-vs', 'wr-vs-pick', 'wr-vs-who', 'wr-vs-close'].forEach(a => assert.ok(app.indexOf("case '" + a + "'") >= 0, a));
-  assert.ok(/Wrap\.cards\(\{ data: wr\.data, state: work, preds: pred\.all, pid: wr\.pid, appCup: wrapCup\(wr\.pid\) \}\)/.test(app), '카드 = wrap.js cards');
+  assert.ok(/Wrap\.cards\(\{ data: wr\.data, state: work, preds: pred\.all, pid: wr\.pid, appCup: wrapCup\(wr\.pid\), awards: awardsOpen\(\) \}\)/.test(app), '카드 = wrap.js cards');
   assert.ok(/if \(wr\.open\) \{ wr\.open = false; wr\.pick = false; render\(\); return; \}/.test(app), '폰 뒤로 가기 = 결산 닫기');
   assert.ok(/Wrap\.versus\(\{ data: wr\.data, state: work, a: ui\.me, b: pid, cupA: wrapCup\(ui\.me\), cupB: wrapCup\(pid\) \}\)/.test(app) && /if \(wr\.vs\) \{ wr\.vs = null; wr\.pick = false; navPush\('wr'\); render\(\); return; \}/.test(app), 'VS: 늘 나와 비교, 폰 뒤로 가기는 결산으로');
   assert.ok(/WrapView\.drawSummary\(/.test(app) && /toBlob/.test(app), '이미지 저장 = canvas');
@@ -1093,6 +1093,13 @@ test('12/30 다승왕 동률은 추첨이 아니라 공동 다승왕: 순위표�
   const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
   assert.ok(!/추첨/.test(app), (app.match(/.{0,30}추첨.{0,20}/) || [''])[0]);
   assert.ok(/최종 동률이면 공동 다승왕이에요/.test(app) && /g\.shared \? '공동 다승왕'/.test(app) && /1승만 더 하면/.test(app));
+});
+test('12/30 라뚱 어워드: 마지막 날 결과가 다 저장되고 오늘 예측까지 읽은 뒤에만 저절로 열림, 결산 창을 같이 씀', () => {
+  const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8'), f = app.match(/function awardsOpen\(\) \{[\s\S]*?\n  \}\n/)[0];
+  assert.ok(/raceKnown\(d\)/.test(f) && /t > d \|\| w\.matches\.every\(function \(m\) \{ return m\.win; \}\)/.test(f) && /catch/.test(f), f);
+  assert.ok(/if \(awardsOpen\(\)\) out \+= WrapView\.awardHome\(/.test(app) && /awards: awardsOpen\(\)/.test(app));
+  assert.ok(/case 'aw-open': wr\.award = true;/.test(app) && /case 'wr-open': wr\.award = false;/.test(app) && /if \(wr\.award\) \{ wr\.cards = Wrap\.awards\(/.test(app));
+  assert.ok(/마지막 결과가 저장되면 여기에 라뚱 어워드가 열려요/.test(app));
 });
 test('12/30 앱이 부르는 L.함수가 모두 logic.js에서 나옴(하나라도 없으면 앱 전체가 안 뜸)', () => {
   const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8'), L = require('./logic.js');

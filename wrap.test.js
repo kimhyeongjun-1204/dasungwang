@@ -379,4 +379,69 @@ test('build.sql: year_wrap upsert 한 줄, 작은따옴표는 두 번', () => {
   assert.ok(/on conflict \(year\) do update set data = excluded\.data, updated_at = now\(\);\s*$/.test(sql));
 });
 
+// ---- 12/30 14:18 라뚱 어워드: 마지막 결과가 저장되면 저절로 열림. 상 계산 ----
+const am = (id, a, b, win, off) => ({ id, pool: 'A', a, b, off: off || [], win: win || null });
+const ap = (d, id, picks) => ({ week_date: d, player_id: id, mode: 'safe', picks: picks.map(x => ({ match: x[0], side: x[1] })) });
+const AST = () => ({ settings: { seasonStart: '2026-01-07', seasonEnd: '2026-01-14', skipDates: [], countBy: 'registered', groups: [{ id: 'A', name: '가', winners: 1 }] },
+  players: 'abcdefgh'.split('').map(id => ({ id, name: id, group: 'A' })),
+  weeks: [{ date: '2026-01-07', published: true, attendees: {}, matches: [am('m1', ['a', 'b'], ['c', 'd'], 'a', ['b']), am('m2', ['a', 'c'], ['b', 'd'], 'b', ['d']), am('m3', ['e', 'f'], ['g', 'h'], 'a', ['g'])] },
+    { date: '2026-01-14', published: true, attendees: {}, matches: [am('n1', ['a', 'b'], ['c', 'd'], 'a', ['b', 'd']), am('n2', ['e', 'g'], ['b', 'd'], null, ['b'])] }] });
+test('extraKing 연장근무왕: 추가출전(기록 제외) 최다 승, 같으면 승률, 그래도 같으면 공동. 결과 없는 경기는 뺌', () => {
+  assert.deepStrictEqual(W.extraKing(AST()), { list: ['b'], w: 2, l: 0 });
+  const s = AST(); s.weeks[1].matches[0].off = ['d']; assert.deepStrictEqual(W.extraKing(s), { list: ['b'], w: 1, l: 0 }, 'b 1승0패 > d 1승1패');
+  s.weeks[0].matches[1].off = ['d']; s.weeks[1].matches[0].off = []; assert.deepStrictEqual(W.extraKing(s).list, ['b', 'd'], '둘 다 1승 0패');
+  assert.strictEqual(W.extraKing({ weeks: [] }), null);
+});
+const APR = [ap('2026-01-07', 'e', [['m1', 'b'], ['m2', 'a'], ['m3', 'a']]), ap('2026-01-07', 'f', [['m1', 'b'], ['m2', 'a'], ['m3', 'a']]), ap('2026-01-07', 'g', [['m1', 'b'], ['m2', 'a'], ['m3', 'a']]),
+  ap('2026-01-07', 'h', [['m1', 'a'], ['m2', 'a']]), ap('2026-01-07', 'a', [['m1', 'a'], ['m2', 'a']]), ap('2026-01-14', 'h', [['n1', 'a'], ['n2', 'a']])];
+test('upsets 이변의 경기: 이긴 팀보다 진 팀에 3명 이상 몰린 경기, 표 차이가 큰 순', () => {
+  assert.deepStrictEqual(W.upsets(AST(), APR), [{ d: '2026-01-07', w: ['b', 'd'], x: ['a', 'c'], n: 0, m: 5, only: null }, { d: '2026-01-07', w: ['a', 'b'], x: ['c', 'd'], n: 2, m: 3, only: null }]);
+  assert.deepStrictEqual(W.upsets(AST(), []), []);
+});
+test('soloHit 나 홀로 적중: 혼자 맞힌 경기 중 틀린 사람이 제일 많은 것, 같으면 공동', () => {
+  assert.deepStrictEqual(W.soloHit(AST(), APR), []);
+  const ps = APR.filter(p => p.player_id !== 'a'), r = W.soloHit(AST(), ps); assert.deepStrictEqual(r.map(x => [x.only, x.m, x.w]), [['h', 3, ['a', 'b']]]);
+});
+test('sharp 족집게상: 고른 경기 적중률, 예측한 주가 전체 예측 주의 절반 이상인 사람만, 결과 없는 경기는 뺌', () => {
+  assert.deepStrictEqual(W.sharp(AST(), APR), { list: ['h'], hit: 2, of: 3 });
+  const two = APR.concat(ap('2026-01-14', 'a', [['n1', 'a']]), ap('2026-01-21', 'zz', [])); assert.strictEqual(W.sharp(AST(), two).list.join(), 'a,h', '2/3씩 같으면 공동');
+});
+test('popular 인기왕 · twins 이심전심: 본인 표는 빼고 셈, 겹친 예측이 제일 많은 둘(같으면 모두)', () => {
+  assert.deepStrictEqual(W.popular(AST(), APR), { list: ['c'], n: 8 });   // m1 b쪽 3표 + m2 a쪽 5표
+  const t = W.twins(APR); assert.strictEqual(t.n, 3); assert.deepStrictEqual(t.list, [['e', 'f'], ['e', 'g'], ['f', 'g']]);
+});
+test('fans 나의 응원단 · trust 내가 믿은 사람: 많이 건 순 → 맞힌 순, 본인 제외, 한 번씩뿐이면 없음', () => {
+  const ps = APR.concat(ap('2026-01-14', 'e', [['n1', 'a']]));
+  assert.deepStrictEqual(W.fans(AST(), ps, 'a').list, [{ p: 'h', n: 3, hit: 2, rank: 1 }, { p: 'e', n: 2, hit: 1, rank: 2 }, { p: 'f', n: 1, hit: 0, rank: 3 }, { p: 'g', n: 1, hit: 0, rank: 3 }]);
+  assert.deepStrictEqual(W.trust(AST(), APR, 'h').list[0], { p: 'a', n: 3, hit: 2, rank: 1 }); assert.ok(W.trust(AST(), APR, 'h').list.every(x => x.p !== 'h')); assert.strictEqual(W.trust(AST(), APR, 'a'), null, '다 한 번씩');
+  assert.strictEqual(W.fans(AST(), APR, 'h'), null, '한 표도 없음'); assert.strictEqual(W.fans(AST(), [APR[0]], 'e'), null, '본인 표만');
+});
+test('yearAwards 출석: 출석왕·단짝·급상승(상반기 5번 이상)·개근(기준일이 있는 달까지 매달)·찬조왕, 같으면 공동', () => {
+  const y = W.yearAwards(DATA); assert.deepStrictEqual(y.attend, { list: ['a'], n: 6 }); assert.deepStrictEqual(y.pair, { list: [['a', 'b']], n: 4 });
+  assert.deepStrictEqual(y.every, ['a', 'b']); assert.deepStrictEqual(y.treat, { list: ['b'], n: 2 }); assert.strictEqual(y.rise, null); assert.strictEqual(y.asOf, '2026-02-04');
+  const day = (d, p) => ({ d, t: '', run: 1, n: 1, p }), D2 = { year: 2026, asOf: '2026-12-22', events: [], days: [1, 2, 3, 4, 5].map(i => day('2026-03-0' + i, ['a', 'b'])).concat([1, 2, 3, 4, 5, 6, 7].map(i => day('2026-09-0' + i, i < 7 ? ['a', 'b', 'c'] : ['b', 'c']))) };
+  assert.deepStrictEqual(W.yearAwards(D2).rise, { list: ['b'], from: 5, to: 7 }); assert.strictEqual(W.yearAwards(null), null);
+});
+test('awards 묶음: 다승왕 → 이변 → 예측 → 출석, 기록이 없는 장은 뺌', () => {
+  const s = AST(); s.weeks[1].matches[1].win = 'a';
+  assert.deepStrictEqual(W.awards({ state: s, preds: APR, data: DATA, date: '2026-01-14' }).map(c => c.id), ['aw-game', 'aw-upset', 'aw-pred', 'aw-year']);
+  assert.deepStrictEqual(W.awards({ state: s, preds: [], data: null, date: '2026-01-14' }).map(c => c.id), ['aw-game']);
+});
+test('view 어워드: 홈 카드·장 4개·이름 이스케이프, 결산 머리(회원 고르기·VS)는 없음, 역배라는 말 대신 풀어 씀', () => {
+  const s = AST(); s.weeks[1].matches[1].win = 'a'; s.players[7].name = '<b>h'; const cs = W.awards({ state: s, preds: APR, data: DATA, date: '2026-01-14' });
+  const X = Object.assign({}, VCTX, { year: 2026, pm: () => { const o = {}; s.players.forEach(p => { o[p.id] = p; }); return o; } }), at = k => V.overlay(X, { award: true, pid: 'a', i: k, cards: cs });
+  assert.ok(/data-act="aw-open"/.test(V.awardHome(X, 2026)) && /라뚱 어워드/.test(V.awardHome(X, 2026)));
+  const all = cs.map((c, k) => at(k)).join(''); assert.ok(!/<b>h/.test(all) && !/undefined|NaN|역배|wr-vsb|data-act="wr-pick"/.test(all), (all.match(/.{30}(undefined|NaN|역배).{10}/) || [''])[0]);
+  assert.ok(/연장근무왕/.test(at(0)) && /5명이 상대가 이긴다고 했는데, 이겼어요!/.test(at(1).replace(/<[^>]+>/g, '')) && /인기왕/.test(at(2)) && /출석왕/.test(at(3)) && /2\/4까지/.test(at(3)), at(1).slice(0, 900));
+});
+test('view 응원단: 많이 건 사람과 내가 믿은 사람, 응원단이 비면 믿은 사람만', () => {
+  const f = { fans: { list: [{ p: 'b', n: 3, hit: 2, rank: 1 }, { p: 'c', n: 1, hit: 0, rank: 2 }] }, trust: { list: [{ p: 'd', n: 2, hit: 1, rank: 1 }] }, id: 'fans' };
+  const h = V.card(VCTX, f, 'a'); assert.ok(/나의 응원단/.test(h) && /3번 걸어서 2번 맞힘/.test(h) && /제일 믿은 사람/.test(h));
+  const e = V.card(VCTX, Object.assign({}, f, { fans: null }), 'a'); assert.ok(!/나의 응원단/.test(e) && /제일 믿은 사람/.test(e));
+});
+test('cards: 어워드가 열린 뒤(awards: true)에만 응원단 장이 다승왕전 다음에 들어감', () => {
+  const ids = o => W.cards(Object.assign({ data: DATA, state: AST(), preds: APR, pid: 'a' }, o)).map(c => c.id);
+  assert.ok(ids({}).indexOf('fans') < 0); const x = ids({ awards: true }); assert.strictEqual(x[x.indexOf('dsw') + 1], 'fans');
+});
+
 console.log(`\n${passed} passed`);
