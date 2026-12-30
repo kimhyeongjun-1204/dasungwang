@@ -1028,6 +1028,25 @@ var Logic = (function () {
       return { id: g.id, seats: g.seats, rows: rows, locked: rows.filter(function (r) { return r.lock; }).length === g.seats };
     }) };
   }
+  // 예측왕 = 시즌 누적 돼블스플랜 보너스 1위(예측 탭 순위와 같은 값), 동점이면 공동
+  // locked: 마감 뒤, 1위가 최악(-2)이어도 다른 사람의 최선(+3)보다 높을 때. rows = 0점보다 높거나 아직 1위를 따라잡을 수 있는 사람
+  function predKing(state, date, preds, known, opt) {
+    var w = lastSeasonWeek(state, date); if (!w) return null;
+    var past = !!(opt && opt.past), done = past || w.matches.every(function (m) { return m.win; }), R = {};
+    (preds || []).forEach(function (p) {
+      var wk = state.weeks.filter(function (x) { return x.date === p.week_date; })[0];
+      if (!wk || wk.published === false || p.week_date === date && !known) return;
+      var s = scorePrediction(p, wk), t = PREDICT.bonus[p.mode] || { hit: 0, miss: 0 }, r = R[p.player_id] || (R[p.player_id] = { id: p.player_id, total: 0, hits: 0, plan: null });
+      r.total += s.bonus; if (s.status === 'hit') r.hits++;
+      if (s.status === 'pending' && p.week_date === date && !done) r.plan = { hit: t.hit, miss: t.miss };
+    });
+    var pm = playerMap(state), all = Object.keys(R).filter(function (id) { return pm[id]; }).map(function (id) { return R[id]; })
+      .sort(function (x, y) { return y.total - x.total || pm[x.id].name.localeCompare(pm[y.id].name, 'ko'); });
+    var top = all.length ? all[0].total : 0, up = function (r) { return r.total + (r.plan ? r.plan.hit : 0); }, low = function (r) { return r.total + (r.plan ? r.plan.miss : 0); };
+    return { done: done, champs: done && top > 0 ? all.filter(function (r) { return r.total === top; }).map(function (r) { return r.id; }) : [],
+      rows: all.filter(function (r) { return r.total > 0 || r.plan && up(r) >= top; }),
+      locked: !!known && top > 0 && all.slice(1).every(function (r) { return up(r) < low(all[0]); }) };
+  }
   // 경기 카드 표시: 그날 시작할 때 기준이라 결과가 들어와도 안 바뀜. { 경기 id: { duel, a: [경쟁자], b: [경쟁자], ranks } }
   // duel = 같은 조 경쟁자끼리 서로 다른 편. 시작부터 자리가 정해진 사람·추가출전은 뺌
   function crownMarks(state, date, preds) {
@@ -1238,7 +1257,7 @@ var Logic = (function () {
     mulberry32: mulberry32, wednesdays: wednesdays, seasonDays: seasonDays, isOfficial: isOfficial, playersOf: playersOf,
     weekTally: weekTally, standings: standings, tierOf: tierOf, skillOf: skillOf, HEAT: HEAT,
     generatePool: generatePool, validateWeek: validateWeek, parseBand: parseBand,
-    VISIT_NAMES: VISIT_NAMES, visitScreen: visitScreen, visitDue: visitDue, autoReloadOk: autoReloadOk, verWait: verWait, addDays: addDays, crownRace: crownRace, crownMarks: crownMarks,
+    VISIT_NAMES: VISIT_NAMES, visitScreen: visitScreen, visitDue: visitDue, autoReloadOk: autoReloadOk, verWait: verWait, addDays: addDays, crownRace: crownRace, predKing: predKing, crownMarks: crownMarks,
     RULE_ARITY: RULE_ARITY, ruleText: ruleText, ruleViolation: ruleViolation, regenPool: regenPool, applyPlan: applyPlan, tierShift: tierShift, tierCandidates: tierCandidates, shiftTarget: shiftTarget,
   };
 })();

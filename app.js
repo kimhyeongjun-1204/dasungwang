@@ -242,6 +242,7 @@
     if (race.key !== key) {
       race.key = key; race.known = known; race.date = d;
       race.r = L.crownRace(work, d, pred.all, known, { past: d < todayKST() }); race.marks = race.r ? L.crownMarks(work, d, pred.all) : {};
+      race.king = race.r ? L.predKing(work, d, pred.all, known, { past: d < todayKST() }) : null;
     }
     return race.r;
   }
@@ -260,16 +261,30 @@
     return (m.pool === gid ? '' : gname(m.pool) + '조 ') + n + '경기';
   }
   function raceFace(pid, P) { var c = P[pid] && GRADE_CH[P[pid].grade]; return '<img src="icons/' + (c ? 'face-' + c + '.webp' : 'icon-192.png') + '" alt="">'; }
+  function kingBox(P) {   // 예측왕 칸 (12/30 13:21): 경기 중엔 순위, 다 끝나면 수상자
+    var k = race.king; if (!k) return '';
+    if (k.done) return !k.champs.length ? '' : '<div class="cr-g kg"><h3>' + (k.champs.length > 1 ? '공동 예측왕' : '예측왕') + '</h3><div class="cr-kings">' + k.champs.map(function (id) {
+      return '<div class="cr-king">' + crown('예측왕') + raceFace(id, P) + '<b>' + esc(pname(P, id)) + '</b><span class="num">돼블스플랜 ' + signed(k.rows.filter(function (r) { return r.id === id; })[0].total) + '</span></div>'; }).join('') + '</div></div>';
+    if (!k.rows.length) return '';
+    var top = k.rows[0].total, next = k.rows.filter(function (r) { return r.total < top; })[0], first = k.rows.filter(function (r) { return r.total === top; }), hit = L.PREDICT.bonus.high.hit;
+    var wait = k.rows.filter(function (r) { return r.plan && r.total < top && r.total + r.plan.hit >= top; }).length;
+    var msg = k.locked ? '<b>' + esc(pname(P, k.rows[0].id)) + '</b> 예측왕 확정!' : first.length > 1 ? '지금 공동 1위예요' : race.known ? (wait ? wait + '명이 아직 따라잡을 수 있어요' : '1위 예측 결과를 기다려요')
+      : next && top - next.total <= hit ? '하이리스크 맞히면 <b class="num">+' + hit + '</b>, 아직 몰라요!' : '오늘 예측이 마지막이에요';
+    return '<div class="cr-g kg"><h3>예측왕<small>시즌 누적 돼블스플랜</small></h3><ul class="cr-list">' + k.rows.slice(0, 5).map(function (r) {
+      return '<li><div class="cr-p' + (r.id === ui.me ? ' me' : '') + '">' + raceFace(r.id, P) + '<b>' + (k.locked && r === k.rows[0] ? crown('확정') : '') + esc(pname(P, r.id)) + '</b><small class="num">' + r.hits + '번 적중' + (r.plan ? ' · ' + signed(r.plan.hit) + (r.plan.miss ? '/' + signed(r.plan.miss) : '') + ' 대기' : '') + '</small></div><strong class="num">' + signed(r.total) + '</strong></li>';
+    }).join('') + '</ul><p class="cr-msg">' + msg + '</p></div>';
+  }
   function raceCard() {
     var r = raceData(); if (!r) return '';
-    var P = pm(), known = race.known || r.done, S = L.seasonDays(work.settings);
+    var P = pm(), known = race.known, S = L.seasonDays(work.settings);
+    if (r.done && !race.known) return '<section class="cr-card done" aria-label="다승왕 발표"><h2>결과를 모으는 중</h2><p class="cr-note">돼블스플랜 결과까지 더해서 곧 보여 줄게요.</p></section>';
     if (r.done) return '<section class="cr-card done" aria-label="다승왕 발표"><p class="cr-sub num">돼지지옥 다승왕전 ' + md(S[0]) + '–' + md(race.date) + '</p><h2>' + (r.groups.every(function (g) { return g.locked; }) ? '다승왕이 나왔어요' : '마지막은 추첨이에요') + '</h2>' +
       r.groups.map(function (g) {
         var win = g.rows.filter(function (x) { return x.lock; }), lot = g.rows.filter(function (x) { return x.lot; });
         return '<div class="cr-g"><h3>' + esc(gname(g.id)) + '조</h3>' + (win.length ? '<div class="cr-kings">' + win.map(function (x) {
           return '<div class="cr-king">' + crown('다승왕') + raceFace(x.id, P) + '<b>' + esc(pname(P, x.id)) + '</b><span class="num">' + x.total + '승</span></div>'; }).join('') + '</div>' : '') +
           (lot.length ? '<p class="cr-lot"><b class="num">' + lot[0].total + '승 동률</b> ' + lot.map(function (x) { return esc(pname(P, x.id)); }).join(' · ') + '<small>' + lot.length + '명 중 ' + (g.seats - win.length) + '명 추첨</small></p>' : '') + '</div>';
-      }).join('') + '</section>';
+      }).join('') + kingBox(P) + '</section>';
     return '<section class="cr-card" aria-label="다승왕 레이스"><p class="cr-sub">오늘 시즌 마지막 날</p><h2>다승왕 레이스</h2>' + r.groups.map(function (g) {
       if (!g.rows.length) return '';
       var alive = g.rows.filter(function (x) { return !x.lock; }), two = g.rows.length === 2 && g.seats === 1, sure = known ? '확정' : '사실상 확정', msg;
@@ -285,7 +300,7 @@
         (two ? '<div class="cr-vs">' + one(g.rows[0]) + '<strong class="num">' + g.rows[0].total + '<i>:</i>' + g.rows[1].total + '</strong>' + one(g.rows[1]) + '</div>'
           : '<ul class="cr-list">' + g.rows.slice(0, 4).map(function (x) { return '<li>' + one(x) + '<strong class="num">' + x.total + '<small>승</small></strong></li>'; }).join('') + '</ul>' + (g.rows.length > 4 ? '<p class="cr-more num">그 밖에 ' + (g.rows.length - 4) + '명도 가능해요</p>' : '')) +
         '<p class="cr-msg">' + msg + '</p></div>';
-    }).join('') + '<p class="cr-note">' + (known ? '돼블스플랜까지 넣어 계산했어요. 최종 동률이면 추첨이에요.' : isClosed(race.date) ? '돼블스플랜 결과를 읽는 중이에요. 지금은 빼고 계산했어요.' : '오늘 돼블스플랜은 빼고 계산했어요. 17:30 마감 뒤에 들어가요.') + '</p></section>';
+    }).join('') + kingBox(P) + '<p class="cr-note">' + (known ? '돼블스플랜까지 넣어 계산했어요. 최종 동률이면 추첨이에요.' : isClosed(race.date) ? '돼블스플랜 결과를 읽는 중이에요. 지금은 빼고 계산했어요.' : '오늘 돼블스플랜은 빼고 계산했어요. 17:30 마감 뒤에 들어가요.') + '</p></section>';
   }
   function raceMini() {   // 다승왕 탭: 조마다 한 줄, 누르면 홈 카드
     var r = raceData(); if (!r) return ''; if (r.done) return raceCard();
@@ -2687,7 +2702,7 @@
     // 12/22 김형준 "새로고침 안 해도 반영될 방법": 돼장 저장을 늘 구독 + 다시 볼 때 다시 읽기 · 새 버전이면 가운데 알림
     var stT = null;
     remote.watchState(function () { clearTimeout(stT); stT = setTimeout(function () { reloadState().then(function (ch) { if (ch) render(); }); }, 400); });
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { visitMark(); reloadState().then(function (ch) { if (ch) render(); }); checkVersion(true); } });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { visitMark(); raceTick(); reloadState().then(function (ch) { if (ch) render(); }); checkVersion(true); } });
     setInterval(function () { if (document.visibilityState === 'visible') checkVersion(); }, 5 * 60000);
     setTimeout(function () { checkVersion(); }, 15000);
     setInterval(function () { if (ui.verWait && document.visibilityState === 'visible') checkVersion(); }, 20000);   // 미뤄 둔 새 버전 알림

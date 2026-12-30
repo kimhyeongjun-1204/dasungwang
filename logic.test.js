@@ -1419,6 +1419,35 @@ test('crownRace: 시즌 마지막 날에만, 공개 전이면 없음, 지난 날
   const r = L.crownRace(RACE(), LASTD, [], true, { past: true });
   assert.strictEqual(r.done, true); assert.deepStrictEqual(r.groups.find(x => x.id === 'A').rows.map(x => [x.id, x.lock]), [['k', true]]);
 });
+// ---- 12/30 13:21 예측왕: 시즌 누적 보너스 1위, 동점이면 공동 ----
+const KING = () => {   // 지난 주 4경기 + 마지막 날 4경기(미정), 조 A1 B2 C1
+  const mk = (w, win) => ['A', 'B', 'B', 'C'].map((pool, i) => ({ id: w + i, pool, a: ['z1', 'z2'], b: ['z3', 'x'], off: [], win }));
+  const st = raceState({ k: 1 }, [['x', 'j', 'y', 'w']], gA); st.weeks[0].matches = mk('o', 'a'); st.weeks[1].matches = mk('n', null); return st;
+};
+const kp = (d, id, mode, side) => ({ week_date: d, player_id: id, mode, picks: ['A', 'B', 'B', 'C'].map((_, i) => ({ match: (d === LASTD ? 'n' : 'o') + i, side })) });
+test('predKing: 마감 전엔 지난 주까지만(오늘 예측은 안 씀), 0점·마이너스는 순위에서 뺌', () => {
+  const ps = [kp('2026-12-23', 'k', 'high', 'a'), kp('2026-12-23', 'j', 'safe', 'a'), kp('2026-12-23', 'x', 'high', 'b'), kp(LASTD, 'j', 'high', 'a')];
+  const r = L.predKing(KING(), LASTD, ps, false);
+  assert.deepStrictEqual(r.rows.map(x => [x.id, x.total, x.hits, x.plan]), [['k', 3, 1, null], ['j', 1, 1, null]]);
+  assert.deepStrictEqual([r.done, r.locked], [false, false], '마감 전엔 확정 없음');
+});
+test('predKing: 마감 뒤엔 걸린 예측으로 뒤집힐 수 있으면 확정 아님, 아무도 못 따라오면 확정', () => {
+  const base = [kp('2026-12-23', 'k', 'high', 'a'), kp('2026-12-23', 'j', 'safe', 'a')], f = (x, st) => L.predKing(st || KING(), LASTD, base.concat(x), true);
+  assert.strictEqual(f([]).locked, true);
+  assert.strictEqual(f([kp(LASTD, 'j', 'high', 'a')]).locked, false, 'j 1+3 > 3');
+  assert.strictEqual(f([kp(LASTD, 'y', 'high', 'a')]).locked, false, '0점이던 y가 3점으로 동점');
+  assert.strictEqual(f([kp(LASTD, 'k', 'high', 'a')]).locked, false, 'k가 틀리면 1점으로 동점');
+  assert.strictEqual(f([kp(LASTD, 'y', 'safe', 'a')]).locked, true);
+  assert.deepStrictEqual(f([kp(LASTD, 'y', 'high', 'a')]).rows.find(x => x.id === 'y').plan, { hit: 3, miss: -2 }, '따라잡을 수 있는 사람은 0점이라도 보임');
+  const st = KING(); st.weeks[1].matches[0].win = 'b'; assert.strictEqual(f([kp(LASTD, 'j', 'high', 'a')], st).locked, true, 'j는 이미 틀림');
+});
+test('predKing: 다 끝나면 1위만, 동점이면 공동, 지난 날이면 안 치른 경기 예측은 0', () => {
+  const base = [kp('2026-12-23', 'k', 'high', 'a'), kp(LASTD, 'y', 'high', 'a')], st = KING(); st.weeks[1].matches.forEach(m => { m.win = 'a'; });
+  let r = L.predKing(st, LASTD, base, true); assert.strictEqual(r.done, true); assert.deepStrictEqual(r.champs, ['k', 'y']);
+  st.weeks[1].matches[3].win = 'b'; assert.deepStrictEqual(L.predKing(st, LASTD, base, true).champs, ['k']);
+  r = L.predKing(KING(), LASTD, base, true, { past: true }); assert.deepStrictEqual([r.done, r.champs], [true, ['k']]);
+  assert.deepStrictEqual(L.predKing(KING(), LASTD, [], true, { past: true }).champs, []); assert.strictEqual(L.predKing(KING(), '2026-12-23', base, true), null);
+});
 test('crownMarks: 맞대결은 서로 다른 편일 때만, 경쟁자는 하루 종일 같은 표시, 이미 자리 잡은 조·추가출전은 없음', () => {
   const st = RACE(), m = L.crownMarks(st, LASTD, []);
   assert.deepStrictEqual(m.m3, { duel: true, a: ['j'], b: ['k'], ranks: { k: 1, j: 2 } });
