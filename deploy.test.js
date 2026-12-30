@@ -1101,6 +1101,10 @@ test('12/30 라뚱 어워드: 마지막 날 결과가 다 저장되고 오늘 �
   assert.ok(/case 'aw-open': wr\.award = true;/.test(app) && /case 'wr-open': wr\.award = false;/.test(app) && /if \(wr\.award\) \{ wr\.cards = Wrap\.awards\(/.test(app));
   assert.ok(/마지막 결과가 저장되면 여기에 라뚱 어워드가 열려요/.test(app));
 });
+test('12/30 레이스 카드 오른쪽 위 다승왕 바로가기 → 이번 주 탭', () => {
+  const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  assert.ok(/<div class="cr-top"><p class="cr-sub">오늘 시즌 마지막 날<\/p><button class="cr-go" data-act="tab" data-v="week">다승왕 바로가기/.test(app));
+});
 test('12/30 앱이 부르는 L.함수가 모두 logic.js에서 나옴(하나라도 없으면 앱 전체가 안 뜸)', () => {
   const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8'), L = require('./logic.js');
   const miss = [...new Set([...app.matchAll(/(?<![\w.$])L\.([A-Za-z_]\w*)/g)].map(x => x[1]))].filter(k => L[k] === undefined);

@@ -284,7 +284,7 @@
         return '<div class="cr-g"><h3>' + esc(gname(g.id)) + '조' + '<small>' + (g.shared ? '공동 다승왕' : '') + '</small>' + '</h3><div class="cr-kings">' + g.rows.map(function (x) {
           return '<div class="cr-king">' + crown('다승왕') + raceFace(x.id, P) + '<b>' + esc(pname(P, x.id)) + '</b><span class="num">' + x.total + '승</span></div>'; }).join('') + '</div></div>';
       }).join('') + kingBox(P) + '</section>';
-    return '<section class="cr-card" aria-label="다승왕 레이스"><p class="cr-sub">오늘 시즌 마지막 날</p><h2>다승왕 레이스</h2>' + r.groups.map(function (g) {
+    return '<section class="cr-card" aria-label="다승왕 레이스"><div class="cr-top"><p class="cr-sub">오늘 시즌 마지막 날</p><button class="cr-go" data-act="tab" data-v="week">다승왕 바로가기<i aria-hidden="true">›</i></button></div><h2>다승왕 레이스</h2>' + r.groups.map(function (g) {
       if (!g.rows.length) return '';
       var alive = g.rows.filter(function (x) { return !x.lock; }), two = g.rows.length === 2 && g.seats === 1, sure = known ? '확정' : '사실상 확정', msg;
       if (g.locked) msg = known ? '<b>' + g.rows.filter(function (x) { return x.lock; }).map(function (x) { return esc(pname(P, x.id)); }).join(' · ') + '</b> 다승왕 확정!' : '오늘 다 져도 다승왕 자리예요';

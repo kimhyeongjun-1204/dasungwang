@@ -1153,3 +1153,5 @@ button.lv-row:disabled { cursor: default; opacity: .7; }
 .cr-ml { display: flex; align-items: center; gap: 8px; } .cr-ml .face { width: 24px; height: 24px; flex: none; } .cr-ml b { font-weight: 900; }
 .courts.mini .court .chip.cr-tag { grid-column: 1 / -1; justify-self: center; }
 .cr-g.kg h3 small { font-weight: 700; } .cr-p.me b { color: #C8202F; }
+.cr-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: -10px; } .cr-top .cr-sub { margin: 0; }
+.cr-go { position: relative; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--yellow); color: var(--navy); font: 900 14px 'Noto Sans KR', sans-serif; cursor: pointer; } .cr-go i { font-style: normal; } .cr-go::after { content: ''; position: absolute; inset: -5px; }
