@@ -396,7 +396,7 @@ const APR = [ap('2026-01-07', 'e', [['m1', 'b'], ['m2', 'a'], ['m3', 'a']]), ap(
   ap('2026-01-07', 'h', [['m1', 'a'], ['m2', 'a']]), ap('2026-01-07', 'a', [['m1', 'a'], ['m2', 'a']]), ap('2026-01-14', 'h', [['n1', 'a'], ['n2', 'a']])];
 test('upsets 이변의 경기: 이긴 팀보다 진 팀에 3명 이상 몰린 경기, 표 차이가 큰 순', () => {
   assert.deepStrictEqual(W.upsets(AST(), APR), [{ d: '2026-01-07', w: ['b', 'd'], x: ['a', 'c'], n: 0, m: 5, only: null }, { d: '2026-01-07', w: ['a', 'b'], x: ['c', 'd'], n: 2, m: 3, only: null }]);
-  assert.deepStrictEqual(W.upsets(AST(), []), []);
+  assert.deepStrictEqual(W.upsets(AST(), []), []); assert.deepStrictEqual(W.upsets(AST(), APR.slice(0, 2)), [], '2:0은 이변이라기엔 적음');
 });
 test('soloHit 나 홀로 적중: 혼자 맞힌 경기 중 틀린 사람이 제일 많은 것, 같으면 공동', () => {
   assert.deepStrictEqual(W.soloHit(AST(), APR), []);
@@ -407,6 +407,9 @@ test('sharp 족집게상: 고른 경기 적중률, 결과가 나온 주의 3분�
   const wk = AST(); wk.weeks.push({ date: '2026-01-21', published: true, attendees: {}, matches: [am('k1', ['a', 'b'], ['c', 'd'], 'a')] });
   assert.strictEqual(W.sharp(wk, APR.concat(ap('2026-01-21', 'e', [['k1', 'a']]))).list.join(), 'e,h'.split(',').filter(x => x === 'h').join(), '3주 중 2주(h 2/3)는 되고');
   assert.strictEqual(W.sharp(wk, [ap('2026-01-07', 'a', [['m1', 'a']]), ap('2026-01-07', 'e', [['m1', 'b'], ['m3', 'a']]), ap('2026-01-14', 'e', [['n1', 'a']]), ap('2026-01-21', 'e', [['k1', 'b']])]).list.join(), 'e', '1주만 하고 100%인 a는 안 됨');
+  wk.weeks.push({ date: '2026-01-28', published: true, attendees: {}, matches: [am('j1', ['a', 'b'], ['c', 'd'], 'a')] });
+  const wks = [['2026-01-07', 'm1'], ['2026-01-14', 'n1'], ['2026-01-21', 'k1'], ['2026-01-28', 'j1']], pl = (id, n, bad) => wks.slice(0, n).map((x, i) => ap(x[0], id, [[x[1], i < bad ? 'b' : 'a']]));
+  assert.strictEqual(W.sharp(wk, pl('a', 2, 0).concat(pl('e', 3, 1), pl('f', 4, 4))).list.join(), 'e', '4주 중 2주만 한 100%는 안 되고 3주는 됨');
   const two = APR.concat(ap('2026-01-14', 'a', [['n1', 'a']]), ap('2026-01-21', 'zz', [])); assert.strictEqual(W.sharp(AST(), two).list.join(), 'a,h', '2/3씩 같으면 공동');
 });
 test('popular 인기왕 · twins 이심전심: 본인 표는 빼고 셈, 겹친 예측이 제일 많은 둘(같으면 모두)', () => {
