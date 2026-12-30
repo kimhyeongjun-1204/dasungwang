@@ -284,7 +284,7 @@
         return '<div class="cr-g"><h3>' + esc(gname(g.id)) + '조' + '<small>' + (g.shared ? '공동 다승왕' : '') + '</small>' + '</h3><div class="cr-kings">' + g.rows.map(function (x) {
           return '<div class="cr-king">' + crown('다승왕') + raceFace(x.id, P) + '<b>' + esc(pname(P, x.id)) + '</b><span class="num">' + x.total + '승</span></div>'; }).join('') + '</div></div>';
       }).join('') + kingBox(P) + '</section>';
-    return '<section class="cr-card" aria-label="다승왕 레이스"><p class="cr-sub">오늘 시즌 마지막 날</p><h2>다승왕 레이스</h2>' + r.groups.map(function (g) {
+    return '<section class="cr-card" aria-label="다승왕 레이스"><div class="cr-top"><p class="cr-sub">오늘 시즌 마지막 날</p><button class="cr-go" data-act="tab" data-v="week">다승왕 바로가기<i aria-hidden="true">›</i></button></div><h2>다승왕 레이스</h2>' + r.groups.map(function (g) {
       if (!g.rows.length) return '';
       var alive = g.rows.filter(function (x) { return !x.lock; }), two = g.rows.length === 2 && g.seats === 1, sure = known ? '확정' : '사실상 확정', msg;
       if (g.locked) msg = known ? '<b>' + g.rows.filter(function (x) { return x.lock; }).map(function (x) { return esc(pname(P, x.id)); }).join(' · ') + '</b> 다승왕 확정!' : '오늘 다 져도 다승왕 자리예요';
@@ -300,7 +300,7 @@
         (two ? '<div class="cr-vs">' + one(g.rows[0]) + '<strong class="num">' + g.rows[0].total + '<i>:</i>' + g.rows[1].total + '</strong>' + one(g.rows[1]) + '</div>'
           : '<ul class="cr-list">' + g.rows.slice(0, 4).map(function (x) { return '<li>' + one(x) + '<strong class="num">' + x.total + '<small>승</small></strong></li>'; }).join('') + '</ul>' + (g.rows.length > 4 ? '<p class="cr-more num">그 밖에 ' + (g.rows.length - 4) + '명도 가능해요</p>' : '')) +
         '<p class="cr-msg">' + msg + '</p></div>';
-    }).join('') + kingBox(P) + '<p class="cr-note">' + (known ? '돼블스플랜까지 넣어 계산했어요. 최종 동률이면 공동 다승왕이에요.' : isClosed(race.date) ? '돼블스플랜 결과를 읽는 중이에요. 지금은 빼고 계산했어요.' : '오늘 돼블스플랜은 빼고 계산했어요. 17:30 마감 뒤에 들어가요.') + '</p></section>';
+    }).join('') + kingBox(P) + '<p class="cr-note">' + (known ? '돼블스플랜까지 넣어 계산했어요. 최종 동률이면 공동 다승왕이에요.' : isClosed(race.date) ? '돼블스플랜 결과를 읽는 중이에요. 지금은 빼고 계산했어요.' : '오늘 돼블스플랜은 빼고 계산했어요. 17:30 마감 뒤에 들어가요.') + '<br>마지막 결과가 저장되면 여기에 라뚱 어워드가 열려요.</p></section>';
   }
   function raceMini() {   // 다승왕 탭: 조마다 한 줄, 누르면 홈 카드
     var r = raceData(); if (!r) return ''; if (r.done) return raceCard();
@@ -319,6 +319,7 @@
     var hero = Club.heroEvent(t), dswOff = Club.dswPaused(t);   // 12/17 김형준: 토요일(12/19)까지 다승왕 상자 내림, 뚱뚱배 상자가 메인
     // 12/18 외부 검토 "당일엔 뚱뚱배가 4번 나옴": 대회 상자가 뜨는 대회 날엔 행사 카드·다가오는 일정에서 그날을 뺌(상자가 입구)
     var hc = TApp.homeCard(), tday = hc && TApp.cur() && TApp.cur().date === t ? t : null;
+    if (awardsOpen()) out += WrapView.awardHome(wrapCtx(), lastDay().slice(0, 4));
     out += WrapView.homeCard(wrapCtx(), wr.data);   // 12/22 연말 결산 카드 (데이터가 있을 때만)
     var past = hc && !TApp.navOn(t);   // 12/22 지난 대회: 리뷰 카드만, 다승왕 카드 아래로
     if (!past) out += hc;   // 뚱뚱배 대회 카드 (대회 기간에만, tourney_view.js)
@@ -1482,7 +1483,17 @@
         groupName: function (gid) { return TView.groupLabel(wr.tour.setup, gid); } });
     } catch (e) { return null; }
   }
-  function wrapBuild() { wr.cards = Wrap.cards({ data: wr.data, state: work, preds: pred.all, pid: wr.pid, appCup: wrapCup(wr.pid) }); if (wr.i >= wr.cards.length) wr.i = wr.cards.length - 1; }
+  // 12/30 라뚱 어워드: 시즌 마지막 날 결과가 다 들어오고 그날 예측까지 읽었을 때부터 60일
+  function awardsOpen() {
+    try {
+      var d = lastDay(), t = todayKST(), w = d && getWeek(d);
+      if (!w || w.published === false || !w.matches.length || t < d || t > L.addDays(d, 60) || !raceKnown(d)) return false;
+      return t > d || w.matches.every(function (m) { return m.win; });
+    } catch (e) { return false; }
+  }
+  function wrapBuild() {
+    if (wr.award) { wr.cards = Wrap.awards({ state: work, preds: pred.all, data: wr.data, date: lastDay() }); if (wr.i >= wr.cards.length) wr.i = Math.max(0, wr.cards.length - 1); return; }
+    wr.cards = Wrap.cards({ data: wr.data, state: work, preds: pred.all, pid: wr.pid, appCup: wrapCup(wr.pid), awards: awardsOpen() }); if (wr.i >= wr.cards.length) wr.i = wr.cards.length - 1; }
   function wrapVs(pid) { wr.me = ui.me; wr.vs = pid; wr.pick = false; wr.vsData = Wrap.versus({ data: wr.data, state: work, a: ui.me, b: pid, cupA: wrapCup(ui.me), cupB: wrapCup(pid) }); }   // 12/22 VS: 늘 나와 비교
   function wrapPeople() { return work.players.filter(function (p) { return p.active !== false; }); }
   function wrapTour() {   // 결산을 처음 열 때 그해 앱 대회(공개된 것) 한 번 읽기
@@ -2366,7 +2377,8 @@
       case 'push-done': push.help = false; render(); break;
       case 'push-test': pushTest().then(function (ok) { toast(ok ? '시험 알림을 보냈어요. 화면 위에 떴는지 확인해 보세요.' : '시험 알림을 못 보냈어요. 알림 허용을 확인해 주세요.'); }); break;
       case 'wview': ui.wview = v === 'all' ? 'all' : 'mine'; LS.set(KEY.wview, ui.wview); render(); break;
-      case 'wr-open': wr.open = true; wr.pid = ui.me; wr.i = 0; wr.pick = false; wr.vs = null; wr.me = ui.me; wrapBuild(); wrapTour(); navPush('wr'); render(); break;
+      case 'aw-open': wr.award = true; wr.open = true; wr.pid = ui.me; wr.i = 0; wr.pick = false; wr.vs = null; wrapBuild(); if (!wr.cards.length) { wr.open = false; break; } navPush('wr'); render(); break;
+      case 'wr-open': wr.award = false; wr.open = true; wr.pid = ui.me; wr.i = 0; wr.pick = false; wr.vs = null; wr.me = ui.me; wrapBuild(); wrapTour(); navPush('wr'); render(); break;
       case 'wr-close': wr.open = false; wr.pick = false; wr.vs = null; navBack('wr'); render(); break;
       case 'wr-next': if (wr.i < wr.cards.length - 1) { wr.i++; render(); } break;
       case 'wr-prev': if (wr.i > 0) { wr.i--; render(); } break;
