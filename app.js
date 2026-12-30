@@ -219,8 +219,82 @@
   function dowOf(d) { return DOW[new Date(d + 'T00:00:00Z').getUTCDay()]; }
   function addDay(d) { var x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); }
   function bandLink(post, cls, inner) { return '<a class="' + cls + '" href="' + Club.postUrl(post) + '" target="_blank" rel="noopener">' + inner + '</a>'; }
+  // ---- 시즌 마지막 날 다승왕 경쟁 (2026-12-30): 레이스 카드 → 다 끝나면 발표 카드. 계산은 logic.crownRace ----
+  var race = { key: '', r: null, marks: {}, tryAt: 0 };
+  function lastDay() { var ds = L.seasonDays(work.settings); return ds[ds.length - 1] || ''; }
+  // 오늘 예측까지 읽었나: 마감 뒤에 읽은 것이어야 하고, 비어 있으면 폰 시계가 빠른 것일 수 있어 마감 3분 뒤까지는 못 읽은 것으로 봄
+  function raceKnown(d) {
+    var dl = L.predictionDeadline(d).getTime();
+    return !!pred.allOk && pred.allAt >= dl && (pred.allAt >= dl + 180e3 || pred.all.some(function (p) { return p.week_date === d; }));
+  }
+  function raceTick() {   // 홈만 켜 둔 사람도 마감 뒤 예측을 읽게
+    var d = lastDay();
+    if (d !== todayKST() || !isClosed(d) || !pred.allOk || raceKnown(d) || Date.now() - race.tryAt < 15000 || document.visibilityState === 'hidden') return;
+    race.tryAt = Date.now();
+    remote.predictions().then(function (rows) { pred.all = rows || []; pred.allAt = Date.now(); render(); }, function () { });
+  }
+  function raceData() { try { return raceData0(); } catch (e) { if (window.console) console.error('race', e); return null; } }
+  function raceData0() {
+    if (!pred.allOk) return null;
+    var d = lastDay(), t = todayKST();
+    if (!d || t < d || t > L.addDays(d, 14)) return null;
+    var known = raceKnown(d), key = [d, t, known, pred.allAt, JSON.stringify(work.weeks.map(function (w) { return [w.published, w.matches.map(function (m) { return [m.id, m.a, m.b, m.off, m.win]; })]; })), work.players.map(function (p) { return p.id + p.group; }).join()].join('|');
+    if (race.key !== key) {
+      race.key = key; race.known = known; race.date = d;
+      race.r = L.crownRace(work, d, pred.all, known, { past: d < todayKST() }); race.marks = race.r ? L.crownMarks(work, d, pred.all) : {};
+    }
+    return race.r;
+  }
+  function raceMark(m) { var w = getWeek(lastDay()); return raceData() && w && w.matches.some(function (x) { return x.id === m.id && x.a.join() === m.a.join(); }) ? race.marks[m.id] || null : null; }
+  function crownTag(m, P) {   // 좁은 줄(진행 화면·코트)용
+    var k = raceMark(m); return k ? '<span class="chip cr-tag' + (k.duel ? ' duel' : '') + '">' + crown('다승왕') + (k.duel ? '맞대결' : k.a.concat(k.b).map(function (p) { return esc(pname(P, p)); }).join('·')) + '</span>' : '';
+  }
+  function raceStrip(m, P) {   // 경기 카드 맨 위
+    var k = raceMark(m); if (!k) return '';
+    var side = function (s) { return k[s].map(function (p) { return (k.duel ? '<small>' + k.ranks[p] + '위</small> ' : '') + '<b>' + esc(pname(P, p)) + '</b>'; }).join(' · '); };
+    return k.duel ? '<p class="cr-strip duel">' + crown('다승왕') + '<span class="cr-w">다승왕 맞대결</span><span class="cr-who">' + side('a') + ' <i>vs</i> ' + side('b') + '</span></p>'
+      : '<p class="cr-strip">' + crown('다승왕') + '<span class="cr-w">다승왕 경쟁</span><span class="cr-who">' + [side('a'), side('b')].filter(Boolean).join(' · ') + '</span></p>';
+  }
+  function raceMatchName(id, gid) {   // 화면의 경기 번호는 조마다 1경기부터
+    var w = getWeek(race.date), m = w.matches.filter(function (x) { return x.id === id; })[0], n = w.matches.filter(function (x) { return x.pool === m.pool; }).indexOf(m) + 1;
+    return (m.pool === gid ? '' : gname(m.pool) + '조 ') + n + '경기';
+  }
+  function raceFace(pid, P) { var c = P[pid] && GRADE_CH[P[pid].grade]; return '<img src="icons/' + (c ? 'face-' + c + '.webp' : 'icon-192.png') + '" alt="">'; }
+  function raceCard() {
+    var r = raceData(); if (!r) return '';
+    var P = pm(), known = race.known || r.done, S = L.seasonDays(work.settings);
+    if (r.done) return '<section class="cr-card done" aria-label="다승왕 발표"><p class="cr-sub num">돼지지옥 다승왕전 ' + md(S[0]) + '–' + md(race.date) + '</p><h2>' + (r.groups.every(function (g) { return g.locked; }) ? '다승왕이 나왔어요' : '마지막은 추첨이에요') + '</h2>' +
+      r.groups.map(function (g) {
+        var win = g.rows.filter(function (x) { return x.lock; }), lot = g.rows.filter(function (x) { return x.lot; });
+        return '<div class="cr-g"><h3>' + esc(gname(g.id)) + '조</h3>' + (win.length ? '<div class="cr-kings">' + win.map(function (x) {
+          return '<div class="cr-king">' + crown('다승왕') + raceFace(x.id, P) + '<b>' + esc(pname(P, x.id)) + '</b><span class="num">' + x.total + '승</span></div>'; }).join('') + '</div>' : '') +
+          (lot.length ? '<p class="cr-lot"><b class="num">' + lot[0].total + '승 동률</b> ' + lot.map(function (x) { return esc(pname(P, x.id)); }).join(' · ') + '<small>' + lot.length + '명 중 ' + (g.seats - win.length) + '명 추첨</small></p>' : '') + '</div>';
+      }).join('') + '</section>';
+    return '<section class="cr-card" aria-label="다승왕 레이스"><p class="cr-sub">오늘 시즌 마지막 날</p><h2>다승왕 레이스</h2>' + r.groups.map(function (g) {
+      if (!g.rows.length) return '';
+      var alive = g.rows.filter(function (x) { return !x.lock; }), two = g.rows.length === 2 && g.seats === 1, sure = known ? '확정' : '사실상 확정', msg;
+      if (g.locked) msg = known ? '<b>' + g.rows.filter(function (x) { return x.lock; }).map(function (x) { return esc(pname(P, x.id)); }).join(' · ') + '</b> 다승왕 확정!' : '오늘 다 져도 다승왕 자리예요';
+      else {
+        var hs = alive.filter(function (x) { return x.winLock.length; }).map(function (x) { return raceMatchName(x.winLock[0], g.id) + ' 이기면 <b>' + esc(pname(P, x.id)) + '</b> ' + sure; });
+        var gap = g.rows[g.seats] ? g.rows[g.seats - 1].total - g.rows[g.seats].total : 0;
+        msg = hs.length ? hs.join('<br>') : gap > 0 ? (g.seats > 1 ? g.seats + '위와 ' : '') + '<b class="num">' + gap + '승</b> 차, 남은 경기에서 갈려요' : '지금 동률, 남은 경기에서 갈려요';
+      }
+      var sub = function (x) { return (x.left ? '남은 ' + x.left + '경기' : '경기 끝') + (x.plan ? '<br>돼블스플랜 +' + x.plan.hit + (x.plan.miss ? '/' + signed(x.plan.miss) : '') + ' 대기' : ''); };
+      var one = function (x) { return '<div class="cr-p' + (x.lock ? ' lock' : '') + '">' + raceFace(x.id, P) + '<b>' + (x.lock && known ? crown('확정') : '') + esc(pname(P, x.id)) + '</b><small class="num">' + sub(x) + '</small></div>'; };
+      return '<div class="cr-g"><h3>' + esc(gname(g.id)) + '조<small>다승왕 ' + g.seats + '명</small></h3>' +
+        (two ? '<div class="cr-vs">' + one(g.rows[0]) + '<strong class="num">' + g.rows[0].total + '<i>:</i>' + g.rows[1].total + '</strong>' + one(g.rows[1]) + '</div>'
+          : '<ul class="cr-list">' + g.rows.slice(0, 4).map(function (x) { return '<li>' + one(x) + '<strong class="num">' + x.total + '<small>승</small></strong></li>'; }).join('') + '</ul>' + (g.rows.length > 4 ? '<p class="cr-more num">그 밖에 ' + (g.rows.length - 4) + '명도 가능해요</p>' : '')) +
+        '<p class="cr-msg">' + msg + '</p></div>';
+    }).join('') + '<p class="cr-note">' + (known ? '돼블스플랜까지 넣어 계산했어요. 최종 동률이면 추첨이에요.' : isClosed(race.date) ? '돼블스플랜 결과를 읽는 중이에요. 지금은 빼고 계산했어요.' : '오늘 돼블스플랜은 빼고 계산했어요. 17:30 마감 뒤에 들어가요.') + '</p></section>';
+  }
+  function raceMini() {   // 다승왕 탭: 조마다 한 줄, 누르면 홈 카드
+    var r = raceData(); if (!r) return ''; if (r.done) return raceCard();
+    var P = pm();
+    return '<button class="cr-mini" data-act="tab" data-v="home" aria-label="다승왕 레이스 자세히 보기"><b class="cr-mh">다승왕 레이스<span>자세히 ›</span></b>' + r.groups.filter(function (g) { return g.rows.length; }).map(function (g) {
+      return '<span class="cr-ml">' + gface(g.id) + '<span>' + g.rows.slice(0, 3).map(function (x) { return (x.lock && race.known ? crown('확정') : '') + esc(pname(P, x.id)) + ' <b class="num">' + x.total + '</b>'; }).join(' · ') + (g.rows.length > 3 ? ' 외 ' + (g.rows.length - 3) + '명' : '') + '</span></span>'; }).join('') + '</button>';
+  }
   function viewHome() {
-    var t = todayKST(), h = L.homeSummary(work, t, ui.me || null), out = '';
+    var t = todayKST(), h = L.homeSummary(work, t, ui.me || null), out = raceCard();
     // 12/16 김형준 "운동 참가 메뉴는 안 쓰니 없애줘": 홈 맨 위 운동 참가 카드(이번 주 요일·남은 자리·신청하러 가기)를 뺌
     var st = h.status === 'live' ? '● 시즌 진행 중' : h.status === 'upcoming' ? '시즌 시작 전' : '시즌 종료';
     var nextTxt = h.next ? (h.next === t ? '오늘' : '이번 주') + ' ' + md(h.next) + '(수) 17:30' : '시즌이 끝났어요';
@@ -331,7 +405,7 @@
       var state = m.win ? '<span class="m-state done">결과 입력됨</span>' : m.court != null ? '<span class="m-state on">진행 중 · ' + L.courtLabel(m.court) + '</span>' : started ? '<span class="m-state">결과 대기</span>' : '<span class="m-state">경기 전</span>';
       var pk = pickOf[m.id];
       var pkChip = pk ? '<span class="chip mypick ' + pk.result + '">내 픽 ' + PK_ICON[pk.result] + '<span class="sr">' + PK_SR[pk.result] + '</span></span>' : '';
-      var o = '<article class="match' + (m.win ? ' decided' : '') + (sm[m.id] ? ' super' : '') + '"><div class="m-head">' + (tag ? gface(m.pool) : '<span class="m-no num">' + (i + 1) + '경기</span>') +
+      var o = '<article class="match' + (m.win ? ' decided' : '') + (sm[m.id] ? ' super' : '') + '">' + raceStrip(m, P) + '<div class="m-head">' + (tag ? gface(m.pool) : '<span class="m-no num">' + (i + 1) + '경기</span>') +
         (sm[m.id] ? '<span class="chip super num">🔥 슈퍼매치 · ' + sm[m.id] + '명 참여</span>' : '') + pkChip + state + '</div><div class="m-teams">';
       ['a', 'b'].forEach(function (side, si) {
         var st = m.win ? (m.win === side ? ' win' : ' lose') : '';
@@ -356,6 +430,7 @@
       out += '<div class="seg wview" role="group" aria-label="관리 보기"><button data-act="awv" data-v="live" aria-pressed="' + (av === 'live') + '">경기 진행</button><button data-act="awv" data-v="table" aria-pressed="' + (av === 'table') + '">결과 표</button></div>';
       if (av === 'live') return out + (today ? '' : '<p class="banner info small">오늘이 경기날이 아니라 자리 비움은 안 보여요. 코트 넣기·결과는 그대로 돼요.</p>') + viewLive(w, P);
     }
+    if (w.date === lastDay()) out += raceMini();
     // 내 경기 | 전체 (이름을 골라야 보임. 관리 모드는 결과 입력 때문에 항상 전체)
     var mine = ui.me && !ui.admin && ui.wview !== 'all';
     if (!ui.admin) out += ui.me ? '<div class="seg wview" role="group" aria-label="보기"><button data-act="wview" data-v="mine" aria-pressed="' + (ui.wview !== 'all') + '">내 경기</button><button data-act="wview" data-v="all" aria-pressed="' + (ui.wview === 'all') + '">전체</button></div>'
@@ -514,7 +589,7 @@
   var PRED_KEY = 'ddw-pred';
   var MODE_LABEL = { high: '하이리스크', safe: '안전형' };
   var pred = { week: null, ok: null, counts: [], events: [], close: [], at: 0, sig: '', loading: false, closedAt: {}, watch: null,
-    all: [], allOk: null, newEvent: 0, admWeek: null, admList: null, admErr: '' };
+    all: [], allOk: null, allAt: 0, newEvent: 0, admWeek: null, admList: null, admErr: '' };
   ui.pred = { mode: '', picks: [], filter: '', view: 'team', more: false, edit: false, busy: false, confirm: false, full: false, adm: null, admDel: '' };
 
   function predWeek() { var w = getWeek(ui.week); return w && w.published !== false && w.matches.length ? w : null; }
@@ -652,7 +727,7 @@
     out += '<section class="courts" aria-label="코트">' + b.courts.map(function (c) {
       var m = c.m;
       if (!m) return '<div class="court empty"><b>' + L.courtLabel(c.no) + '</b>' + (c.no === L.LIVE.EXTRA ? '<button class="link small" data-act="lv-extra" data-v="0">닫기</button>' : '<span>비어 있음</span>') + '</div>';
-      return '<div class="court on g' + m.pool + '"><div class="c-head"><b>' + L.courtLabel(c.no) + '</b>' + gface(m.pool) + '<span class="num muted c-eta">' + etaText(m, typ) + '</span></div>' +
+      return '<div class="court on g' + m.pool + '"><div class="c-head"><b>' + L.courtLabel(c.no) + '</b>' + gface(m.pool) + crownTag(m, P) + '<span class="num muted c-eta">' + etaText(m, typ) + '</span></div>' +
         ['a', 'b'].map(function (side) { return '<button class="c-team" data-act="lv-ask-win" data-m="' + m.id + '" data-side="' + side + '"><span>' + teamNames(m, side, P) + '</span><small>이김</small></button>'; }).join('<span class="vs">vs</span>') +
         '<button class="link small" data-act="lv-ask-cancel" data-m="' + m.id + '">코트에서 빼기</button></div>';
     }).join('') + (w.extraCourt ? '' : '<button class="court add" data-act="lv-extra" data-v="1">+ 추가 코트 열기</button>') + '</section>' +
@@ -689,12 +764,12 @@
       (ready.length ? ready.map(function (r) {
         var m = r.m;
         // 경기를 누르면 빈 코트 고르는 창 (사용자 요청 2026-11-23: '코트 5에 넣기' 버튼 반복 대신)
-        return '<button class="lv-row lv-pick-m g' + m.pool + '" data-act="lv-ask-start" data-m="' + m.id + '"' + (free == null ? ' disabled' : '') + '><div class="lv-main">' + gface(m.pool) + '<span class="lv-teams">' + teamNames(m, 'a', P) + ' <i>vs</i> ' + teamNames(m, 'b', P) + '</span><small class="num muted">최대 ' + r.longest + '분 기다림</small></div>' +
+        return '<button class="lv-row lv-pick-m g' + m.pool + '" data-act="lv-ask-start" data-m="' + m.id + '"' + (free == null ? ' disabled' : '') + '><div class="lv-main">' + gface(m.pool) + crownTag(m, P) + '<span class="lv-teams">' + teamNames(m, 'a', P) + ' <i>vs</i> ' + teamNames(m, 'b', P) + '</span><small class="num muted">최대 ' + r.longest + '분 기다림</small></div>' +
           (free != null ? '<span class="lv-go" aria-hidden="true">›</span>' : '<span class="small muted">빈 코트 없음</span>') + '</button>';
       }).join('') : '<p class="small muted">' + (ui.lvGroup ? '이 조는 ' : '') + '지금 바로 할 수 있는 경기가 없어요.</p>') + '</section>';
     if (blocked.length) out += '<section class="lv-sec"><h3>지금 못 함 <span class="num muted">' + blocked.length + '</span></h3>' + blocked.map(function (x) {
       var m = x.m;
-      return '<div class="lv-row blocked"><div class="lv-main">' + gface(m.pool) + '<span class="lv-teams">' + teamNames(m, 'a', P) + ' <i>vs</i> ' + teamNames(m, 'b', P) + '</span><small>' + whyText(x, P) + '</small></div></div>';
+      return '<div class="lv-row blocked"><div class="lv-main">' + gface(m.pool) + crownTag(m, P) + '<span class="lv-teams">' + teamNames(m, 'a', P) + ' <i>vs</i> ' + teamNames(m, 'b', P) + '</span><small>' + whyText(x, P) + '</small></div></div>';
     }).join('') + '</section>';
     if (done.length) out += '<details class="lv-sec lv-done"' + (ui.lvDone ? ' open' : '') + '><summary data-act="lv-done"><h3>완료 <span class="num muted">' + done.length + '</span></h3></summary>' + done.map(function (m) {
       return '<div class="lv-row done"><div class="lv-main">' + gface(m.pool) + '<span class="lv-teams"><b>' + teamNames(m, m.win, P) + '</b> 승 · ' + teamNames(m, m.win === 'a' ? 'b' : 'a', P) + '</span></div></div>';
@@ -734,7 +809,7 @@
     return '<section class="courts mini" aria-label="지금 코트">' + b.courts.map(function (c) {
       var m = c.m, pk = pickOf && pickOf[m && m.id];
       var tn = function (side) { var t = teamNames(m, side, P); return pk && pk.side === side ? '<b class="c-pick">' + t + '</b>' : t; };
-      return m ? '<div class="court on g' + m.pool + (pk ? ' mine-pick' : '') + '"><b>' + L.courtLabel(c.no) + '</b>' + (pk ? '<span class="chip mypick">내 픽</span>' : '') + gface(m.pool) + '<span class="c-names">' + tn('a') + '<i>vs</i>' + tn('b') + '</span><span class="c-eta num">' + etaText(m, typ) + '</span></div>'
+      return m ? '<div class="court on g' + m.pool + (pk ? ' mine-pick' : '') + '"><b>' + L.courtLabel(c.no) + '</b>' + (pk ? '<span class="chip mypick">내 픽</span>' : '') + gface(m.pool) + crownTag(m, P) + '<span class="c-names">' + tn('a') + '<i>vs</i>' + tn('b') + '</span><span class="c-eta num">' + etaText(m, typ) + '</span></div>'
         : '<div class="court empty"><b>' + L.courtLabel(c.no) + '</b><span>비어 있음</span></div>';
     }).join('') + '</section>';
   }
@@ -869,7 +944,7 @@
 
   // ---- 서버에서 읽기 ----
   function loadAllPreds() {
-    return remote.predictions().then(function (rows) { pred.all = rows || []; pred.allOk = true; }, function () { pred.allOk = false; });
+    return remote.predictions().then(function (rows) { pred.all = rows || []; pred.allOk = true; pred.allAt = Date.now(); }, function () { pred.allOk = false; });
   }
   function loadWeekPreds(d) {
     if (pred.loading) return Promise.resolve(false);
@@ -914,6 +989,7 @@
   function predTick() {
     if (!work) return;
     liveTick();
+    raceTick();
     var els = document.querySelectorAll('[data-cd]'), rerender = false;
     for (var i = 0; i < els.length; i++) {
       var left = L.predictionDeadline(els[i].getAttribute('data-cd')).getTime() - Date.now();

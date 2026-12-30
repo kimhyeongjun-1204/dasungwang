@@ -1079,6 +1079,22 @@ test('12/23 자동 새로고침: 돌아올 때만 checkVersion(true), 되면 시
   assert.ok(/if \(ui\.verWait && document\.visibilityState === 'visible'\) checkVersion\(\); \}, 20000\)/.test(app), '미룬 알림은 20초마다 다시 봄');
 });
 
+test('12/30 앱이 부르는 L.함수가 모두 logic.js에서 나옴(하나라도 없으면 앱 전체가 안 뜸)', () => {
+  const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8'), L = require('./logic.js');
+  const miss = [...new Set([...app.matchAll(/(?<![\w.$])L\.([A-Za-z_]\w*)/g)].map(x => x[1]))].filter(k => L[k] === undefined);
+  assert.deepStrictEqual(miss, []);
+  assert.ok(/try \{ return raceData0\(\); \} catch \(e\) \{/.test(app), '레이스 계산이 깨져도 앱은 뜸');
+});
+test('12/30 다승왕 경쟁: 홈·이번 주 카드, 경기 카드·진행 화면 표시, 마감 뒤 예측을 읽기 전엔 확정이라고 안 씀', () => {
+  const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8'), rc = app.match(/function raceCard\(\) \{[\s\S]*?\n  \}\n/)[0];
+  assert.ok(/L\.crownRace\(work, d, pred\.all, known, \{ past: d < todayKST\(\) \}\)/.test(app) && /if \(!pred\.allOk\) return null;/.test(app), '보너스를 못 읽었으면 안 보임');
+  assert.ok((app.match(/raceCard\(\)/g) || []).length === 3 && /if \(w\.date === lastDay\(\)\) out \+= raceMini\(\);/.test(app) && /function raceMini\(\) \{[^\n]*\n\s*var r = raceData\(\); if \(!r\) return ''; if \(r\.done\) return raceCard\(\);/.test(app), '홈 카드, 다승왕 탭은 짧게(끝나면 발표 카드)');
+  assert.ok(/known \? '확정' : '사실상 확정'/.test(rc) && /돼블스플랜은 빼고 계산했어요/.test(rc) && /isClosed\(race\.date\) \? '돼블스플랜 결과를 읽는 중/.test(rc), rc);
+  assert.ok(/gap = g\.rows\[g\.seats\] \? g\.rows\[g\.seats - 1\]\.total - g\.rows\[g\.seats\]\.total : 0/.test(rc), '차이는 마지막 자리와 그다음 사람 사이');
+  assert.ok((app.match(/crownTag\(m, P\)/g) || []).length >= 5, '경기 카드 + 진행 화면(코트·바로 가능·못 함) + 회원 코트');
+  assert.ok(/w\.matches\.some\(function \(x\) \{ return x\.id === m\.id && x\.a\.join\(\) === m\.a\.join\(\); \}\)/.test(app), '진행 화면은 경기를 복사해 쓰므로 id로 찾음');
+  assert.ok(/raceKnown\(/.test(app) && /raceTick\(\);/.test(app), '홈만 켜 둔 사람도 마감 뒤 예측을 다시 읽음');
+});
 test('12/23 접속 기록: 로그인한 회원만 보내고 실패해도 조용함, 카드는 나(p006)만, 서버 화면 목록 = 앱 목록', () => {
   const rd = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), app = rd('app.js'), sql = rd('supabase/migrations_2026-12-23_visits.sql');
   const vm = app.match(/function visitMark\(\) \{[\s\S]*?\n  \}\n/)[0];

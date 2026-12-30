@@ -1366,4 +1366,68 @@ test('verWait: 적는 중 · 예측 고르는 중 · 저장 전 · 창 열림 ·
   ['home', 'rank', 'my', 'admin'].forEach(t => assert.strictEqual(w({ tab: t }), false, t));
 });
 
+// ---- 12/30 시즌 마지막 날: 다승왕 경쟁(남은 경기의 모든 승패를 따짐) ----
+// 지난 주 결과로 승수를 만들고, 마지막 날 대진을 붙임. wins: {선수: 승}, last: [[a1,a2,b1,b2,pool,off,win]]
+function raceState(wins, last, groupOf) {
+  const G = { A: 1, B: 2, C: 1 }, ids = new Set(Object.keys(wins)); last.forEach(m => m.slice(0, 4).forEach(p => ids.add(p)));
+  const old = []; Object.keys(wins).forEach(p => { for (let i = 0; i < wins[p]; i++) old.push({ id: 'o' + p + i, pool: 'A', a: [p, 'z1'], b: ['z2', 'z3'], off: ['z1', 'z2', 'z3'], win: 'a' }); });
+  return { settings: { seasonStart: '2026-12-23', seasonEnd: '2026-12-30', skipDates: [], countBy: 'registered', groups: Object.keys(G).map(id => ({ id, name: id, winners: G[id] })) },
+    players: [...ids].concat('z1', 'z2', 'z3').map(id => ({ id, name: id, group: groupOf(id) })),
+    weeks: [{ date: '2026-12-23', published: true, attendees: {}, matches: old },
+      { date: '2026-12-30', published: true, attendees: {}, matches: last.map((m, i) => ({ id: 'm' + (i + 1), pool: m[4] || 'A', a: [m[0], m[1]], b: [m[2], m[3]], off: m[5] || [], win: m[6] || null })) }] };
+}
+const gA = id => /^z/.test(id) ? 'B' : 'A', LASTD = '2026-12-30';
+const RACE = () => raceState({ k: 17, j: 16, x: 6 }, [['x', 'j', 'y', 'w'], ['k', 'x', 'y', 'w'], ['w', 'j', 'y', 'k']], gA);
+const rowOf = (r, g, id) => r.groups.find(x => x.id === g).rows.find(x => x.id === id);
+test('crownRace: 1위 17 · 2위 16, 맞대결 남음 → 둘 다 가능, 1위는 맞대결만 이기면 확정 · 2위는 이겨도 아직', () => {
+  const r = L.crownRace(RACE(), LASTD, [], true), g = r.groups.find(x => x.id === 'A');
+  assert.deepStrictEqual(g.rows.map(x => [x.id, x.total, x.lock, x.left]), [['k', 17, false, 2], ['j', 16, false, 2]]);
+  assert.deepStrictEqual(rowOf(r, 'A', 'k').winLock, ['m3']); assert.deepStrictEqual(rowOf(r, 'A', 'j').winLock, []);
+  assert.strictEqual(r.done, false);
+});
+test('crownRace: 1위가 맞대결을 이기면 다른 경기가 남아도 확정, 2위는 빠짐', () => {
+  const st = RACE(); st.weeks[1].matches[2].win = 'b';
+  const g = L.crownRace(st, LASTD, [], true).groups.find(x => x.id === 'A');
+  assert.deepStrictEqual(g.rows.map(x => [x.id, x.total, x.lock]), [['k', 18, true]]); assert.strictEqual(g.locked, true);
+});
+test('crownRace: 다 끝나고 동률이면 추첨 대상, 아니면 다승왕', () => {
+  const st = RACE(); ['a', 'b', 'a'].forEach((w, i) => { st.weeks[1].matches[i].win = w; });   // j 18, k 17
+  let r = L.crownRace(st, LASTD, [], true); assert.strictEqual(r.done, true);
+  assert.deepStrictEqual(r.groups.find(x => x.id === 'A').rows.map(x => [x.id, x.lock, x.lot]), [['j', true, false]]);
+  st.weeks[1].matches[0].win = 'b';   // 17 : 17
+  r = L.crownRace(st, LASTD, [], true);
+  assert.deepStrictEqual(r.groups.find(x => x.id === 'A').rows.map(x => [x.id, x.lock, x.lot]).sort(), [['j', false, true], ['k', false, true]]);
+});
+test('crownRace: 돼블스플랜이 걸려 있으면 확정으로 치지 않음(+3으로 뒤집힘, -2로 내려감), 틀리면 바로 반영', () => {
+  const st = RACE(); st.weeks[1].matches[2].win = 'b';   // k 18, j 16
+  ['B', 'B', 'C'].forEach((pool, i) => st.weeks[1].matches.push({ id: 'q' + i, pool, a: ['z1', 'z2'], b: ['z3', 'x'], off: ['z1', 'z2', 'z3', 'x'], win: null }));
+  const pk = (side, m) => ({ week_date: LASTD, player_id: 'j', mode: 'high', picks: [{ match: m, side }, { match: 'q0', side: 'a' }, { match: 'q1', side: 'a' }, { match: 'q2', side: 'a' }] });
+  assert.strictEqual(rowOf(L.crownRace(st, LASTD, [], true), 'A', 'k').lock, true);
+  const r = L.crownRace(st, LASTD, [pk('a', 'm1')], true);
+  assert.strictEqual(rowOf(r, 'A', 'k').lock, false); assert.deepStrictEqual(rowOf(r, 'A', 'j').plan, { hit: 3, miss: -2 });
+  assert.strictEqual(rowOf(L.crownRace(st, LASTD, [pk('a', 'm3')], true), 'A', 'k').lock, true, 'm3을 틀려서 이미 실패');
+  assert.strictEqual(rowOf(L.crownRace(st, LASTD, [pk('a', 'm1')], false), 'A', 'k').lock, true, '마감 전(known=false)엔 예측을 안 씀');
+});
+test('crownRace: 다승왕 2명인 조는 둘 다 확정될 수 있음, 추가출전(기록 제외)은 남은 경기에 안 셈', () => {
+  const st = raceState({ p: 19, t: 16, h: 13 }, [['p', 'h', 't', 'z1', 'B', ['z1']], ['p', 'z1', 'h', 'z2', 'B', ['p', 'z1', 'z2']]], () => 'B');
+  const g = L.crownRace(st, LASTD, [], true).groups.find(x => x.id === 'B');
+  assert.deepStrictEqual(g.rows.map(x => [x.id, x.lock, x.left]), [['p', true, 1], ['t', true, 1]]); assert.strictEqual(g.locked, true);
+});
+test('crownRace: 시즌 마지막 날에만, 공개 전이면 없음, 지난 날이면 안 치른 경기는 빼고 마감', () => {
+  assert.strictEqual(L.crownRace(RACE(), '2026-12-23', [], true), null);
+  const un = RACE(); un.weeks[1].published = false; assert.strictEqual(L.crownRace(un, LASTD, [], true), null);
+  const r = L.crownRace(RACE(), LASTD, [], true, { past: true });
+  assert.strictEqual(r.done, true); assert.deepStrictEqual(r.groups.find(x => x.id === 'A').rows.map(x => [x.id, x.lock]), [['k', true]]);
+});
+test('crownMarks: 맞대결은 서로 다른 편일 때만, 경쟁자는 하루 종일 같은 표시, 이미 자리 잡은 조·추가출전은 없음', () => {
+  const st = RACE(), m = L.crownMarks(st, LASTD, []);
+  assert.deepStrictEqual(m.m3, { duel: true, a: ['j'], b: ['k'], ranks: { k: 1, j: 2 } });
+  assert.deepStrictEqual([m.m1.duel, m.m1.a, m.m1.b, m.m2.a], [false, ['j'], [], ['k']]);
+  st.weeks[1].matches[2].win = 'b'; assert.deepStrictEqual(L.crownMarks(st, LASTD, []), m, '결과가 들어와도 그대로');
+  const same = raceState({ k: 17, j: 16 }, [['k', 'j', 'y', 'w'], ['j', 'y', 'w', 'x']], gA); assert.strictEqual(L.crownMarks(same, LASTD, []).m1.duel, false, '같은 편');
+  const off = raceState({ k: 17, j: 16 }, [['k', 'x', 'y', 'w', 'A', ['k']], ['j', 'y', 'w', 'x']], gA); assert.ok(!L.crownMarks(off, LASTD, []).m1, '추가출전');
+  assert.deepStrictEqual(L.crownMarks(raceState({ p: 19, t: 16 }, [['p', 'x', 't', 'y', 'B']], () => 'B'), LASTD, []), {}, '둘 다 자리 안');
+  assert.deepStrictEqual(L.crownMarks(st, '2026-12-23', []), {});
+});
+
 console.log(`\n${passed} passed`);

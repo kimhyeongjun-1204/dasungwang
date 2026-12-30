@@ -968,6 +968,85 @@ var Logic = (function () {
     return saved === 'admin' ? 'admin' : 'home';
   }
 
+  // ---- 시즌 마지막 날 다승왕 경쟁 (2026-12-30 11:54 김형준 "오늘 마지막 날인만큼 1,2위전 대결인 경기에 표시") ----
+  // 남은 경기의 모든 승패 조합을 실제로 따져서, 모든 조합에서 (추첨 없이) 자리를 지키면 lock. 경기가 많아 못 따지면 null
+  // preds: 예측 전체. known: 오늘 예측까지 읽었는지(마감 전에는 서버가 안 줌) — false면 오늘 돼블스플랜은 빼고 계산
+  // → { done, groups: [{ id, seats, locked, rows: [{ id, total, left, lock, lot, winLock: [경기 id], plan }] }] }  rows = 아직 자리가 가능한 사람만
+  var RACE_MAX = 14;
+  function lastSeasonWeek(state, date) {
+    var ds = seasonDays(state.settings), w = (state.weeks || []).filter(function (x) { return x.date === date; })[0];
+    return w && w.published !== false && w.matches.length && date === ds[ds.length - 1] ? w : null;
+  }
+  function crownRace(state, date, preds, known, opt) {
+    var w = lastSeasonWeek(state, date); if (!w) return null;
+    var pm = playerMap(state), all = (preds || []).filter(function (p) { return p.week_date !== date; });
+    var st = standings(state, { bonus: bonusByPlayer(state, all) });
+    var und = opt && opt.past ? [] : w.matches.filter(function (m) { return !m.win; }), n = und.length;
+    if (n > RACE_MAX) return null;
+    var at = {}, P = [], ix = {};
+    und.forEach(function (m, i) { at[m.id] = i; });
+    var groups = state.settings.groups.map(function (g) {
+      return { id: g.id, seats: g.winners || 1, ps: (st[g.id] || []).map(function (r) { var p = { id: r.id, name: r.name, base: r.total, now: r.total, left: 0, sole: 0, can: false, lose: {}, plan: null, ms: [] }; ix[r.id] = P.length; P.push(p); return p; }) };
+    });
+    var sides = und.map(function (m) {
+      var f = function (s) { return m[s].filter(function (id) { return id && isOfficial(m, id) && ix[id] != null; }).map(function (id) { return ix[id]; }); };
+      var r = { a: f('a'), b: f('b') };
+      ['a', 'b'].forEach(function (s) { r[s].forEach(function (k) { P[k].left++; P[k].ms.push({ i: at[m.id], id: m.id, s: s }); }); });
+      return r;
+    });
+    // 오늘 예측: 이미 틀렸으면 바로 더하고, 아직 살아 있으면 조합마다 채점
+    var live = [];
+    if (known) (preds || []).forEach(function (p) {
+      var k = ix[p.player_id]; if (p.week_date !== date || k == null) return;
+      var sc = scorePrediction(p, w), t = PREDICT.bonus[p.mode] || { hit: 0, miss: 0 };
+      if (sc.status !== 'pending') { P[k].base += sc.bonus; P[k].now += sc.bonus; return; }
+      if (!n) return;
+      P[k].plan = { hit: t.hit, miss: t.miss };
+      live.push({ k: k, hit: t.hit, miss: t.miss, need: sc.picks.filter(function (x) { return x.result === 'pending'; }).map(function (x) { return { i: at[x.match], a: x.side === 'a' }; }) });
+    });
+    var N = 1 << n, add = new Array(P.length);
+    for (var c = 0; c < N; c++) {
+      for (var z = 0; z < add.length; z++) add[z] = 0;
+      sides.forEach(function (s, i) { s[c >> i & 1 ? 'a' : 'b'].forEach(function (k) { add[k]++; }); });
+      live.forEach(function (q) { add[q.k] += q.need.every(function (x) { return !!(c >> x.i & 1) === x.a; }) ? q.hit : q.miss; });
+      groups.forEach(function (g) {
+        var v = g.ps.map(function (p) { return p.base + add[ix[p.id]]; }), cut = v.slice().sort(function (x, y) { return y - x; })[g.seats - 1];
+        if (!(cut > 0)) return;
+        var up = v.filter(function (x) { return x >= cut; }).length, lot = up > g.seats;
+        g.ps.forEach(function (p, j) {
+          if (v[j] >= cut) p.can = true;
+          if (v[j] > cut || v[j] === cut && !lot) p.sole++;
+          else p.ms.forEach(function (m) { if (!!(c >> m.i & 1) === (m.s === 'a')) p.lose[m.id] = 1; });   // 이 경기를 이기고도 자리가 확정이 아닌 조합
+        });
+      });
+    }
+    return { done: !n, groups: groups.map(function (g) {
+      var rows = g.ps.filter(function (p) { return p.can; }).map(function (p) {
+        var lock = p.sole === N;
+        return { id: p.id, total: p.now, left: p.left, lock: lock, lot: !n && !lock, winLock: lock ? [] : p.ms.filter(function (m) { return !p.lose[m.id]; }).map(function (m) { return m.id; }), plan: p.plan };
+      }).sort(function (x, y) { return y.total - x.total || pm[x.id].name.localeCompare(pm[y.id].name, 'ko'); });
+      return { id: g.id, seats: g.seats, rows: rows, locked: rows.filter(function (r) { return r.lock; }).length === g.seats };
+    }) };
+  }
+  // 경기 카드 표시: 그날 시작할 때 기준이라 결과가 들어와도 안 바뀜. { 경기 id: { duel, a: [경쟁자], b: [경쟁자], ranks } }
+  // duel = 같은 조 경쟁자끼리 서로 다른 편. 시작부터 자리가 정해진 사람·추가출전은 뺌
+  function crownMarks(state, date, preds) {
+    var w = lastSeasonWeek(state, date), out = {}; if (!w) return out;
+    var s0 = Object.assign({}, state, { weeks: state.weeks.map(function (x) { return x !== w ? x : Object.assign({}, x, { matches: x.matches.map(function (m) { return Object.assign({}, m, { win: null }); }) }); }) });
+    var r = crownRace(s0, date, preds, false); if (!r) return out;
+    var grp = {}, rank = {};
+    r.groups.forEach(function (g) {
+      g.rows.forEach(function (x) { rank[x.id] = 1 + g.rows.filter(function (y) { return y.total > x.total; }).length; if (!x.lock) grp[x.id] = g.id; });
+    });
+    w.matches.forEach(function (m) {
+      var f = function (s) { return m[s].filter(function (id) { return grp[id] && isOfficial(m, id); }); }, a = f('a'), b = f('b'), ranks = {};
+      if (!a.length && !b.length) return;
+      a.concat(b).forEach(function (id) { ranks[id] = rank[id]; });
+      out[m.id] = { duel: a.some(function (x) { return b.some(function (y) { return grp[x] === grp[y]; }); }), a: a, b: b, ranks: ranks };
+    });
+    return out;
+  }
+
   function homeSummary(state, today, pid) {
     var ds = seasonDays(state.settings), byDate = {};
     (state.weeks || []).forEach(function (w) { byDate[w.date] = w; });
@@ -1159,7 +1238,7 @@ var Logic = (function () {
     mulberry32: mulberry32, wednesdays: wednesdays, seasonDays: seasonDays, isOfficial: isOfficial, playersOf: playersOf,
     weekTally: weekTally, standings: standings, tierOf: tierOf, skillOf: skillOf, HEAT: HEAT,
     generatePool: generatePool, validateWeek: validateWeek, parseBand: parseBand,
-    VISIT_NAMES: VISIT_NAMES, visitScreen: visitScreen, visitDue: visitDue, autoReloadOk: autoReloadOk, verWait: verWait,
+    VISIT_NAMES: VISIT_NAMES, visitScreen: visitScreen, visitDue: visitDue, autoReloadOk: autoReloadOk, verWait: verWait, addDays: addDays, crownRace: crownRace, crownMarks: crownMarks,
     RULE_ARITY: RULE_ARITY, ruleText: ruleText, ruleViolation: ruleViolation, regenPool: regenPool, applyPlan: applyPlan, tierShift: tierShift, tierCandidates: tierCandidates, shiftTarget: shiftTarget,
   };
 })();
