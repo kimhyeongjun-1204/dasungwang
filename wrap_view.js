@@ -112,6 +112,11 @@ var WrapView = (function () {
   function faces(ctx, ps) { return '<div class="aw-f n' + Math.min(ps.length, 4) + '">' + ps.slice(0, 4).map(function (p) { return big(ctx, p); }).join('') + '</div>'; }
   function names(ctx, ps) { return ps.slice(0, 4).map(function (p) { return nm(ctx, p); }).join(' · ') + (ps.length > 4 ? ' 외 ' + (ps.length - 4) + '명' : ''); }
   function prize(ctx, title, ps, why) { return '<li>' + faces(ctx, ps) + '<div><h3>' + title + '</h3><b>' + names(ctx, ps) + '</b><p>' + why + '</p></div></li>'; }
+  // 동률인 쌍: 서로 모두 짝이면(셋이면 세 쌍) 한 줄, 아니면 쌍마다 한 줄
+  function pairs(ctx, title, t, one, many) {
+    var u = []; t.list.forEach(function (p) { p.forEach(function (x) { if (u.indexOf(x) < 0) u.push(x); }); });
+    return t.list.length > 1 && t.list.length === u.length * (u.length - 1) / 2 ? prize(ctx, title, u, many) : t.list.map(function (p) { return prize(ctx, title, p, one); }).join('');
+  }
   function backers(ctx, l, f) { return '<ol class="aw-back">' + l.slice(0, 5).map(function (x) { return '<li><span class="num">' + x.rank + '</span>' + big(ctx, x.p) + '<b>' + nm(ctx, x.p) + '</b><small class="num">' + f(x) + '</small></li>'; }).join('') + '</ol>' + (l.length > 5 ? '<p class="wr-sub num">같은 순위로 ' + (l.length - 5) + '명 더 있어요</p>' : ''); }
   function awardCard(ctx, c) {
     var md = ctx.md, n = function (x) { return '<em class="num">' + x + '</em>'; };
@@ -128,11 +133,11 @@ var WrapView = (function () {
         return BAND + '<h2>돼블스플랜 상</h2><ul class="aw-list">' + (c.king ? prize(ctx, c.king.list.length > 1 ? '공동 예측왕' : '예측왕', c.king.list, '시즌 보너스 ' + n('+' + c.king.n + '승')) : '') +
           (c.sharp ? prize(ctx, '족집게상', c.sharp.list, '고른 경기 ' + c.sharp.of + '개 중 ' + n(c.sharp.hit + '개') + ' 적중 (' + Math.round(c.sharp.hit / c.sharp.of * 100) + '%)') : '') +
           (c.pop ? prize(ctx, '인기왕', c.pop.list, '이길 것 같다는 표를 ' + n(c.pop.n + '번') + ' 받았어요') : '') +
-          (c.twins && c.twins.n > 1 ? c.twins.list.slice(0, 2).map(function (p) { return prize(ctx, '이심전심상', p, '똑같이 고른 예측이 ' + n(c.twins.n + '개')); }).join('') : '') + '</ul>';
+          (c.twins && c.twins.n > 1 ? pairs(ctx, '이심전심상', c.twins, '똑같이 고른 예측이 ' + n(c.twins.n + '개'), '서로 똑같이 고른 예측이 ' + n(c.twins.n + '개') + '씩') : '') + '</ul>';
       case 'aw-year':
         var y = c.y;
         return BAND + '<h2>출석과 찬조</h2><p class="wr-sub num">밴드 참가신청 기준' + (y.asOf ? ', ' + md(y.asOf) + '까지' : '') + '</p><ul class="aw-list">' + (y.attend ? prize(ctx, '출석왕', y.attend.list, '올해 ' + n(y.attend.n + '일') + ' 나왔어요') : '') +
-          (y.pair && y.pair.n > 1 ? y.pair.list.slice(0, 2).map(function (p) { return prize(ctx, '단짝상', p, '같은 날 ' + n(y.pair.n + '일') + ' 함께 나왔어요'); }).join('') : '') +
+          (y.pair && y.pair.n > 1 ? pairs(ctx, '단짝상', y.pair, '같은 날 ' + n(y.pair.n + '일') + ' 함께 나왔어요', '서로 같은 날 ' + n(y.pair.n + '일') + '씩 나왔어요') : '') +
           (y.rise ? prize(ctx, '급상승상', y.rise.list, y.rise.list.length > 1 ? '상반기보다 ' + n((y.rise.to - y.rise.from) + '일') + ' 더 나왔어요' : '상반기 ' + y.rise.from + '일, 하반기 ' + n(y.rise.to + '일')) : '') +
           (y.treat ? prize(ctx, '찬조왕', y.treat.list, n(y.treat.n + '번') + ' 잘 먹었습니다') : '') + '</ul>' +
           (y.every.length ? '<section class="aw-every"><h3>개근상 <small class="num">매달 나온 ' + y.every.length + '명</small></h3><p>' + y.every.map(function (p) { return nm(ctx, p); }).join(', ') + '</p></section>' : '');

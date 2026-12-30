@@ -440,6 +440,12 @@ test('view 어워드: 홈 카드·장 4개·이름 이스케이프, 결산 머�
   const all = cs.map((c, k) => at(k)).join(''); assert.ok(!/<b>h/.test(all) && !/undefined|NaN|역배|wr-vsb|data-act="wr-pick"/.test(all), (all.match(/.{30}(undefined|NaN|역배).{10}/) || [''])[0]);
   assert.ok(/연장근무왕/.test(at(0)) && /5명이 상대가 이긴다고 했는데, 이겼어요!/.test(at(1).replace(/<[^>]+>/g, '')) && /인기왕/.test(at(2)) && /출석왕/.test(at(3)) && /2\/4까지/.test(at(3)), at(1).slice(0, 900));
 });
+test('view 이심전심·단짝: 서로 다 같은 세 사람이면 한 줄로 묶고, 따로인 쌍은 하나도 빠지지 않음', () => {
+  const pr = list => V.overlay(Object.assign({}, VCTX, { year: 2026 }), { award: true, i: 0, cards: [{ id: 'aw-pred', king: null, sharp: null, pop: { list: ['a'], n: 3 }, twins: { list, n: 5 } }] });
+  const c = h => (h.match(/이심전심상/g) || []).length;
+  const tri = pr([['a', 'b'], ['a', 'c'], ['b', 'c']]); assert.strictEqual(c(tri), 1); assert.ok(/aw-f n3/.test(tri) && /서로 똑같이 고른 예측이/.test(tri));
+  assert.strictEqual(c(pr([['a', 'b'], ['a', 'c'], ['b', 'd']])), 3); assert.strictEqual(c(pr([['a', 'b']])), 1);
+});
 test('view 응원단: 많이 건 사람과 내가 믿은 사람, 응원단이 비면 믿은 사람만', () => {
   const f = { fans: { list: [{ p: 'b', n: 3, hit: 2, rank: 1 }, { p: 'c', n: 1, hit: 0, rank: 2 }] }, trust: { list: [{ p: 'd', n: 2, hit: 1, rank: 1 }] }, id: 'fans' };
   const h = V.card(VCTX, f, 'a'); assert.ok(/나의 응원단/.test(h) && /3번 걸어서 2번 맞힘/.test(h) && /제일 믿은 사람/.test(h));
